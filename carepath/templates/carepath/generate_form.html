@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CarePath AI — Grounded Generation</title>
+<style>
+  :root {
+    --bg: #0f1117; --surface: #1a1d27; --border: #2e3146;
+    --accent: #5b8dee; --accent-hover: #7ba3f5;
+    --text: #e2e8f0; --muted: #94a3b8; --success: #34d399;
+    --warn: #fbbf24; --danger: #f87171; --radius: 10px;
+    --mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; min-height: 100vh; }
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 1rem 2rem;
+           display: flex; align-items: center; gap: 0.75rem; }
+  header h1 { font-size: 1.1rem; font-weight: 700; color: var(--accent); }
+  header span { font-size: 0.75rem; background: #2d3a5c; color: var(--accent); padding: 2px 8px;
+                border-radius: 999px; font-weight: 600; letter-spacing: 0.05em; }
+  .layout { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; padding: 1.5rem 2rem; max-width: 1400px; margin: 0 auto; }
+  @media(max-width:900px){ .layout { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; }
+  .card h2 { font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
+              color: var(--muted); margin-bottom: 1rem; }
+  label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 0.35rem; margin-top: 1rem; }
+  label:first-of-type { margin-top: 0; }
+  textarea, input[type=number], input[type=text] {
+    width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text); padding: 0.6rem 0.75rem; font-size: 0.85rem; font-family: inherit;
+    resize: vertical; transition: border-color .15s;
+  }
+  textarea:focus, input:focus { outline: none; border-color: var(--accent); }
+  textarea.mono { font-family: var(--mono); font-size: 0.78rem; }
+  .row { display: flex; gap: 1rem; align-items: flex-end; }
+  .row > div { flex: 1; }
+  button[type=submit] {
+    margin-top: 1.25rem; width: 100%; padding: 0.75rem;
+    background: var(--accent); color: #fff; border: none; border-radius: 6px;
+    font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: background .15s;
+  }
+  button[type=submit]:hover { background: var(--accent-hover); }
+  button[type=submit]:disabled { opacity: 0.5; cursor: not-allowed; }
+  .prefill-btn { font-size: 0.75rem; color: var(--accent); background: none; border: none;
+                 cursor: pointer; text-decoration: underline; float: right; }
+  /* Result panel */
+  #result-panel { display: none; }
+  #result-panel.visible { display: block; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; }
+  .badge-success { background: #064e3b; color: var(--success); }
+  .badge-warn { background: #451a03; color: var(--warn); }
+  .badge-error { background: #450a0a; color: var(--danger); }
+  .badge-offline { background: #1e1b4b; color: #a5b4fc; }
+  .meta-row { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; font-size: 0.78rem; color: var(--muted); }
+  .meta-row strong { color: var(--text); }
+  .summary-box { background: var(--bg); border-left: 3px solid var(--accent);
+                 border-radius: 0 6px 6px 0; padding: 0.75rem 1rem; margin-bottom: 1rem; font-size: 0.88rem; line-height: 1.6; }
+  .action-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+                 padding: 0.9rem 1rem; margin-bottom: 0.75rem; }
+  .action-card h4 { font-size: 0.85rem; font-weight: 700; margin-bottom: 0.4rem; }
+  .action-card p { font-size: 0.82rem; color: var(--muted); margin-bottom: 0.5rem; line-height: 1.5; }
+  .citation-pill { display: inline-block; background: #1e3a5f; color: #93c5fd;
+                   border-radius: 4px; padding: 1px 7px; font-size: 0.72rem; font-family: var(--mono);
+                   margin: 2px 2px 2px 0; }
+  .uncertainty-list li { font-size: 0.82rem; color: var(--warn); margin-bottom: 0.3rem; line-height: 1.5; }
+  .raw-json { background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+              padding: 0.9rem; font-family: var(--mono); font-size: 0.75rem; white-space: pre-wrap;
+              overflow-x: auto; max-height: 400px; overflow-y: auto; color: #94a3b8; }
+  .error-box { background: #450a0a; border: 1px solid #7f1d1d; border-radius: 8px;
+               padding: 1rem; color: var(--danger); font-size: 0.85rem; white-space: pre-wrap; }
+  .spinner { display: none; width: 18px; height: 18px; border: 2px solid #ffffff44;
+             border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; margin: 0 auto; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .tab-row { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+  .tab { padding: 0.4rem 0.9rem; border-radius: 6px; font-size: 0.78rem; font-weight: 600;
+         cursor: pointer; border: 1px solid var(--border); background: var(--bg); color: var(--muted); }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .review-banner { background: #451a03; border: 1px solid #92400e; border-radius: 8px;
+                   padding: 0.75rem 1rem; color: var(--warn); font-size: 0.82rem;
+                   display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
+  section-label { font-size: 0.75rem; font-weight: 700; text-transform: uppercase;
+                  letter-spacing: 0.08em; color: var(--muted); display: block; margin-bottom: 0.5rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚕ CarePath AI</h1>
+  <span>Stage 6 — Grounded Generation</span>
+  <span style="margin-left:auto;background:#1a2744;color:#94a3b8;">Synthetic data only · Human review required</span>
+</header>
+
+<div class="layout">
+
+  <!-- ── INPUT FORM ─────────────────────────────────────────── -->
+  <div class="card">
+    <h2>Generation Request</h2>
+    <form id="gen-form">
+
+      <label for="instruction">
+        Scoped Instruction
+        <button type="button" class="prefill-btn" onclick="prefill()">↺ Prefill example</button>
+      </label>
+      <textarea id="instruction" name="instruction" rows="4"
+        placeholder="Tell the model exactly what to produce. E.g. 'Generate a discharge action plan for this cardiac patient using only retrieved HVHS policies.'"></textarea>
+
+      <label for="patient_summary">Patient Summary</label>
+      <textarea id="patient_summary" name="patient_summary" rows="6"
+        placeholder="Paste a compact patient snapshot: conditions, medications, allergies, recent observations, context."></textarea>
+
+      <label for="query">Retrieval Query</label>
+      <textarea id="query" name="query" rows="2"
+        placeholder="Query used to find relevant policy passages, e.g. 'cardiac discharge follow-up requirements'"></textarea>
+
+      <label for="top_k">Policy Passages to Retrieve (top_k)</label>
+      <input type="number" id="top_k" name="top_k" value="5" min="1" max="20" />
+
+      <label for="output_schema">Output Schema (prefilled — read only)</label>
+      <textarea id="output_schema" class="mono" rows="16" readonly>{% autoescape off %}{{ output_schema_json }}{% endautoescape %}</textarea>
+
+      <button type="submit" id="submit-btn">
+        <span id="btn-label">Generate ↗</span>
+        <div class="spinner" id="spinner"></div>
+      </button>
+    </form>
+  </div>
+
+  <!-- ── RESULT PANEL ───────────────────────────────────────── -->
+  <div class="card" id="result-panel">
+    <h2>Generation Output</h2>
+
+    <div id="result-content"></div>
+  </div>
+
+</div>
+
+<script>
+const PREFILL = {
+  instruction: "Generate a discharge summary and evidence-based action plan for this cardiac patient. Use only the retrieved HVHS policy passages. Do not add clinical advice beyond what the policies state. Flag any missing follow-up appointments.",
+  patient_summary: `Patient: Eleanor Vance, 68 F
+Conditions: Acute decompensated heart failure (ADHF), Type 2 diabetes mellitus, CKD Stage 3
+Medications: Furosemide 40mg daily, Metoprolol succinate 50mg daily, Insulin Glargine 20U nightly (started 2 days ago — recent change from Metformin)
+Allergies: Penicillin (anaphylaxis)
+Recent observations: BNP 820 pg/mL (elevated), eGFR 42 mL/min, SpO2 97% on room air
+Appointment status: All follow-up appointments are CANCELLED — no scheduled cardiology or primary care visit post-discharge.
+Flag: Patient has active Amoxicillin prescription despite documented Penicillin allergy.`,
+  query: "cardiac discharge follow-up requirements heart failure",
+  top_k: 5
+};
+
+function prefill() {
+  document.getElementById("instruction").value = PREFILL.instruction;
+  document.getElementById("patient_summary").value = PREFILL.patient_summary;
+  document.getElementById("query").value = PREFILL.query;
+  document.getElementById("top_k").value = PREFILL.top_k;
+}
+
+function renderResult(data) {
+  const panel = document.getElementById("result-panel");
+  const content = document.getElementById("result-content");
+  panel.classList.add("visible");
+
+  if (data.error) {
+    content.innerHTML = `<div class="error-box">⚠ ${JSON.stringify(data.error, null, 2)}</div>`;
+    return;
+  }
+
+  const o = data.output;
+  const model = data.model_used;
+  const isOffline = model === "offline" || model.startsWith("none");
+  const modelBadge = isOffline
+    ? `<span class="badge badge-offline">${model}</span>`
+    : `<span class="badge badge-success">${model}</span>`;
+
+  const reviewBanner = o.requires_human_review
+    ? `<div class="review-banner">⚠ <strong>Human review required</strong> — this output must be approved by a qualified clinician before use.</div>`
+    : "";
+
+  const actions = (o.recommended_actions || []).map(a => {
+    const cits = (a.citations || []).map(c => `<span class="citation-pill">${c}</span>`).join("") || '<span style="color:var(--muted);font-size:0.75rem">no citations</span>';
+    return `<div class="action-card">
+      <h4>${a.action}</h4>
+      <p>${a.reason}</p>
+      <div>${cits}</div>
+    </div>`;
+  }).join("") || '<p style="color:var(--muted);font-size:0.83rem">No actions recommended (insufficient evidence).</p>';
+
+  const uncertainties = (o.uncertainties || []).length
+    ? `<ul class="uncertainty-list">${o.uncertainties.map(u => `<li>${u}</li>`).join("")}</ul>`
+    : '<p style="color:var(--muted);font-size:0.83rem">None noted.</p>';
+
+  const citKeys = (data.retrieved_citation_keys || []).map(k => `<span class="citation-pill">${k}</span>`).join(" ") || "—";
+
+  content.innerHTML = `
+    ${reviewBanner}
+    <div class="meta-row">
+      <div>Model: ${modelBadge}</div>
+      <div>Passages: <strong>${data.retrieval_count}</strong></div>
+      <div>Attempts: <strong>${data.generation_attempts}</strong></div>
+      <div>ID: <strong style="font-family:monospace;font-size:0.72rem">${data.request_id}</strong></div>
+    </div>
+
+    <div class="tab-row">
+      <div class="tab active" onclick="switchTab('summary')">Summary</div>
+      <div class="tab" onclick="switchTab('actions')">Actions</div>
+      <div class="tab" onclick="switchTab('uncertainties')">Uncertainties</div>
+      <div class="tab" onclick="switchTab('context')">Retrieved Context</div>
+      <div class="tab" onclick="switchTab('raw')">Raw JSON</div>
+    </div>
+
+    <div id="tab-summary" class="tab-content active">
+      <div class="summary-box">${o.summary}</div>
+    </div>
+    <div id="tab-actions" class="tab-content">
+      ${actions}
+    </div>
+    <div id="tab-uncertainties" class="tab-content">
+      ${uncertainties}
+    </div>
+    <div id="tab-context" class="tab-content">
+      <section-label>Retrieved Citation Keys</section-label>
+      <div style="margin-bottom:1rem">${citKeys}</div>
+    </div>
+    <div id="tab-raw" class="tab-content">
+      <div class="raw-json">${JSON.stringify(data, null, 2)}</div>
+    </div>
+  `;
+}
+
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach((t, i) => {
+    const names = ["summary","actions","uncertainties","context","raw"];
+    t.classList.toggle("active", names[i] === name);
+  });
+  document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
+  document.getElementById(`tab-${name}`).classList.add("active");
+}
+
+document.getElementById("gen-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById("submit-btn");
+  const label = document.getElementById("btn-label");
+  const spinner = document.getElementById("spinner");
+  btn.disabled = true; label.style.display = "none"; spinner.style.display = "block";
+
+  const payload = {
+    instruction: document.getElementById("instruction").value,
+    patient_summary: document.getElementById("patient_summary").value,
+    query: document.getElementById("query").value,
+    top_k: parseInt(document.getElementById("top_k").value, 10),
+  };
+
+  try {
+    const resp = await fetch("/api/v1/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await resp.json();
+    renderResult(data);
+  } catch (err) {
+    renderResult({ error: { message: err.message } });
+  } finally {
+    btn.disabled = false; label.style.display = ""; spinner.style.display = "none";
+  }
+});
+</script>
+
+</body>
+</html>

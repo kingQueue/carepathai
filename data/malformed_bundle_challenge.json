@@ -1,0 +1,20 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "synthetic-malformed-p1",
+        "birthDate": "invalid-calendar-date",
+        "name": "Invalid Name Type"
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "MedicationRequest",
+        "id": "med-malformed-1"
+      }
+    }
+  ]
+}

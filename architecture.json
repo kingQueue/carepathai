@@ -1,0 +1,208 @@
+{
+  "application": {
+    "name": "CarePath AI",
+    "root": "F:\\carepathai",
+    "purpose": "Synthetic healthcare discharge-planning training application",
+    "safety_boundary": {
+      "synthetic_data_only": true,
+      "medical_device": false,
+      "human_review_required": true
+    }
+  },
+  "runtime_flow": {
+    "request": "Browser or Postman",
+    "api": "Django REST Framework",
+    "retrieval": "Local BM25 policy index",
+    "prompt": "Scoped instruction + synthetic patient summary + retrieved passages + JSON schema",
+    "model": "Local Ollama gemma4:31b",
+    "validation": "Pydantic GenerationOutput plus citation allow-list",
+    "response": "Grounded JSON with human-review flag",
+    "stage_8": "LangGraph multi-role workflow with persistent editable interrupts"
+  },
+  "interfaces": {
+    "web_form": {
+      "method": "GET",
+      "path": "/generate/form",
+      "implementation": "carepath/templates/carepath/generate_form.html"
+    },
+    "grounded_generation": {
+      "method": "POST",
+      "path": "/api/v1/generate",
+      "content_type": "application/json",
+      "implementation": "carepath/views.py:generate_view"
+    },
+    "retrieval": {
+      "method": "POST",
+      "path": "/api/v1/search"
+    },
+    "health": {
+      "method": "GET",
+      "path": "/api/v1/health"
+    },
+    "patients": {
+      "detail": "GET /api/v1/patients/{patient_id}",
+      "medications": "GET /api/v1/patients/{patient_id}/medications",
+      "appointments": "GET /api/v1/patients/{patient_id}/appointments",
+      "observations": "GET /api/v1/patients/{patient_id}/observations"
+    },
+    "fhir": {
+      "validate": "POST /api/v1/fhir/validate",
+      "ingest": "POST /api/v1/fhir/ingest"
+    },
+    "plans": {
+      "create": "POST /api/v1/plans",
+      "detail": "GET /api/v1/plans/{plan_id}",
+      "approve": "POST /api/v1/plans/{plan_id}/approve"
+    },
+    "workflows": {
+      "browser": "GET /workflow",
+      "create": "POST /api/v1/workflows",
+      "detail": "GET /api/v1/workflows/{workflow_id}",
+      "resume": "POST /api/v1/workflows/{workflow_id}/resume"
+    }
+  },
+  "source_tree": {
+    "config": {
+      "settings.py": "Django, database, environment, and DRF settings",
+      "urls.py": "Root routes",
+      "asgi.py": "ASGI entry point",
+      "wsgi.py": "WSGI entry point"
+    },
+    "carepath": {
+      "models.py": "Patient, medications, appointments, observations, and discharge plans",
+      "serializers.py": "DRF input and output validation",
+      "views.py": "HTTP endpoint handlers",
+      "urls.py": "Versioned API routes",
+      "services.py": "Deterministic discharge-plan foundation service",
+      "exceptions.py": "Structured API exception responses",
+      "admin.py": "Django admin registration",
+      "domain": {
+        "entities.py": "Internal domain entities"
+      },
+      "fhir": {
+        "validator.py": "FHIR payload validation",
+        "converter.py": "FHIR-to-domain conversion",
+        "importer.py": "Validated ingestion",
+        "synthetic_data.py": "Synthetic FHIR generation"
+      },
+      "generation": {
+        "schemas.py": "Strict Pydantic request and grounded-output schemas",
+        "service.py": "Retrieval, prompt construction, provider calls, retries, and citation checks"
+      },
+      "tools": {
+        "api.py": "Five public narrow tool functions",
+        "schemas.py": "Strict Pydantic input, result, context, and failure contracts",
+        "registry.py": "Tool allow-list, roles, timeouts, retry policies, and idempotency declarations",
+        "executor.py": "Authorization, bounded execution, retries, result validation, and structured logging",
+        "handlers.py": "ORM and local-retrieval implementations without arbitrary SQL or URLs",
+        "errors.py": "Safe classified tool errors",
+        "README.md": "Stage 7 developer guide"
+      },
+      "workflows": {
+        "graph.py": "LangGraph state, role nodes, editable interrupts, tools, and persistent graph factory",
+        "model.py": "Local-only Ollama structured-output client with token accounting",
+        "prompts.py": "Five isolated logical-role system prompts",
+        "schemas.py": "Workflow, role-output, usage, and resume schemas",
+        "service.py": "Django WorkflowRun projection and create/resume orchestration"
+      },
+      "templates": {
+        "carepath/generate_form.html": "Prefilled browser form and JSON result viewer"
+      },
+      "management": {
+        "commands/seed_synthetic.py": "Idempotent synthetic database seeding"
+      },
+      "migrations": "Django database schema history"
+    },
+    "packages": {
+      "retrieval": {
+        "parser.py": "Policy document parsing and semantic chunking",
+        "models.py": "PolicyChunk and SearchResult types",
+        "engine.py": "Local Okapi BM25 search",
+        "ingest.py": "Policy-index builder",
+        "service.py": "Cached retrieval-engine loader"
+      }
+    },
+    "data": {
+      "policies": "Synthetic Markdown hospital policies and catalog",
+      "documents": "Source document mirror",
+      "index/policy_index.json": "Generated local BM25 index",
+      "synthetic_fhir_patients.json": "Synthetic FHIR patient cohort",
+      "malformed_patient_challenge.json": "FHIR validation challenge",
+      "malformed_bundle_challenge.json": "FHIR bundle validation challenge"
+    },
+    "scripts": {
+      "generate_hospital_documents.py": "Synthetic policy corpus generator",
+      "run_stage6_demo.py": "End-to-end Stage 6 endpoint demonstration",
+      "run_stage7_demo.py": "Runs all five bounded tools against synthetic data",
+      "run_stage8_demo.py": "Runs real local Gemma through the coordinator checkpoint"
+    },
+    "tests": {
+      "test_api.py": "Patient, plan, search, and FHIR API tests",
+      "test_documents.py": "Synthetic document checks",
+      "test_fhir.py": "FHIR validation and conversion tests",
+      "test_generation.py": "Grounded generation and acceptance tests",
+          "test_retrieval.py": "BM25 ingestion and retrieval tests",
+          "test_tools.py": "Stage 7 success, authorization, failure, retry, timeout, logging, and idempotency tests"
+          ,"test_workflow.py": "Stage 8 pause, edit, resume, role isolation, token usage, safety, and API tests"
+    },
+    "project_files": {
+      "manage.py": "Django command entry point",
+      "requirements.txt": "Runtime dependencies",
+      "requirements-dev.txt": "Test and lint dependencies",
+      "pyproject.toml": "Pytest and Ruff configuration",
+      ".env.example": "Ollama and optional Gemini configuration",
+          "README.md": "Setup, endpoints, and Stage 6/7 instructions",
+      "discovery_brief.md": "Customer problem and success criteria"
+    }
+  },
+  "model_providers": {
+    "default": {
+      "provider": "ollama",
+      "model": "gemma4:31b",
+      "base_url": "http://127.0.0.1:11434",
+      "network_scope": "localhost only"
+    },
+    "optional": {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "credential": "GEMINI_API_KEY"
+    },
+    "test": {
+      "provider": "offline",
+      "behavior": "Deterministic no-model fallback"
+    }
+  },
+  "stage_6_guards": {
+    "pydantic_extra_fields": "forbidden",
+    "citations_required_per_action": true,
+    "unknown_citations_rejected": true,
+    "empty_retrieval_short_circuit": true,
+    "invalid_json_retries": 1,
+    "controlled_failure_status": 422,
+    "requires_human_review_must_be_true": true
+  },
+  "stage_7_guards": {
+    "allow_listed_tools": 5,
+    "trusted_context_is_model_supplied": false,
+    "typed_inputs_and_results": true,
+    "server_enforced_role_authorization": true,
+    "per_tool_timeouts": true,
+    "classified_transient_retries": true,
+    "structured_completion_logs": true,
+    "draft_write_requires_idempotency_key": true,
+    "draft_write_can_approve": false,
+    "arbitrary_sql_allowed": false,
+    "unrestricted_urls_allowed": false
+  },
+  "stage_8_guards": {
+    "logical_roles": 5,
+    "single_local_model": "ollama/gemma4:31b",
+    "editable_human_checkpoints": 7,
+    "persistent_langgraph_checkpointer": "workflow_checkpoints.sqlite",
+    "token_usage_visible_per_role": true,
+    "configured_context_window": 32768,
+    "model_base_url_must_be_loopback": true,
+    "final_output_requires_human_review": true,
+    "only_draft_save_allowed": true
+  }
+}

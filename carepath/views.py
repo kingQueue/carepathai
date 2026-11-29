@@ -1,0 +1,373 @@
+import json
+
+from django.db import transaction
+from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
+from pydantic import ValidationError as PydanticValidationError
+from rest_framework import status
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+
+from carepath.fhir.importer import ingest_fhir_payload
+from carepath.fhir.validator import FHIRValidationError, FHIRValidator
+from carepath.generation.schemas import GenerationRequest
+from carepath.generation.service import run_grounded_generation
+from carepath.models import DischargePlan, Patient, WorkflowRun
+from carepath.serializers import (
+    AppointmentSerializer,
+    DischargePlanSerializer,
+    MedicationSerializer,
+    ObservationSerializer,
+    PatientSerializer,
+    PlanApprovalSerializer,
+    PlanCreateSerializer,
+    SearchRequestSerializer,
+)
+from carepath.services import create_placeholder_plan
+from carepath.workflows.model import WorkflowModelError
+from carepath.workflows.schemas import ResumeWorkflowRequest, StartWorkflowRequest
+from carepath.workflows.service import (
+    WorkflowBusyError,
+    create_workflow,
+    resume_workflow,
+    serialize_workflow,
+)
+from packages.retrieval.service import get_retrieval_engine
+
+# ---------------------------------------------------------------------------
+# Output schema prefill — shown in the web form
+# ---------------------------------------------------------------------------
+_OUTPUT_SCHEMA_PREFILL = json.dumps(
+    {
+        "summary": "...",
+        "recommended_actions": [
+            {
+                "action": "...",
+                "reason": "...",
+                "citations": ["[HVHS-DOC-001 §1.1]"],
+            }
+        ],
+        "uncertainties": [],
+        "requires_human_review": True,
+    },
+    indent=2,
+)
+
+
+@api_view(["GET"])
+def health(request):
+    return Response({"status": "ok", "service": "carepath-api"})
+
+
+@api_view(["GET"])
+def patient_detail(request, patient_id: str):
+    patient = get_object_or_404(Patient, pk=patient_id, is_synthetic=True)
+    return Response(PatientSerializer(patient).data)
+
+
+@api_view(["GET"])
+def patient_medications(request, patient_id: str):
+    patient = get_object_or_404(Patient, pk=patient_id, is_synthetic=True)
+    return Response(
+        {
+            "patient_id": patient.id,
+            "items": MedicationSerializer(patient.medications, many=True).data,
+        }
+    )
+
+
+@api_view(["GET"])
+def patient_appointments(request, patient_id: str):
+    patient = get_object_or_404(Patient, pk=patient_id, is_synthetic=True)
+    return Response(
+        {
+            "patient_id": patient.id,
+            "items": AppointmentSerializer(patient.appointments, many=True).data,
+        }
+    )
+
+
+@api_view(["GET"])
+def patient_observations(request, patient_id: str):
+    patient = get_object_or_404(Patient, pk=patient_id, is_synthetic=True)
+    return Response(
+        {
+            "patient_id": patient.id,
+            "items": ObservationSerializer(patient.observations, many=True).data,
+        }
+    )
+
+
+@api_view(["POST"])
+def fhir_validate(request):
+    """Validates an external FHIR resource or Bundle without writing to the database."""
+    result = FHIRValidator().validate(request.data)
+    response_data = {
+        "is_valid": result.is_valid,
+        "errors": [err.to_dict() for err in result.errors],
+        "warnings": result.warnings,
+    }
+    status_code = status.HTTP_200_OK if result.is_valid else status.HTTP_400_BAD_REQUEST
+    return Response(response_data, status=status_code)
+
+
+@api_view(["POST"])
+def fhir_ingest(request):
+    """Validates, converts, and ingests an external FHIR resource or Bundle.
+
+    Returns structured validation errors if the payload is malformed without crashing the service.
+    """
+    try:
+        patients = ingest_fhir_payload(request.data, validate=True)
+        return Response(
+            {
+                "status": "ingested",
+                "patients_count": len(patients),
+                "patient_ids": [p.id for p in patients],
+                "message": f"Successfully ingested {len(patients)} patient record(s).",
+            },
+            status=status.HTTP_201_CREATED,
+        )
+    except FHIRValidationError as exc:
+        return Response(
+            {
+                "error": {
+                    "status": 400,
+                    "code": exc.default_code,
+                    "detail": [err.to_dict() for err in exc.errors] if exc.errors else exc.message,
+                }
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+
+@api_view(["POST"])
+def plan_collection(request):
+    serializer = PlanCreateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    patient = Patient.objects.get(pk=serializer.validated_data["patient_id"])
+    plan = create_placeholder_plan(
+        patient=patient,
+        request_text=serializer.validated_data["request_text"],
+    )
+    return Response(DischargePlanSerializer(plan).data, status=status.HTTP_201_CREATED)
+
+
+@api_view(["GET"])
+def plan_detail(request, plan_id):
+    plan = get_object_or_404(DischargePlan.objects.select_related("patient"), pk=plan_id)
+    return Response(DischargePlanSerializer(plan).data)
+
+
+@api_view(["POST"])
+@transaction.atomic
+def plan_approve(request, plan_id):
+    approval = PlanApprovalSerializer(data=request.data)
+    approval.is_valid(raise_exception=True)
+    plan = get_object_or_404(DischargePlan.objects.select_for_update(), pk=plan_id)
+    if plan.status == DischargePlan.Status.APPROVED:
+        return Response(
+            {
+                "error": {
+                    "status": 409,
+                    "code": "already_approved",
+                    "detail": "Plan is already approved.",
+                }
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
+    plan.status = DischargePlan.Status.APPROVED
+    plan.approved_by = approval.validated_data["approved_by"]
+    plan.approved_at = timezone.now()
+    plan.save(update_fields=["status", "approved_by", "approved_at", "updated_at"])
+    return Response(DischargePlanSerializer(plan).data)
+
+
+def generate_form(request):
+    """Render the interactive web form for grounded generation (GET)."""
+    return render(
+        request,
+        "carepath/generate_form.html",
+        {"output_schema_json": _OUTPUT_SCHEMA_PREFILL},
+    )
+
+
+def workflow_form(request):
+    """Render the Stage 8 human-in-the-loop workflow interface."""
+    return render(request, "carepath/workflow.html")
+
+
+@api_view(["POST"])
+def workflow_collection(request):
+    try:
+        payload = StartWorkflowRequest.model_validate(request.data)
+    except PydanticValidationError as exc:
+        return Response(
+            {
+                "error": {
+                    "status": 400,
+                    "code": "invalid_workflow_request",
+                    "detail": exc.errors(include_url=False),
+                }
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    run = create_workflow(
+        patient_id=payload.patient_id,
+        request=payload.request,
+        actor_id="local-browser-user",
+    )
+    return Response(serialize_workflow(run), status=status.HTTP_201_CREATED)
+
+
+@api_view(["GET"])
+def workflow_detail(request, workflow_id):
+    run = get_object_or_404(WorkflowRun, pk=workflow_id)
+    return Response(serialize_workflow(run))
+
+
+@api_view(["POST"])
+def workflow_resume(request, workflow_id):
+    run = get_object_or_404(WorkflowRun, pk=workflow_id)
+    try:
+        payload = ResumeWorkflowRequest.model_validate(request.data)
+        run = resume_workflow(
+            run=run,
+            action=payload.action,
+            edited_value=payload.edited_value,
+        )
+    except PydanticValidationError as exc:
+        return Response(
+            {
+                "error": {
+                    "status": 400,
+                    "code": "invalid_resume_request",
+                    "detail": exc.errors(include_url=False),
+                }
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    except WorkflowBusyError as exc:
+        return Response(
+            {"error": {"status": 409, "code": "workflow_busy", "detail": str(exc)}},
+            status=status.HTTP_409_CONFLICT,
+        )
+    except ValueError as exc:
+        return Response(
+            {
+                "error": {
+                    "status": 422,
+                    "code": "invalid_checkpoint_edit",
+                    "detail": str(exc),
+                }
+            },
+            status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        )
+    except WorkflowModelError as exc:
+        return Response(
+            {
+                "error": {
+                    "status": 502,
+                    "code": "local_model_error",
+                    "detail": str(exc),
+                }
+            },
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
+    return Response(serialize_workflow(run))
+
+
+@api_view(["POST"])
+def generate_view(request):
+    """
+    POST /api/v1/generate
+
+    Full grounded-generation pipeline:
+      retrieve → prompt → model → Pydantic validate → citation check → response
+
+    Request body: GenerationRequest schema
+    Response body: GenerationResponse schema
+
+    Error cases (all structured, never 500):
+      400 — invalid request fields
+      422 — model returned uncorrectable output or bad citations
+      503 — retrieval index unavailable
+    """
+    try:
+        gen_request = GenerationRequest.model_validate(request.data)
+    except PydanticValidationError as exc:
+        return Response(
+            {
+                "error": {
+                    "status": 400,
+                    "code": "invalid_request",
+                    "detail": exc.errors(include_url=False),
+                }
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        result = run_grounded_generation(gen_request)
+    except ValueError as exc:
+        # Citation grounding failure or unrecoverable parse error
+        return Response(
+            {
+                "error": {
+                    "status": 422,
+                    "code": "generation_failed",
+                    "detail": str(exc),
+                }
+            },
+            status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        )
+    except RuntimeError as exc:
+        # Gemini API error
+        return Response(
+            {
+                "error": {
+                    "status": 502,
+                    "code": "upstream_model_error",
+                    "detail": str(exc),
+                }
+            },
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
+
+    return Response(result.model_dump(), status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+def search_view(request):
+    """Plain retrieval endpoint: searches hospital policy knowledge base without an agent."""
+    serializer = SearchRequestSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    query = serializer.validated_data["query"]
+    top_k = serializer.validated_data.get("top_k", 5)
+
+    engine = get_retrieval_engine()
+    results = engine.search(query=query, top_k=top_k)
+
+    results_data = [
+        {
+            "chunk_id": r.chunk.chunk_id,
+            "document_id": r.chunk.document_id,
+            "document_title": r.chunk.document_title,
+            "section_title": r.chunk.section_title,
+            "citation": r.citation,
+            "citation_key": r.chunk.citation_key,
+            "score": round(r.score, 4),
+            "content": r.chunk.content,
+        }
+        for r in results
+    ]
+
+    return Response(
+        {
+            "query": query,
+            "count": len(results_data),
+            "results": results_data,
+        },
+        status=status.HTTP_200_OK,
+    )

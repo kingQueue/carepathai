@@ -1,0 +1,112 @@
+import uuid
+
+from django.db import models
+
+
+class Patient(models.Model):
+    id = models.CharField(primary_key=True, max_length=64)
+    given_name = models.CharField(max_length=100, blank=True)
+    family_name = models.CharField(max_length=100, blank=True)
+    birth_date = models.DateField(null=True, blank=True)
+    gender = models.CharField(max_length=30, blank=True)
+    contact_phone = models.CharField(max_length=50, blank=True)
+    conditions = models.JSONField(default=list)
+    allergies = models.JSONField(default=list)
+    is_synthetic = models.BooleanField(default=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self) -> str:
+        return f"{self.id}: {self.given_name} {self.family_name}".strip()
+
+
+class Medication(models.Model):
+    patient = models.ForeignKey(Patient, related_name="medications", on_delete=models.CASCADE)
+    name = models.CharField(max_length=200)
+    dosage = models.CharField(max_length=100)
+    status = models.CharField(max_length=40, default="active")
+    authored_on = models.DateField(null=True, blank=True)
+    instructions = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["name"]
+
+
+class Appointment(models.Model):
+    patient = models.ForeignKey(Patient, related_name="appointments", on_delete=models.CASCADE)
+    specialty = models.CharField(max_length=100)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=40, default="needed")
+
+    class Meta:
+        ordering = ["starts_at", "specialty"]
+
+
+class Observation(models.Model):
+    patient = models.ForeignKey(Patient, related_name="observations", on_delete=models.CASCADE)
+    code = models.CharField(max_length=100)
+    display_name = models.CharField(max_length=200)
+    value = models.CharField(max_length=100)
+    unit = models.CharField(max_length=50, blank=True)
+    effective_date = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=40, default="final")
+
+    class Meta:
+        ordering = ["-effective_date", "code"]
+
+
+class DischargePlan(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        APPROVED = "approved", "Approved"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    patient = models.ForeignKey(Patient, related_name="plans", on_delete=models.PROTECT)
+    request_text = models.TextField()
+    summary = models.TextField()
+    recommended_actions = models.JSONField(default=list)
+    uncertainties = models.JSONField(default=list)
+    requires_human_review = models.BooleanField(default=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+    approved_by = models.CharField(max_length=150, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    idempotency_key = models.CharField(max_length=128, unique=True, null=True, blank=True)
+    request_fingerprint = models.CharField(max_length=64, blank=True)
+    created_by = models.CharField(max_length=150, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class WorkflowRun(models.Model):
+    class Status(models.TextChoices):
+        WAITING = "waiting", "Waiting for human review"
+        RUNNING = "running", "Running"
+        COMPLETED = "completed", "Completed"
+        ERROR = "error", "Error"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    thread_id = models.CharField(max_length=128, unique=True)
+    actor_id = models.CharField(max_length=150)
+    patient_id = models.CharField(max_length=64)
+    request_text = models.TextField()
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.RUNNING)
+    state_json = models.JSONField(default=dict)
+    checkpoint_json = models.JSONField(default=dict)
+    current_role = models.CharField(max_length=80, blank=True)
+    current_model = models.CharField(max_length=150, blank=True)
+    prompt_tokens = models.PositiveIntegerField(default=0)
+    completion_tokens = models.PositiveIntegerField(default=0)
+    total_tokens = models.PositiveIntegerField(default=0)
+    context_window = models.PositiveIntegerField(default=0)
+    error_message = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]

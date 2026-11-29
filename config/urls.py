@@ -1,0 +1,12 @@
+from django.contrib import admin
+from django.urls import include, path
+
+from carepath.views import generate_form, search_view, workflow_form
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("search", search_view, name="root-search"),
+    path("generate/form", generate_form, name="generate-form"),
+    path("workflow", workflow_form, name="workflow-form"),
+    path("api/v1/", include("carepath.urls")),
+]

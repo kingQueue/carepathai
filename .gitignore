@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+.uv-cache/
+.env
+db.sqlite3
+workflow_checkpoints.sqlite
+*.log
+.pytest_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+

@@ -1,0 +1,2171 @@
+{
+  "version": "1.0",
+  "total_chunks": 131,
+  "avg_doc_len": 55.152671755725194,
+  "chunks": [
+    {
+      "chunk_id": "CLIN-CARD-005_s1",
+      "document_id": "CLIN-CARD-005",
+      "document_title": "Acute Decompensated Heart Failure & Post-Infarction Follow-Up Guidance",
+      "citation_key": "[HVHS-CARD-2025.1 \u00a76.2]",
+      "section_title": "Hope Valley Health System \u2014 Clinical Guidance Document",
+      "content": "# Hope Valley Health System \u2014 Clinical Guidance Document\n\n**Document ID:** CLIN-CARD-005  \n**Title:** Acute Decompensated Heart Failure & Post-Infarction Follow-Up Guidance  \n**Effective Date:** January 1, 2025 | **Next Review:** January 1, 2026 | **Version:** 4.0  \n**Department:** Heart & Vascular Institute, Cardiology, Inpatient Care Management  \n**Citation Reference:** [HVHS-CARD-2025.1 \u00a76.2]\n\n---",
+      "category": "Heart & Vascular Institute, Cardiology, Inpatient Care Management",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "clinical",
+        "guidance",
+        "document"
+      ],
+      "token_count": 49
+    },
+    {
+      "chunk_id": "CLIN-CARD-005_s2",
+      "document_id": "CLIN-CARD-005",
+      "document_title": "Acute Decompensated Heart Failure & Post-Infarction Follow-Up Guidance",
+      "citation_key": "[HVHS-CARD-2025.1 \u00a76.2]",
+      "section_title": "1. Clinical Overview",
+      "content": "## 1. Clinical Overview\nHeart failure represents the single highest 30-day readmission diagnosis across acute care facilities. All patients admitted for Acute Decompensated Heart Failure (ADHF) or acute myocardial infarction (AMI) must receive standardized Guideline-Directed Medical Therapy (GDMT) and complete the Hope Valley Heart Failure Discharge Bundle prior to departure.",
+      "category": "Heart & Vascular Institute, Cardiology, Inpatient Care Management",
+      "keywords": [
+        "clinical",
+        "overview"
+      ],
+      "token_count": 50
+    },
+    {
+      "chunk_id": "CLIN-CARD-005_s3",
+      "document_id": "CLIN-CARD-005",
+      "document_title": "Acute Decompensated Heart Failure & Post-Infarction Follow-Up Guidance",
+      "citation_key": "[HVHS-CARD-2025.1 \u00a76.2]",
+      "section_title": "2. Heart Failure Discharge Bundle Components",
+      "content": "## 2. Heart Failure Discharge Bundle Components",
+      "category": "Heart & Vascular Institute, Cardiology, Inpatient Care Management",
+      "keywords": [
+        "heart",
+        "failure",
+        "discharge",
+        "bundle",
+        "components"
+      ],
+      "token_count": 7
+    },
+    {
+      "chunk_id": "CLIN-CARD-005_s4",
+      "document_id": "CLIN-CARD-005",
+      "document_title": "Acute Decompensated Heart Failure & Post-Infarction Follow-Up Guidance",
+      "citation_key": "[HVHS-CARD-2025.1 \u00a76.2]",
+      "section_title": "2.1 GDMT Optimization Prior to Discharge",
+      "content": "### 2.1 GDMT Optimization Prior to Discharge\nPatients with Heart Failure with Reduced Ejection Fraction (HFrEF, LVEF \u2264 40%) must be initiated on or titrated toward target doses of the **\"Four Pillars\"** of GDMT, unless documented contraindications exist:\n1. **ARNI / ACEi / ARB:** Sacubitril/Valsartan preferred; if transitioning from an ACEi (e.g. Lisinopril), mandatory **36-hour washout period** to avoid angioedema.\n2. **Evidence-Based Beta-Blocker:** Carvedilol, Metoprolol Succinate, or Bisoprolol (initiated once euvolemic).\n3. **Mineralocorticoid Receptor Antagonist (MRA):** Spironolactone or Eplerenone (verify serum potassium < 5.0 mEq/L and eGFR > 30 mL/min).\n4. **SGLT2 Inhibitor:** Dapagliflozin 10 mg daily or Empagliflozin 10 mg daily.",
+      "category": "Heart & Vascular Institute, Cardiology, Inpatient Care Management",
+      "keywords": [
+        "gdmt",
+        "optimization",
+        "prior",
+        "discharge"
+      ],
+      "token_count": 102
+    },
+    {
+      "chunk_id": "CLIN-CARD-005_s5",
+      "document_id": "CLIN-CARD-005",
+      "document_title": "Acute Decompensated Heart Failure & Post-Infarction Follow-Up Guidance",
+      "citation_key": "[HVHS-CARD-2025.1 \u00a76.2]",
+      "section_title": "2.2 Patient Self-Monitoring & Daily Weights",
+      "content": "### 2.2 Patient Self-Monitoring & Daily Weights\nThe patient packet must specify the **Daily Weight Protocol**:\n* Weigh every morning immediately after waking and first urination, prior to breakfast, wearing identical clothing on a digital scale.\n* Record weights in the Hope Valley HF Daily Log.\n* **Red Flag Threshold:** Call the Heart Failure Clinic immediately if weight increases by **> 2 to 3 pounds in 24 hours** or **> 5 pounds in one week**, or if experiencing increased shortness of breath while lying flat (orthopnea) or worsening ankle edema.",
+      "category": "Heart & Vascular Institute, Cardiology, Inpatient Care Management",
+      "keywords": [
+        "patient",
+        "self",
+        "monitoring",
+        "daily",
+        "weights"
+      ],
+      "token_count": 90
+    },
+    {
+      "chunk_id": "CLIN-CARD-005_s6",
+      "document_id": "CLIN-CARD-005",
+      "document_title": "Acute Decompensated Heart Failure & Post-Infarction Follow-Up Guidance",
+      "citation_key": "[HVHS-CARD-2025.1 \u00a76.2]",
+      "section_title": "2.3 Dietary Sodium & Fluid Restriction Rules",
+      "content": "### 2.3 Dietary Sodium & Fluid Restriction Rules\n* **Sodium Restriction:** Strict dietary intake of **< 2,000 mg of sodium daily**. Instruct patient to avoid processed foods, canned soups, cured meats, and table salt.\n* **Fluid Restriction:** Patients with persistent hyponatremia (serum Na < 130 mEq/L) or severe volume overload must adhere to **1,500 mL to 2,000 mL (1.5\u20132.0 liters) total fluid per day** from all sources.",
+      "category": "Heart & Vascular Institute, Cardiology, Inpatient Care Management",
+      "keywords": [
+        "dietary",
+        "sodium",
+        "fluid",
+        "restriction",
+        "rules"
+      ],
+      "token_count": 67
+    },
+    {
+      "chunk_id": "CLIN-CARD-005_s7",
+      "document_id": "CLIN-CARD-005",
+      "document_title": "Acute Decompensated Heart Failure & Post-Infarction Follow-Up Guidance",
+      "citation_key": "[HVHS-CARD-2025.1 \u00a76.2]",
+      "section_title": "3. Mandatory Outpatient Follow-Up Timeline",
+      "content": "## 3. Mandatory Outpatient Follow-Up Timeline\n* **High-Risk Post-Discharge Window:** A confirmed face-to-face or virtual cardiology or specialized HF clinic appointment must be scheduled within **7 calendar days** of discharge.\n* **Lab Monitoring:** Renal panel (BUN, Creatinine, eGFR) and electrolytes (Potassium) must be drawn within 7 to 10 days post-discharge following diuretic or GDMT dose adjustments.\n* **Cardiac Rehabilitation Referral:** All eligible post-infarction and stable heart failure patients must receive an outpatient cardiac rehabilitation referral order prior to discharge.",
+      "category": "Heart & Vascular Institute, Cardiology, Inpatient Care Management",
+      "keywords": [
+        "mandatory",
+        "outpatient",
+        "follow",
+        "timeline"
+      ],
+      "token_count": 79
+    },
+    {
+      "chunk_id": "CLIN-COPD-010_s1",
+      "document_id": "CLIN-COPD-010",
+      "document_title": "COPD Discharge Bundle & Inhaler Teaching Protocol",
+      "citation_key": "[HVHS-COPD-2025.1 \u00a75.1]",
+      "section_title": "Hope Valley Health System \u2014 Clinical Guidance Document",
+      "content": "# Hope Valley Health System \u2014 Clinical Guidance Document\n\n**Document ID:** CLIN-COPD-010  \n**Title:** COPD Discharge Bundle & Inhaler Teaching Protocol  \n**Effective Date:** February 15, 2025 | **Next Review:** February 15, 2026 | **Version:** 3.2  \n**Department:** Division of Pulmonary Medicine, Respiratory Care Services, Nursing  \n**Citation Reference:** [HVHS-COPD-2025.1 \u00a75.1]\n\n---",
+      "category": "Division of Pulmonary Medicine, Respiratory Care Services, Nursing",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "clinical",
+        "guidance",
+        "document"
+      ],
+      "token_count": 48
+    },
+    {
+      "chunk_id": "CLIN-COPD-010_s2",
+      "document_id": "CLIN-COPD-010",
+      "document_title": "COPD Discharge Bundle & Inhaler Teaching Protocol",
+      "citation_key": "[HVHS-COPD-2025.1 \u00a75.1]",
+      "section_title": "1. Overview & Clinical Scope",
+      "content": "## 1. Overview & Clinical Scope\nAcute exacerbation of COPD (AECOPD) carries significant 30-day readmission and mortality rates. This bundle must be executed for all patients admitted with an acute exacerbation prior to discharge.",
+      "category": "Division of Pulmonary Medicine, Respiratory Care Services, Nursing",
+      "keywords": [
+        "overview",
+        "clinical",
+        "scope"
+      ],
+      "token_count": 34
+    },
+    {
+      "chunk_id": "CLIN-COPD-010_s3",
+      "document_id": "CLIN-COPD-010",
+      "document_title": "COPD Discharge Bundle & Inhaler Teaching Protocol",
+      "citation_key": "[HVHS-COPD-2025.1 \u00a75.1]",
+      "section_title": "2. Inhaler Delivery & Teach-Back Verification",
+      "content": "## 2. Inhaler Delivery & Teach-Back Verification\nImproper inhaler technique is documented in up to 70% of COPD hospital readmissions.\n* **Demonstration Requirement:** A licensed respiratory therapist or trained nurse must observe the patient perform successful self-administration of every prescribed discharge inhaler (MDI with spacer, DPI, or SMI) using the teach-back method.\n* **Spacers / Holding Chambers:** All metered-dose inhalers (MDIs) must be prescribed with an approved valved holding chamber spacer.",
+      "category": "Division of Pulmonary Medicine, Respiratory Care Services, Nursing",
+      "keywords": [
+        "inhaler",
+        "delivery",
+        "teach",
+        "back",
+        "verification"
+      ],
+      "token_count": 71
+    },
+    {
+      "chunk_id": "CLIN-COPD-010_s4",
+      "document_id": "CLIN-COPD-010",
+      "document_title": "COPD Discharge Bundle & Inhaler Teaching Protocol",
+      "citation_key": "[HVHS-COPD-2025.1 \u00a75.1]",
+      "section_title": "3. Medication Stewardship Post-Exacerbation",
+      "content": "## 3. Medication Stewardship Post-Exacerbation\n* **Oral Corticosteroids:** Standard duration is **5 days total** (Prednisone 40 mg daily). Prolonged tapering schedules (> 14 days) are discouraged unless documented adrenal insufficiency or persistent severe bronchospasm exists.\n* **Antibiotics:** Inpatients treated for purulent sputum or increased volume must complete a 5-day course of targeted oral antibiotics (Azithromycin, Doxycycline, or Cefdinir).",
+      "category": "Division of Pulmonary Medicine, Respiratory Care Services, Nursing",
+      "keywords": [
+        "medication",
+        "stewardship",
+        "post",
+        "exacerbation"
+      ],
+      "token_count": 58
+    },
+    {
+      "chunk_id": "CLIN-COPD-010_s5",
+      "document_id": "CLIN-COPD-010",
+      "document_title": "COPD Discharge Bundle & Inhaler Teaching Protocol",
+      "citation_key": "[HVHS-COPD-2025.1 \u00a75.1]",
+      "section_title": "4. Home Oxygen Qualification Standards",
+      "content": "## 4. Home Oxygen Qualification Standards\nPrior to discharge, patients requiring supplemental oxygen must undergo formal arterial blood gas (ABG) or continuous pulse oximetry resting qualification:\n* **Group I Criteria:** Resting arterial PO2 \u2264 55 mmHg or room-air SpO2 \u2264 88%.\n* **Delivery Confirmation:** Durable Medical Equipment (DME) oxygen concentrator and portable tanks must be delivered and verified at the patient's residence prior to hospital discharge.",
+      "category": "Division of Pulmonary Medicine, Respiratory Care Services, Nursing",
+      "keywords": [
+        "home",
+        "oxygen",
+        "qualification",
+        "standards"
+      ],
+      "token_count": 66
+    },
+    {
+      "chunk_id": "CLIN-COPD-010_s6",
+      "document_id": "CLIN-COPD-010",
+      "document_title": "COPD Discharge Bundle & Inhaler Teaching Protocol",
+      "citation_key": "[HVHS-COPD-2025.1 \u00a75.1]",
+      "section_title": "5. Follow-Up & Action Plan",
+      "content": "## 5. Follow-Up & Action Plan\n* **COPD Action Plan:** Every patient receives a laminated Green-Yellow-Red COPD Zone Action Plan.\n* **Outpatient Visit:** Pulmonology or Primary Care appointment within **14 calendar days**.\n* **Pulmonary Rehabilitation:** Order placed for outpatient pulmonary rehabilitation starting 4 weeks post-discharge.",
+      "category": "Division of Pulmonary Medicine, Respiratory Care Services, Nursing",
+      "keywords": [
+        "follow",
+        "action",
+        "plan"
+      ],
+      "token_count": 45
+    },
+    {
+      "chunk_id": "CLIN-DIAB-004_s1",
+      "document_id": "CLIN-DIAB-004",
+      "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
+      "citation_key": "[HVHS-DIAB-2024.4 \u00a75.3]",
+      "section_title": "Hope Valley Health System \u2014 Clinical Guidance Document",
+      "content": "# Hope Valley Health System \u2014 Clinical Guidance Document\n\n**Document ID:** CLIN-DIAB-004  \n**Title:** Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance  \n**Effective Date:** October 15, 2024 | **Next Review:** October 15, 2026 | **Version:** 3.0  \n**Department:** Division of Endocrinology, Department of Medicine, Diabetes Education  \n**Citation Reference:** [HVHS-DIAB-2024.4 \u00a75.3]\n\n---",
+      "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "clinical",
+        "guidance",
+        "document"
+      ],
+      "token_count": 50
+    },
+    {
+      "chunk_id": "CLIN-DIAB-004_s2",
+      "document_id": "CLIN-DIAB-004",
+      "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
+      "citation_key": "[HVHS-DIAB-2024.4 \u00a75.3]",
+      "section_title": "1. Clinical Overview & Scope",
+      "content": "## 1. Clinical Overview & Scope\nThis guidance applies to all hospitalized adult patients with Type 1 Diabetes Mellitus, Type 2 Diabetes Mellitus, or secondary steroid-induced hyperglycemia. The goal is safe transition from acute hospital insulin management to stable home therapy without precipitating severe hypoglycemia (blood glucose < 70 mg/dL) or hyperglycemic crises (DKA / HHS).",
+      "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
+      "keywords": [
+        "clinical",
+        "overview",
+        "scope"
+      ],
+      "token_count": 56
+    },
+    {
+      "chunk_id": "CLIN-DIAB-004_s3",
+      "document_id": "CLIN-DIAB-004",
+      "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
+      "citation_key": "[HVHS-DIAB-2024.4 \u00a75.3]",
+      "section_title": "2. Discharge Regimen Selection Guidelines",
+      "content": "## 2. Discharge Regimen Selection Guidelines",
+      "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
+      "keywords": [
+        "discharge",
+        "regimen",
+        "selection",
+        "guidelines"
+      ],
+      "token_count": 6
+    },
+    {
+      "chunk_id": "CLIN-DIAB-004_s4",
+      "document_id": "CLIN-DIAB-004",
+      "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
+      "citation_key": "[HVHS-DIAB-2024.4 \u00a75.3]",
+      "section_title": "2.1 Metformin Resumption & Renal Thresholds",
+      "content": "### 2.1 Metformin Resumption & Renal Thresholds\nMetformin remains first-line oral therapy for Type 2 Diabetes, but is contraindicated in progressive renal impairment due to the risk of lactic acidosis:\n* **eGFR \u2265 45 mL/min/1.73m\u00b2:** Full dosage permitted (up to 2000 mg/day).\n* **eGFR 30 \u2013 44 mL/min/1.73m\u00b2:** Maximum dose 1000 mg/day; monitor eGFR quarterly.\n* **eGFR < 30 mL/min/1.73m\u00b2:** **Strictly contraindicated.** Discontinue Metformin immediately and transition to insulin or a renal-safe DPP-4 inhibitor.",
+      "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
+      "keywords": [
+        "metformin",
+        "resumption",
+        "renal",
+        "thresholds"
+      ],
+      "token_count": 74
+    },
+    {
+      "chunk_id": "CLIN-DIAB-004_s5",
+      "document_id": "CLIN-DIAB-004",
+      "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
+      "citation_key": "[HVHS-DIAB-2024.4 \u00a75.3]",
+      "section_title": "2.2 SGLT2 Inhibitor Safety (Empagliflozin, Dapagliflozin)",
+      "content": "### 2.2 SGLT2 Inhibitor Safety (Empagliflozin, Dapagliflozin)\n* Must be held for at least 3 days prior to elective surgery and withheld during acute sepsis or hypovolemic shock to prevent euglycemic diabetic ketoacidosis (euDKA).\n* May be resumed at discharge only if hemodynamically stable, eating regular meals, and eGFR \u2265 20\u201325 mL/min/1.73m\u00b2.",
+      "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
+      "keywords": [
+        "inhibitor",
+        "safety",
+        "empagliflozin",
+        "dapagliflozin"
+      ],
+      "token_count": 52
+    },
+    {
+      "chunk_id": "CLIN-DIAB-004_s6",
+      "document_id": "CLIN-DIAB-004",
+      "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
+      "citation_key": "[HVHS-DIAB-2024.4 \u00a75.3]",
+      "section_title": "2.3 Insulin Dosing at Discharge",
+      "content": "### 2.3 Insulin Dosing at Discharge\n* If inpatient glycemic control was adequate on basal-bolus therapy, calculate total daily dose (TDD) and reduce discharge basal insulin by **20% to 25%** to mitigate hypoglycemia risk as acute illness stress resolves and oral caloric intake normalizes at home.\n* Provide written insulin titration instructions with clear morning and bedtime schedules.",
+      "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
+      "keywords": [
+        "insulin",
+        "dosing",
+        "discharge"
+      ],
+      "token_count": 58
+    },
+    {
+      "chunk_id": "CLIN-DIAB-004_s7",
+      "document_id": "CLIN-DIAB-004",
+      "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
+      "citation_key": "[HVHS-DIAB-2024.4 \u00a75.3]",
+      "section_title": "3. Hypoglycemia Rule of 15 Education",
+      "content": "## 3. Hypoglycemia Rule of 15 Education\nEvery patient discharged on insulin or sulfonylureas (Glipizide, Glimepiride) must be educated on the **\"Rule of 15\"**:\n1. If blood sugar < 70 mg/dL or experiencing shakiness, sweating, dizziness, or tachycardia:\n2. Consume **15 grams of fast-acting carbohydrate** (4 oz fruit juice, 1/2 can regular soda, 4 glucose tablets).\n3. Wait **15 minutes** and recheck fingerstick glucose.\n4. If still < 70 mg/dL, repeat with another 15 grams of carbohydrate.\n5. If blood sugar fails to recover after two cycles or patient becomes unresponsive, call 911 and administer emergency glucagon if prescribed.",
+      "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
+      "keywords": [
+        "hypoglycemia",
+        "rule",
+        "education"
+      ],
+      "token_count": 99
+    },
+    {
+      "chunk_id": "CLIN-DIAB-004_s8",
+      "document_id": "CLIN-DIAB-004",
+      "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
+      "citation_key": "[HVHS-DIAB-2024.4 \u00a75.3]",
+      "section_title": "4. Required Outpatient Follow-Up Schedule",
+      "content": "## 4. Required Outpatient Follow-Up Schedule\n* **New Insulin Users or Recent Acute Hyperglycemia:** Outpatient visit with Endocrinology or Primary Care Provider within **7 calendar days**.\n* **Stable Oral Regimen:** Routine follow-up within **14 to 30 days**.\n* **Certified Diabetes Care and Education Specialist (CDCES):** Referral ordered at discharge for glucometer training, dietary counseling, and sharps disposal instructions.",
+      "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
+      "keywords": [
+        "required",
+        "outpatient",
+        "follow",
+        "schedule"
+      ],
+      "token_count": 58
+    },
+    {
+      "chunk_id": "CLIN-STROKE-011_s1",
+      "document_id": "CLIN-STROKE-011",
+      "document_title": "Acute Ischemic Stroke & TIA Discharge Care Pathway",
+      "citation_key": "[HVHS-STROKE-2024.4 \u00a73.5]",
+      "section_title": "Hope Valley Health System \u2014 Clinical Pathway",
+      "content": "# Hope Valley Health System \u2014 Clinical Pathway\n\n**Document ID:** CLIN-STROKE-011  \n**Title:** Acute Ischemic Stroke & TIA Discharge Care Pathway  \n**Effective Date:** December 1, 2024 | **Next Review:** December 1, 2026 | **Version:** 4.2  \n**Department:** Comprehensive Stroke Center, Department of Neurology, Rehabilitation  \n**Citation Reference:** [HVHS-STROKE-2024.4 \u00a73.5]\n\n---",
+      "category": "Comprehensive Stroke Center, Department of Neurology, Rehabilitation",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "clinical",
+        "pathway"
+      ],
+      "token_count": 47
+    },
+    {
+      "chunk_id": "CLIN-STROKE-011_s2",
+      "document_id": "CLIN-STROKE-011",
+      "document_title": "Acute Ischemic Stroke & TIA Discharge Care Pathway",
+      "citation_key": "[HVHS-STROKE-2024.4 \u00a73.5]",
+      "section_title": "1. Purpose & Comprehensive Stroke Center Standards",
+      "content": "## 1. Purpose & Comprehensive Stroke Center Standards\nTo ensure comprehensive secondary prevention, aspiration safety, and outpatient functional rehabilitation for patients discharged following an acute ischemic stroke or transient ischemic attack (TIA).",
+      "category": "Comprehensive Stroke Center, Department of Neurology, Rehabilitation",
+      "keywords": [
+        "purpose",
+        "comprehensive",
+        "stroke",
+        "center",
+        "standards"
+      ],
+      "token_count": 32
+    },
+    {
+      "chunk_id": "CLIN-STROKE-011_s3",
+      "document_id": "CLIN-STROKE-011",
+      "document_title": "Acute Ischemic Stroke & TIA Discharge Care Pathway",
+      "citation_key": "[HVHS-STROKE-2024.4 \u00a73.5]",
+      "section_title": "2. Secondary Prevention Pharmacotherapy Bundle",
+      "content": "## 2. Secondary Prevention Pharmacotherapy Bundle\nPrior to discharge, the following secondary prevention therapies must be prescribed unless clinically contraindicated:\n1. **Antiplatelet Therapy:**\n   * Non-cardioembolic stroke: Aspirin 81 mg daily, Clopidogrel 75 mg daily, or Aspirin/Extended-Release Dipyridamole.\n   * High-risk TIA (ABCD2 \u2265 4) or minor stroke (NIHSS \u2264 3): Dual Antiplatelet Therapy (DAPT) with Aspirin 81 mg + Clopidogrel 75 mg for **21 days**, followed by single antiplatelet monotherapy.\n2. **High-Intensity Statin:** Atorvastatin 80 mg daily (or 40 mg if intolerant) or Rosuvastatin 40 mg daily, regardless of baseline LDL, with target LDL < 70 mg/dL.\n3. **Blood Pressure Targets:** Maintain long-term target BP < 130/80 mmHg; initiate antihypertensive therapy prior to discharge once beyond the acute 48-hour permissive hypertension window.",
+      "category": "Comprehensive Stroke Center, Department of Neurology, Rehabilitation",
+      "keywords": [
+        "secondary",
+        "prevention",
+        "pharmacotherapy",
+        "bundle"
+      ],
+      "token_count": 121
+    },
+    {
+      "chunk_id": "CLIN-STROKE-011_s4",
+      "document_id": "CLIN-STROKE-011",
+      "document_title": "Acute Ischemic Stroke & TIA Discharge Care Pathway",
+      "citation_key": "[HVHS-STROKE-2024.4 \u00a73.5]",
+      "section_title": "3. Dysphagia & Swallowing Safety Precautions",
+      "content": "## 3. Dysphagia & Swallowing Safety Precautions\n* **Formal Swallow Evaluation:** No patient may be discharged without documentation of a passing nurse swallow screen or formal Speech-Language Pathologist (SLP) evaluation.\n* **Diet Consistency:** Prescribe exact diet texture (e.g., Pureed, Mechanical Soft, Regular) and liquid thickness (e.g., Thin, Nectar-thick, Honey-thick) in discharge instructions.\n* **Aspiration Precautions:** Patient must sit upright at 90 degrees during all meals and remain upright for at least 30 minutes following ingestion.",
+      "category": "Comprehensive Stroke Center, Department of Neurology, Rehabilitation",
+      "keywords": [
+        "dysphagia",
+        "swallowing",
+        "safety",
+        "precautions"
+      ],
+      "token_count": 75
+    },
+    {
+      "chunk_id": "CLIN-STROKE-011_s5",
+      "document_id": "CLIN-STROKE-011",
+      "document_title": "Acute Ischemic Stroke & TIA Discharge Care Pathway",
+      "citation_key": "[HVHS-STROKE-2024.4 \u00a73.5]",
+      "section_title": "4. Patient & Family Stroke Education (FAST Signs)",
+      "content": "## 4. Patient & Family Stroke Education (FAST Signs)\nDischarge documentation must include the **B.E. F.A.S.T.** warning signs:\n* **B**alance loss | **E**yes / vision changes | **F**ace drooping | **A**rm weakness | **S**peech difficulty | **T**ime to call 911 immediately.\n* Driving restriction: Mandatory non-driving period of at least 30 days pending neurology or state DMV medical clearance.",
+      "category": "Comprehensive Stroke Center, Department of Neurology, Rehabilitation",
+      "keywords": [
+        "patient",
+        "family",
+        "stroke",
+        "education",
+        "fast",
+        "signs"
+      ],
+      "token_count": 59
+    },
+    {
+      "chunk_id": "POL-ADVDIR-019_s1",
+      "document_id": "POL-ADVDIR-019",
+      "document_title": "Advance Directives, POLST, and Code Status Documentation Protocol",
+      "citation_key": "[HVHS-ETHICS-2024.2 \u00a71.4]",
+      "section_title": "Hope Valley Health System \u2014 Policy & Procedure Manual",
+      "content": "# Hope Valley Health System \u2014 Policy & Procedure Manual\n\n**Document ID:** POL-ADVDIR-019  \n**Title:** Advance Directives, POLST, and Code Status Documentation Protocol  \n**Effective Date:** July 1, 2024 | **Next Review:** July 1, 2026 | **Version:** 2.3  \n**Department:** Medical Ethics Committee, Office of General Counsel, Palliative Care  \n**Citation Reference:** [HVHS-ETHICS-2024.2 \u00a71.4]\n\n---",
+      "category": "Medical Ethics Committee, Office of General Counsel, Palliative Care",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "procedure",
+        "manual"
+      ],
+      "token_count": 51
+    },
+    {
+      "chunk_id": "POL-ADVDIR-019_s2",
+      "document_id": "POL-ADVDIR-019",
+      "document_title": "Advance Directives, POLST, and Code Status Documentation Protocol",
+      "citation_key": "[HVHS-ETHICS-2024.2 \u00a71.4]",
+      "section_title": "1. Purpose & Autonomy Principle",
+      "content": "## 1. Purpose & Autonomy Principle\nIn accordance with the Patient Self-Determination Act and state health law, Hope Valley Health System affirms the fundamental right of every patient to direct their healthcare decisions, designate a surrogate decision-maker, and delineate treatment limitations including cardiopulmonary resuscitation (CPR) and mechanical ventilation.",
+      "category": "Medical Ethics Committee, Office of General Counsel, Palliative Care",
+      "keywords": [
+        "purpose",
+        "autonomy",
+        "principle"
+      ],
+      "token_count": 48
+    },
+    {
+      "chunk_id": "POL-ADVDIR-019_s3",
+      "document_id": "POL-ADVDIR-019",
+      "document_title": "Advance Directives, POLST, and Code Status Documentation Protocol",
+      "citation_key": "[HVHS-ETHICS-2024.2 \u00a71.4]",
+      "section_title": "2. Inpatient Intake & Document Verification",
+      "content": "## 2. Inpatient Intake & Document Verification\nUpon admission, all adult patients must be asked:\n> *\"Do you have an Advance Health Care Directive, Living Will, or Durable Power of Attorney for Healthcare?\"*\n\n* **Copy Retrieval:** If yes, the hospital team must request a physical or digital copy to be validated, scanned, and uploaded to the dedicated EHR \"Advance Directives\" tab within 24 hours.\n* **Absence of Document:** If the patient does not possess an advance directive, informational brochures and state-approved statutory forms must be offered by Patient Navigation or Social Work.",
+      "category": "Medical Ethics Committee, Office of General Counsel, Palliative Care",
+      "keywords": [
+        "inpatient",
+        "intake",
+        "document",
+        "verification"
+      ],
+      "token_count": 92
+    },
+    {
+      "chunk_id": "POL-ADVDIR-019_s4",
+      "document_id": "POL-ADVDIR-019",
+      "document_title": "Advance Directives, POLST, and Code Status Documentation Protocol",
+      "citation_key": "[HVHS-ETHICS-2024.2 \u00a71.4]",
+      "section_title": "3. Inpatient Code Status Definitions & Concordance",
+      "content": "## 3. Inpatient Code Status Definitions & Concordance\nCode status must be explicitly confirmed with the patient or surrogate and documented by an attending physician order:\n* **Full Code:** Resuscitation, chest compressions, electrical defibrillation, advanced airway intubation, and mechanical ventilation in cardiac/respiratory arrest.\n* **DNR (Do Not Resuscitate):** In cardiac arrest, no CPR or defibrillation. All standard medical treatments, antibiotics, fluids, and symptom management continue while patient has a pulse.\n* **DNI (Do Not Intubate):** In respiratory failure, non-invasive oxygen and medications are provided, but endotracheal intubation is withheld.\n* **Comfort Measures Only (CMO):** Transition to palliative and end-of-life care focusing entirely on pain relief, dyspnea alleviation, and emotional support.",
+      "category": "Medical Ethics Committee, Office of General Counsel, Palliative Care",
+      "keywords": [
+        "inpatient",
+        "code",
+        "status",
+        "definitions",
+        "concordance"
+      ],
+      "token_count": 110
+    },
+    {
+      "chunk_id": "POL-ADVDIR-019_s5",
+      "document_id": "POL-ADVDIR-019",
+      "document_title": "Advance Directives, POLST, and Code Status Documentation Protocol",
+      "citation_key": "[HVHS-ETHICS-2024.2 \u00a71.4]",
+      "section_title": "4. Discharge Reconciliation & Outpatient POLST Orders",
+      "content": "## 4. Discharge Reconciliation & Outpatient POLST Orders\n* **Inpatient vs Outpatient Validity:** An inpatient DNR order expires automatically upon physical discharge from the acute hospital.\n* **POLST / MOLST Completion:** If a patient with advanced chronic illness or frailty desires DNR status at home, the discharging physician must execute an official state **POLST form** (Physician Orders for Life-Sustaining Treatment), signed by the physician and patient/surrogate.\n* **Hand-Off:** The bright yellow original POLST form must be handed to the patient/caregiver to be kept in a prominent home location (e.g., refrigerator door) where emergency medical service (EMS) personnel can inspect it.",
+      "category": "Medical Ethics Committee, Office of General Counsel, Palliative Care",
+      "keywords": [
+        "discharge",
+        "reconciliation",
+        "outpatient",
+        "polst",
+        "orders"
+      ],
+      "token_count": 100
+    },
+    {
+      "chunk_id": "POL-ANTICOAG-008_s1",
+      "document_id": "POL-ANTICOAG-008",
+      "document_title": "Anticoagulation Stewardship & Transition of Care Protocol",
+      "citation_key": "[HVHS-ANTICOAG-2024.3 \u00a74.2]",
+      "section_title": "Hope Valley Health System \u2014 Clinical Protocol",
+      "content": "# Hope Valley Health System \u2014 Clinical Protocol\n\n**Document ID:** POL-ANTICOAG-008  \n**Title:** Anticoagulation Stewardship & Transition of Care Protocol  \n**Effective Date:** September 1, 2024 | **Next Review:** September 1, 2026 | **Version:** 3.3  \n**Department:** Anticoagulation Management Service, Department of Pharmacy, Hematology  \n**Citation Reference:** [HVHS-ANTICOAG-2024.3 \u00a74.2]\n\n---",
+      "category": "Anticoagulation Management Service, Department of Pharmacy, Hematology",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "clinical",
+        "protocol"
+      ],
+      "token_count": 46
+    },
+    {
+      "chunk_id": "POL-ANTICOAG-008_s2",
+      "document_id": "POL-ANTICOAG-008",
+      "document_title": "Anticoagulation Stewardship & Transition of Care Protocol",
+      "citation_key": "[HVHS-ANTICOAG-2024.3 \u00a74.2]",
+      "section_title": "1. Clinical Scope",
+      "content": "## 1. Clinical Scope\nAnticoagulants are classified as High-Alert Medications associated with high rates of preventable emergency visits. This protocol governs the safe discharge planning for all inpatients prescribed oral direct anticoagulants (DOACs: Apixaban, Rivaroxaban, Dabigatran, Edoxaban), Vitamin K antagonists (Warfarin), or Low-Molecular-Weight Heparin (LMWH).",
+      "category": "Anticoagulation Management Service, Department of Pharmacy, Hematology",
+      "keywords": [
+        "clinical",
+        "scope"
+      ],
+      "token_count": 45
+    },
+    {
+      "chunk_id": "POL-ANTICOAG-008_s3",
+      "document_id": "POL-ANTICOAG-008",
+      "document_title": "Anticoagulation Stewardship & Transition of Care Protocol",
+      "citation_key": "[HVHS-ANTICOAG-2024.3 \u00a74.2]",
+      "section_title": "2. Pre-Discharge Anticoagulation Safety Checklist",
+      "content": "## 2. Pre-Discharge Anticoagulation Safety Checklist",
+      "category": "Anticoagulation Management Service, Department of Pharmacy, Hematology",
+      "keywords": [
+        "pre",
+        "discharge",
+        "anticoagulation",
+        "safety",
+        "checklist"
+      ],
+      "token_count": 6
+    },
+    {
+      "chunk_id": "POL-ANTICOAG-008_s4",
+      "document_id": "POL-ANTICOAG-008",
+      "document_title": "Anticoagulation Stewardship & Transition of Care Protocol",
+      "citation_key": "[HVHS-ANTICOAG-2024.3 \u00a74.2]",
+      "section_title": "2.1 Direct Oral Anticoagulants (DOACs)",
+      "content": "### 2.1 Direct Oral Anticoagulants (DOACs)\n* **Renal Function Check:** Mandatory serum creatinine and eGFR calculation within 24 hours of discharge.\n  * *Apixaban:* Reduce to 2.5 mg BID if patient meets \u2265 2 of: Age \u2265 80, Body Weight \u2264 60 kg, Serum Creatinine \u2265 1.5 mg/dL.\n  * *Rivaroxaban:* Reduce from 20 mg daily to 15 mg daily if CrCl is 15\u201350 mL/min; take strictly with evening meal.\n* **Drug Interaction Screening:** Ensure patient is not prescribed concurrent strong dual P-gp and CYP3A4 inhibitors/inducers without hematology consultation.",
+      "category": "Anticoagulation Management Service, Department of Pharmacy, Hematology",
+      "keywords": [
+        "direct",
+        "oral",
+        "anticoagulants",
+        "doacs"
+      ],
+      "token_count": 87
+    },
+    {
+      "chunk_id": "POL-ANTICOAG-008_s5",
+      "document_id": "POL-ANTICOAG-008",
+      "document_title": "Anticoagulation Stewardship & Transition of Care Protocol",
+      "citation_key": "[HVHS-ANTICOAG-2024.3 \u00a74.2]",
+      "section_title": "2.2 Warfarin (Coumadin) Management",
+      "content": "### 2.2 Warfarin (Coumadin) Management\n* **Target INR Verification:** Document therapeutic target range (typically 2.0\u20133.0; 2.5\u20133.5 for mechanical mitral valves).\n* **Mandatory INR Lab Order:** A confirmed outpatient INR lab order must be scheduled within **48 to 72 hours** of discharge.\n* **Anticoagulation Clinic Referral:** Direct referral to the HVHS Outpatient Anticoagulation Clinic sent prior to departure.",
+      "category": "Anticoagulation Management Service, Department of Pharmacy, Hematology",
+      "keywords": [
+        "warfarin",
+        "coumadin",
+        "management"
+      ],
+      "token_count": 57
+    },
+    {
+      "chunk_id": "POL-ANTICOAG-008_s6",
+      "document_id": "POL-ANTICOAG-008",
+      "document_title": "Anticoagulation Stewardship & Transition of Care Protocol",
+      "citation_key": "[HVHS-ANTICOAG-2024.3 \u00a74.2]",
+      "section_title": "2.3 Strict Avoidance of Over-the-Counter NSAIDs & Antiplatelets",
+      "content": "### 2.3 Strict Avoidance of Over-the-Counter NSAIDs & Antiplatelets\n* Explicit written warning in patient instructions: **\"DO NOT take Aspirin, Ibuprofen (Advil, Motrin), Naproxen (Aleve), or other NSAIDs\"** unless explicitly co-prescribed by cardiology for acute coronary syndrome.\n* Recommend Acetaminophen (Tylenol, maximum 2,000 mg/day) for mild analgesia.",
+      "category": "Anticoagulation Management Service, Department of Pharmacy, Hematology",
+      "keywords": [
+        "strict",
+        "avoidance",
+        "over",
+        "counter",
+        "nsaids",
+        "antiplatelets"
+      ],
+      "token_count": 47
+    },
+    {
+      "chunk_id": "POL-ANTICOAG-008_s7",
+      "document_id": "POL-ANTICOAG-008",
+      "document_title": "Anticoagulation Stewardship & Transition of Care Protocol",
+      "citation_key": "[HVHS-ANTICOAG-2024.3 \u00a74.2]",
+      "section_title": "3. Bleeding Warning Signs (Red Flags)",
+      "content": "## 3. Bleeding Warning Signs (Red Flags)\nInstruct patient and caregiver to seek emergency medical care immediately for:\n* Blood in urine (pink, red, or dark brown).\n* Red or black tarry stools.\n* Unusual bruising, persistent nosebleeds (> 15 minutes), or coughing up blood.\n* Sudden severe headache, dizziness, or loss of balance following any minor head trauma.",
+      "category": "Anticoagulation Management Service, Department of Pharmacy, Hematology",
+      "keywords": [
+        "bleeding",
+        "warning",
+        "signs",
+        "red",
+        "flags"
+      ],
+      "token_count": 59
+    },
+    {
+      "chunk_id": "POL-DIET-017_s1",
+      "document_id": "POL-DIET-017",
+      "document_title": "Clinical Nutrition & Post-Discharge Dietary Restrictions Management Protocol",
+      "citation_key": "[HVHS-DIET-2024.1 \u00a73.2]",
+      "section_title": "Hope Valley Health System \u2014 Clinical Guidance Document",
+      "content": "# Hope Valley Health System \u2014 Clinical Guidance Document\n\n**Document ID:** POL-DIET-017  \n**Title:** Clinical Nutrition & Post-Discharge Dietary Restrictions Management Protocol  \n**Effective Date:** May 1, 2024 | **Next Review:** May 1, 2026 | **Version:** 2.2  \n**Department:** Department of Clinical Nutrition, Dietary Services, Internal Medicine  \n**Citation Reference:** [HVHS-DIET-2024.1 \u00a73.2]\n\n---",
+      "category": "Department of Clinical Nutrition, Dietary Services, Internal Medicine",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "clinical",
+        "guidance",
+        "document"
+      ],
+      "token_count": 49
+    },
+    {
+      "chunk_id": "POL-DIET-017_s2",
+      "document_id": "POL-DIET-017",
+      "document_title": "Clinical Nutrition & Post-Discharge Dietary Restrictions Management Protocol",
+      "citation_key": "[HVHS-DIET-2024.1 \u00a73.2]",
+      "section_title": "1. Clinical Scope & Policy Statement",
+      "content": "## 1. Clinical Scope & Policy Statement\nNutrition is a fundamental component of disease recovery and chronic illness stabilization. All hospital discharge instructions must clearly specify the patient's medically prescribed diet, fluid parameters, and food-drug interaction precautions.",
+      "category": "Department of Clinical Nutrition, Dietary Services, Internal Medicine",
+      "keywords": [
+        "clinical",
+        "scope",
+        "statement"
+      ],
+      "token_count": 37
+    },
+    {
+      "chunk_id": "POL-DIET-017_s3",
+      "document_id": "POL-DIET-017",
+      "document_title": "Clinical Nutrition & Post-Discharge Dietary Restrictions Management Protocol",
+      "citation_key": "[HVHS-DIET-2024.1 \u00a73.2]",
+      "section_title": "2. Standardized Therapeutic Diet Definitions",
+      "content": "## 2. Standardized Therapeutic Diet Definitions",
+      "category": "Department of Clinical Nutrition, Dietary Services, Internal Medicine",
+      "keywords": [
+        "standardized",
+        "therapeutic",
+        "diet",
+        "definitions"
+      ],
+      "token_count": 6
+    },
+    {
+      "chunk_id": "POL-DIET-017_s4",
+      "document_id": "POL-DIET-017",
+      "document_title": "Clinical Nutrition & Post-Discharge Dietary Restrictions Management Protocol",
+      "citation_key": "[HVHS-DIET-2024.1 \u00a73.2]",
+      "section_title": "2.1 Heart-Healthy / Low-Sodium Diet (Cardiac)",
+      "content": "### 2.1 Heart-Healthy / Low-Sodium Diet (Cardiac)\n* **Sodium Ceiling:** Strictly **< 2,000 mg of sodium daily** (< 1,500 mg daily for refractory heart failure or severe cirrhosis).\n* **Key Recommendations:** Avoid cured deli meats, canned broths, frozen prepared dinners, salted snacks, and condiments like soy sauce. Replace table salt with fresh herbs, garlic, and citrus.",
+      "category": "Department of Clinical Nutrition, Dietary Services, Internal Medicine",
+      "keywords": [
+        "heart",
+        "healthy",
+        "low",
+        "sodium",
+        "diet",
+        "cardiac"
+      ],
+      "token_count": 56
+    },
+    {
+      "chunk_id": "POL-DIET-017_s5",
+      "document_id": "POL-DIET-017",
+      "document_title": "Clinical Nutrition & Post-Discharge Dietary Restrictions Management Protocol",
+      "citation_key": "[HVHS-DIET-2024.1 \u00a73.2]",
+      "section_title": "2.2 Consistent-Carbohydrate Diet (Diabetic)",
+      "content": "### 2.2 Consistent-Carbohydrate Diet (Diabetic)\n* **Goal:** Prevent post-prandial glycemic spikes and dangerous hypoglycemic troughs.\n* **Carbohydrate Targets:** 45 to 60 grams of complex carbohydrates per meal for men; 30 to 45 grams per meal for women.\n* **Key Recommendations:** Emphasize non-starchy vegetables, lean proteins, high-fiber legumes, and whole grains. Avoid sugar-sweetened beverages and concentrated fruit juices.",
+      "category": "Department of Clinical Nutrition, Dietary Services, Internal Medicine",
+      "keywords": [
+        "consistent",
+        "carbohydrate",
+        "diet",
+        "diabetic"
+      ],
+      "token_count": 57
+    },
+    {
+      "chunk_id": "POL-DIET-017_s6",
+      "document_id": "POL-DIET-017",
+      "document_title": "Clinical Nutrition & Post-Discharge Dietary Restrictions Management Protocol",
+      "citation_key": "[HVHS-DIET-2024.1 \u00a73.2]",
+      "section_title": "2.3 Renal Diet (CKD & End-Stage Renal Disease)",
+      "content": "### 2.3 Renal Diet (CKD & End-Stage Renal Disease)\n* **Sodium:** < 2,000 mg/day.\n* **Potassium Restriction (if indicated):** 2,000 to 2,500 mg/day. Limit high-potassium produce (oranges, melons, avocados, spinach).\n* **Phosphorus Restriction:** 800 to 1,000 mg/day. Limit cheese, organ meats, dark colas, and food products with added phosphate preservatives.",
+      "category": "Department of Clinical Nutrition, Dietary Services, Internal Medicine",
+      "keywords": [
+        "renal",
+        "diet",
+        "ckd",
+        "end",
+        "stage",
+        "renal",
+        "disease"
+      ],
+      "token_count": 50
+    },
+    {
+      "chunk_id": "POL-DIET-017_s7",
+      "document_id": "POL-DIET-017",
+      "document_title": "Clinical Nutrition & Post-Discharge Dietary Restrictions Management Protocol",
+      "citation_key": "[HVHS-DIET-2024.1 \u00a73.2]",
+      "section_title": "2.4 Dysphagia Texture-Modified Diets (IDDSI Framework)",
+      "content": "### 2.4 Dysphagia Texture-Modified Diets (IDDSI Framework)\n* Prescribed strictly in accordance with Speech-Language Pathology recommendations:\n  * *Foods:* Pureed (Level 4), Minced & Moist (Level 5), Soft & Bite-Sized (Level 6).\n  * *Liquids:* Slightly Thick (Level 1), Mildly Thick / Nectar (Level 2), Moderately Thick / Honey (Level 3).",
+      "category": "Department of Clinical Nutrition, Dietary Services, Internal Medicine",
+      "keywords": [
+        "dysphagia",
+        "texture",
+        "modified",
+        "diets",
+        "iddsi",
+        "framework"
+      ],
+      "token_count": 49
+    },
+    {
+      "chunk_id": "POL-DIET-017_s8",
+      "document_id": "POL-DIET-017",
+      "document_title": "Clinical Nutrition & Post-Discharge Dietary Restrictions Management Protocol",
+      "citation_key": "[HVHS-DIET-2024.1 \u00a73.2]",
+      "section_title": "3. Registered Dietitian Nutritionist (RDN) Referral Triggers",
+      "content": "## 3. Registered Dietitian Nutritionist (RDN) Referral Triggers\nInpatients with BMI < 18.5, unexplained weight loss > 10% in 6 months, newly diagnosed diabetes, or Stage 4\u20135 CKD must receive an outpatient RDN referral order upon discharge.",
+      "category": "Department of Clinical Nutrition, Dietary Services, Internal Medicine",
+      "keywords": [
+        "registered",
+        "dietitian",
+        "nutritionist",
+        "rdn",
+        "referral",
+        "triggers"
+      ],
+      "token_count": 37
+    },
+    {
+      "chunk_id": "POL-DISCH-001_s1",
+      "document_id": "POL-DISCH-001",
+      "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
+      "citation_key": "[HVHS-DISCH-2025.1 \u00a73.2]",
+      "section_title": "Hope Valley Health System \u2014 Policy & Procedure Manual",
+      "content": "# Hope Valley Health System \u2014 Policy & Procedure Manual\n\n**Document ID:** POL-DISCH-001  \n**Title:** Inpatient Discharge Planning & Clinical Readiness Assessment Policy  \n**Effective Date:** January 15, 2025 | **Next Review:** January 15, 2026 | **Version:** 4.2  \n**Department:** Nursing Leadership, Care Coordination, Hospital Medicine  \n**Citation Reference:** [HVHS-DISCH-2025.1 \u00a73.2]\n\n---",
+      "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "procedure",
+        "manual"
+      ],
+      "token_count": 48
+    },
+    {
+      "chunk_id": "POL-DISCH-001_s2",
+      "document_id": "POL-DISCH-001",
+      "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
+      "citation_key": "[HVHS-DISCH-2025.1 \u00a73.2]",
+      "section_title": "1. Purpose & Administrative Scope",
+      "content": "## 1. Purpose & Administrative Scope\nDischarge planning begins at the time of acute hospital admission. The objective of this policy is to establish standardized, evidence-based criteria ensuring that patients are discharged only when medically stable, safe post-acute disposition is verified, essential medications and medical equipment are confirmed, and required follow-up care is scheduled.",
+      "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
+      "keywords": [
+        "purpose",
+        "administrative",
+        "scope"
+      ],
+      "token_count": 54
+    },
+    {
+      "chunk_id": "POL-DISCH-001_s3",
+      "document_id": "POL-DISCH-001",
+      "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
+      "citation_key": "[HVHS-DISCH-2025.1 \u00a73.2]",
+      "section_title": "2. Multidisciplinary Discharge Readiness Criteria",
+      "content": "## 2. Multidisciplinary Discharge Readiness Criteria\nPrior to releasing any inpatient, the attending physician or hospitalist must verify and document each of the following:",
+      "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
+      "keywords": [
+        "multidisciplinary",
+        "discharge",
+        "readiness",
+        "criteria"
+      ],
+      "token_count": 24
+    },
+    {
+      "chunk_id": "POL-DISCH-001_s4",
+      "document_id": "POL-DISCH-001",
+      "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
+      "citation_key": "[HVHS-DISCH-2025.1 \u00a73.2]",
+      "section_title": "2.1 Clinical Stability Standards",
+      "content": "### 2.1 Clinical Stability Standards\n* **Vital Signs:** Patient must maintain physiological stability for at least 12 consecutive hours prior to discharge (Systolic BP 90\u2013160 mmHg, Heart Rate 50\u2013100 bpm, Respiratory Rate 12\u201320 breaths/min, Temperature < 100.4\u00b0F / 38.0\u00b0C).\n* **Oxygenation:** Resting SpO2 \u2265 92% on room air, or at documented baseline if prescribed chronic home oxygen therapy.\n* **Oral Intake & Elimination:** Tolerating oral liquids and prescribed diet; adequate oral intake to maintain hydration; verified return of bowel and bladder function.\n* **Pain Management:** Pain level managed adequately with oral analgesics for at least 12 hours prior to planned departure.",
+      "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
+      "keywords": [
+        "clinical",
+        "stability",
+        "standards"
+      ],
+      "token_count": 101
+    },
+    {
+      "chunk_id": "POL-DISCH-001_s5",
+      "document_id": "POL-DISCH-001",
+      "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
+      "citation_key": "[HVHS-DISCH-2025.1 \u00a73.2]",
+      "section_title": "2.2 Transition of Care Coordination",
+      "content": "### 2.2 Transition of Care Coordination\n* **Follow-up Appointments:** All needed primary care or specialty follow-up visits must be confirmed with date, time, clinician name, and clinic phone number printed in the discharge packet.\n* **High-Risk Scheduling Window:** Patients with heart failure, acute coronary syndrome, newly diagnosed diabetes, or severe COPD must have an outpatient appointment scheduled within **7 calendar days** of discharge.\n* **Caregiver Identification:** Primary caregiver or responsible family member must be identified in the electronic medical record and must participate in the discharge briefing unless the patient possesses documented decision-making capacity and explicitly declines.",
+      "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
+      "keywords": [
+        "transition",
+        "care",
+        "coordination"
+      ],
+      "token_count": 97
+    },
+    {
+      "chunk_id": "POL-DISCH-001_s6",
+      "document_id": "POL-DISCH-001",
+      "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
+      "citation_key": "[HVHS-DISCH-2025.1 \u00a73.2]",
+      "section_title": "3. Mandatory Discharge Packet Components",
+      "content": "## 3. Mandatory Discharge Packet Components\nThe finalized discharge packet provided to the patient must contain:\n1. **Clinical Summary:** Reason for hospitalization, key procedures performed, and principal discharge diagnoses in plain language (6th\u20138th grade reading level).\n2. **Reconciled Medication List:** Complete list of active medications, dosages, routes, schedules, indications, newly added medications highlighted, and a clear list of **discontinued medications** with explicit warnings not to take them.\n3. **Red Flag Warning Signs:** Condition-specific emergency symptoms requiring immediate return to the Emergency Department or call to 911.\n4. **Follow-Up Schedule:** Outpatient appointments and pending diagnostic lab/imaging orders.\n5. **Activity & Diet Restrictions:** Explicit weight lifting limits, driving restrictions, wound care, and dietary guidelines.",
+      "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
+      "keywords": [
+        "mandatory",
+        "discharge",
+        "packet",
+        "components"
+      ],
+      "token_count": 112
+    },
+    {
+      "chunk_id": "POL-DISCH-001_s7",
+      "document_id": "POL-DISCH-001",
+      "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
+      "citation_key": "[HVHS-DISCH-2025.1 \u00a73.2]",
+      "section_title": "4. Discharge Against Medical Advice (AMA) Protocol",
+      "content": "## 4. Discharge Against Medical Advice (AMA) Protocol\nWhen a patient with decision-making capacity chooses to leave against clinical advice, the clinical team must:\n* Complete the formal HVHS AMA Risk Counseling Form.\n* Offer a standard reconciled discharge medication prescription and a harm-reduction follow-up appointment within 48 hours.\n* Document decision-making capacity assessment in the progress note.",
+      "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
+      "keywords": [
+        "discharge",
+        "against",
+        "medical",
+        "advice",
+        "ama",
+        "protocol"
+      ],
+      "token_count": 58
+    },
+    {
+      "chunk_id": "POL-DISCH-001_s8",
+      "document_id": "POL-DISCH-001",
+      "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
+      "citation_key": "[HVHS-DISCH-2025.1 \u00a73.2]",
+      "section_title": "5. Escalation & Approvals",
+      "content": "## 5. Escalation & Approvals\nNo inpatient may be physically discharged without signed authorization from the attending physician of record and formal nurse-to-patient discharge instruction sign-off.",
+      "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
+      "keywords": [
+        "escalation",
+        "approvals"
+      ],
+      "token_count": 26
+    },
+    {
+      "chunk_id": "POL-DURMED-015_s1",
+      "document_id": "POL-DURMED-015",
+      "document_title": "Durable Medical Equipment Acquisition & Home Health Coordination Policy",
+      "citation_key": "[HVHS-DME-2024.3 \u00a71.5]",
+      "section_title": "Hope Valley Health System \u2014 Policy & Procedure Manual",
+      "content": "# Hope Valley Health System \u2014 Policy & Procedure Manual\n\n**Document ID:** POL-DURMED-015  \n**Title:** Durable Medical Equipment Acquisition & Home Health Coordination Policy  \n**Effective Date:** September 15, 2024 | **Next Review:** September 15, 2026 | **Version:** 3.1  \n**Department:** Case Management, Social Work, Outpatient Utilization Review  \n**Citation Reference:** [HVHS-DME-2024.3 \u00a71.5]\n\n---",
+      "category": "Case Management, Social Work, Outpatient Utilization Review",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "procedure",
+        "manual"
+      ],
+      "token_count": 50
+    },
+    {
+      "chunk_id": "POL-DURMED-015_s2",
+      "document_id": "POL-DURMED-015",
+      "document_title": "Durable Medical Equipment Acquisition & Home Health Coordination Policy",
+      "citation_key": "[HVHS-DME-2024.3 \u00a71.5]",
+      "section_title": "1. Purpose",
+      "content": "## 1. Purpose\nTo establish clear operating procedures for certifying medical necessity, ordering, and confirming delivery of Durable Medical Equipment (DME) and Home Health Care services prior to inpatient discharge.",
+      "category": "Case Management, Social Work, Outpatient Utilization Review",
+      "keywords": [
+        "purpose"
+      ],
+      "token_count": 30
+    },
+    {
+      "chunk_id": "POL-DURMED-015_s3",
+      "document_id": "POL-DURMED-015",
+      "document_title": "Durable Medical Equipment Acquisition & Home Health Coordination Policy",
+      "citation_key": "[HVHS-DME-2024.3 \u00a71.5]",
+      "section_title": "2. Face-to-Face Evaluation & Physician Documentation",
+      "content": "## 2. Face-to-Face Evaluation & Physician Documentation\nUnder CMS regulations, DME items and home health services require documented face-to-face evaluation by the attending physician within the hospital admission:\n* **Homebound Status Certification:** For home health nursing or physical therapy, the clinical progress note must clearly state why leaving home requires considerable and taxing effort (e.g., severe dyspnea on minimal exertion, cognitive deficits, dependence on wheelchair transfers).\n* **DME Medical Necessity Documentation:** Generic statements (e.g., *\"patient needs hospital bed\"*) will cause claim rejection. Progress notes must document functional deficit:\n  * *Hospital Bed:* Patient requires frequent head-of-bed elevation > 30 degrees to alleviate aspiration risk or heart failure orthopnea not achievable with standard pillows.\n  * *Commodo / Shower Chair:* Patient is non-weight-bearing or unable to access standard home bathroom facilities.",
+      "category": "Case Management, Social Work, Outpatient Utilization Review",
+      "keywords": [
+        "face",
+        "face",
+        "evaluation",
+        "physician",
+        "documentation"
+      ],
+      "token_count": 128
+    },
+    {
+      "chunk_id": "POL-DURMED-015_s4",
+      "document_id": "POL-DURMED-015",
+      "document_title": "Durable Medical Equipment Acquisition & Home Health Coordination Policy",
+      "citation_key": "[HVHS-DME-2024.3 \u00a71.5]",
+      "section_title": "3. DME Order Initiation Timelines",
+      "content": "## 3. DME Order Initiation Timelines\nTo prevent discharge delays, case managers must initiate DME requests according to the following minimum lead times:\n* **Standard Mobility Aids (Canes, Walkers):** 4 to 8 hours prior to discharge.\n* **Home Oxygen Therapy:** 12 to 24 hours prior to discharge (requires certified ABG or nocturnal oximetry report).\n* **Semi-Electric Hospital Beds & Patient Lifts (Hoyer):** **24 to 48 hours prior to discharge**; caregiver must confirm clearance in the home residence.\n* **Continuous Passive Motion (CPM) & Wound VACs:** 24 hours prior to discharge.",
+      "category": "Case Management, Social Work, Outpatient Utilization Review",
+      "keywords": [
+        "dme",
+        "order",
+        "initiation",
+        "timelines"
+      ],
+      "token_count": 90
+    },
+    {
+      "chunk_id": "POL-DURMED-015_s5",
+      "document_id": "POL-DURMED-015",
+      "document_title": "Durable Medical Equipment Acquisition & Home Health Coordination Policy",
+      "citation_key": "[HVHS-DME-2024.3 \u00a71.5]",
+      "section_title": "4. Delivery & Handoff Verification",
+      "content": "## 4. Delivery & Handoff Verification\nA patient requiring critical DME (home oxygen, hospital bed, or suction) **cannot be physically discharged** until the DME vendor provides verbal or electronic confirmation that equipment has arrived at the residence and power/setup is verified.",
+      "category": "Case Management, Social Work, Outpatient Utilization Review",
+      "keywords": [
+        "delivery",
+        "handoff",
+        "verification"
+      ],
+      "token_count": 41
+    },
+    {
+      "chunk_id": "POL-FALL-002_s1",
+      "document_id": "POL-FALL-002",
+      "document_title": "Hospital-Wide Inpatient Fall Risk Assessment & Post-Discharge Mobility Safety",
+      "citation_key": "[HVHS-FALL-2024.3 \u00a74.1]",
+      "section_title": "Hope Valley Health System \u2014 Policy & Procedure Manual",
+      "content": "# Hope Valley Health System \u2014 Policy & Procedure Manual\n\n**Document ID:** POL-FALL-002  \n**Title:** Hospital-Wide Inpatient Fall Risk Assessment & Post-Discharge Mobility Safety  \n**Effective Date:** November 1, 2024 | **Next Review:** November 1, 2026 | **Version:** 3.1  \n**Department:** Patient Safety, Nursing Services, Physical Therapy & Rehabilitation  \n**Citation Reference:** [HVHS-FALL-2024.3 \u00a74.1]\n\n---",
+      "category": "Patient Safety, Nursing Services, Physical Therapy & Rehabilitation",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "procedure",
+        "manual"
+      ],
+      "token_count": 51
+    },
+    {
+      "chunk_id": "POL-FALL-002_s2",
+      "document_id": "POL-FALL-002",
+      "document_title": "Hospital-Wide Inpatient Fall Risk Assessment & Post-Discharge Mobility Safety",
+      "citation_key": "[HVHS-FALL-2024.3 \u00a74.1]",
+      "section_title": "1. Purpose",
+      "content": "## 1. Purpose\nTo minimize accidental falls and fall-related injuries during inpatient admission and throughout the immediate 30-day post-acute recovery period through universal screening, risk stratification, targeted mobility interventions, and home safety counseling.",
+      "category": "Patient Safety, Nursing Services, Physical Therapy & Rehabilitation",
+      "keywords": [
+        "purpose"
+      ],
+      "token_count": 33
+    },
+    {
+      "chunk_id": "POL-FALL-002_s3",
+      "document_id": "POL-FALL-002",
+      "document_title": "Hospital-Wide Inpatient Fall Risk Assessment & Post-Discharge Mobility Safety",
+      "citation_key": "[HVHS-FALL-2024.3 \u00a74.1]",
+      "section_title": "2. Inpatient Morse Fall Scale (MFS) Stratification",
+      "content": "## 2. Inpatient Morse Fall Scale (MFS) Stratification\nAll adult inpatients must undergo MFS assessment upon admission, at shift change (every 12 hours), after any medication change involving sedatives or psychotropics, and within 4 hours prior to discharge.\n\n| MFS Score Range | Risk Level | Inpatient Interventions | Discharge Requirements |\n| :--- | :--- | :--- | :--- |\n| **0 \u2013 24** | Low Risk | Standard bed safety, call light in reach, non-skid footwear. | Standard home safety mobility sheet. |\n| **25 \u2013 50** | Moderate Risk | Yellow alert armband, gait belt assist, toilet schedule. | PT evaluation for assistive device (cane/walker); review home lighting/rugs. |\n| **\u2265 51** | High Risk | Bed alarm active, 1:1 assist during transfers, PT consult. | Mandatory Physical Therapy discharge clearance; confirmed home assistive device; Home Health PT order. |",
+      "category": "Patient Safety, Nursing Services, Physical Therapy & Rehabilitation",
+      "keywords": [
+        "inpatient",
+        "morse",
+        "fall",
+        "scale",
+        "mfs",
+        "stratification"
+      ],
+      "token_count": 143
+    },
+    {
+      "chunk_id": "POL-FALL-002_s4",
+      "document_id": "POL-FALL-002",
+      "document_title": "Hospital-Wide Inpatient Fall Risk Assessment & Post-Discharge Mobility Safety",
+      "citation_key": "[HVHS-FALL-2024.3 \u00a74.1]",
+      "section_title": "3. High-Risk Medication Fall Precautions",
+      "content": "## 3. High-Risk Medication Fall Precautions\nWhen a patient is prescribed one or more fall-potentiating medications (sedative-hypnotics, benzodiazepines, antipsychotics, loop diuretics, vasodilators, or opioids):\n* The discharge packet must include explicit warnings regarding orthostatic hypotension and balance impairment.\n* Patients must be instructed to pause for 30\u201360 seconds in a seated position on the bed edge before standing.\n* Loop diuretics (e.g., Furosemide, Torsemide) should be scheduled for morning administration rather than evening to avoid nocturnal ambulation in the dark.",
+      "category": "Patient Safety, Nursing Services, Physical Therapy & Rehabilitation",
+      "keywords": [
+        "high",
+        "risk",
+        "medication",
+        "fall",
+        "precautions"
+      ],
+      "token_count": 80
+    },
+    {
+      "chunk_id": "POL-FALL-002_s5",
+      "document_id": "POL-FALL-002",
+      "document_title": "Hospital-Wide Inpatient Fall Risk Assessment & Post-Discharge Mobility Safety",
+      "citation_key": "[HVHS-FALL-2024.3 \u00a74.1]",
+      "section_title": "4. Post-Discharge Assistive Device Coordination",
+      "content": "## 4. Post-Discharge Assistive Device Coordination\n1. **Device Verification:** Prior to hospital discharge, the physical therapist or occupational therapist must verify that the patient or caregiver possesses the prescribed mobility aid (standard walker, wheeled rolling walker, quad cane, or wheelchair).\n2. **Fitting & Teach-Back:** The patient must demonstrate safe ambulation and transfer technique using the specific device prior to discharge order execution.\n3. **Home Environment Checklist:** The care coordinator must provide the HVHS Home Hazard Checklist (removal of loose throw rugs, shower grab bar placement, unobstructed pathways, nightlights in hallways and bathrooms).",
+      "category": "Patient Safety, Nursing Services, Physical Therapy & Rehabilitation",
+      "keywords": [
+        "post",
+        "discharge",
+        "assistive",
+        "device",
+        "coordination"
+      ],
+      "token_count": 92
+    },
+    {
+      "chunk_id": "POL-FALL-002_s6",
+      "document_id": "POL-FALL-002",
+      "document_title": "Hospital-Wide Inpatient Fall Risk Assessment & Post-Discharge Mobility Safety",
+      "citation_key": "[HVHS-FALL-2024.3 \u00a74.1]",
+      "section_title": "5. Reporting & Post-Fall Protocol",
+      "content": "## 5. Reporting & Post-Fall Protocol\nAny patient fall occurring during hospitalization requires immediate physician physical evaluation, neurological assessment, root cause analysis within 24 hours, and incident documentation in the Safety Event Reporting System.",
+      "category": "Patient Safety, Nursing Services, Physical Therapy & Rehabilitation",
+      "keywords": [
+        "reporting",
+        "post",
+        "fall",
+        "protocol"
+      ],
+      "token_count": 34
+    },
+    {
+      "chunk_id": "POL-HIGHREADM-016_s1",
+      "document_id": "POL-HIGHREADM-016",
+      "document_title": "High-Risk Readmission Identification & 48-Hour Post-Discharge Outreach Protocol",
+      "citation_key": "[HVHS-READM-2025.2 \u00a74.3]",
+      "section_title": "Hope Valley Health System \u2014 Quality Standard Operating Procedure",
+      "content": "# Hope Valley Health System \u2014 Quality Standard Operating Procedure\n\n**Document ID:** POL-HIGHREADM-016  \n**Title:** High-Risk Readmission Identification & 48-Hour Post-Discharge Outreach Protocol  \n**Effective Date:** February 1, 2025 | **Next Review:** February 1, 2026 | **Version:** 4.0  \n**Department:** Population Health, Care Coordination, Transitions of Care Pharmacy  \n**Citation Reference:** [HVHS-READM-2025.2 \u00a74.3]\n\n---",
+      "category": "Population Health, Care Coordination, Transitions of Care Pharmacy",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "quality",
+        "standard",
+        "operating",
+        "procedure"
+      ],
+      "token_count": 50
+    },
+    {
+      "chunk_id": "POL-HIGHREADM-016_s2",
+      "document_id": "POL-HIGHREADM-016",
+      "document_title": "High-Risk Readmission Identification & 48-Hour Post-Discharge Outreach Protocol",
+      "citation_key": "[HVHS-READM-2025.2 \u00a74.3]",
+      "section_title": "1. Objectives & Overview",
+      "content": "## 1. Objectives & Overview\nReducing 30-day all-cause hospital readmissions is essential to patient outcomes and institutional quality metrics. This protocol outlines automated risk stratification, enhanced bedside transition bundles, and mandatory structured outreach calls within 48 to 72 hours of discharge.",
+      "category": "Population Health, Care Coordination, Transitions of Care Pharmacy",
+      "keywords": [
+        "objectives",
+        "overview"
+      ],
+      "token_count": 41
+    },
+    {
+      "chunk_id": "POL-HIGHREADM-016_s3",
+      "document_id": "POL-HIGHREADM-016",
+      "document_title": "High-Risk Readmission Identification & 48-Hour Post-Discharge Outreach Protocol",
+      "citation_key": "[HVHS-READM-2025.2 \u00a74.3]",
+      "section_title": "2. Inpatient LACE+ Risk Stratification",
+      "content": "## 2. Inpatient LACE+ Risk Stratification\nThe EHR automatically calculates a real-time **LACE+ Score** (Length of stay, Acuity of admission, Comorbidities, Emergency department visits in prior 6 months) for every admitted inpatient:\n\n| LACE+ Score | Risk Category | Operational Intervention Requirements |\n| :--- | :--- | :--- |\n| **< 28** | Low Risk | Standard discharge instructions, primary care follow-up within 14\u201330 days. |\n| **28 \u2013 54** | Moderate Risk | Nurse transitions call within 5 days; follow-up appointment within 7\u201314 days. |\n| **\u2265 55** | **High Risk** | **Mandatory High-Risk Bundle:** Pharmacist med reconciliation at bedside, home health start of care within 24\u201348 hours, telephonic outreach within 48\u201372 hours, 7-day provider visit. |",
+      "category": "Population Health, Care Coordination, Transitions of Care Pharmacy",
+      "keywords": [
+        "inpatient",
+        "lace",
+        "risk",
+        "stratification"
+      ],
+      "token_count": 119
+    },
+    {
+      "chunk_id": "POL-HIGHREADM-016_s4",
+      "document_id": "POL-HIGHREADM-016",
+      "document_title": "High-Risk Readmission Identification & 48-Hour Post-Discharge Outreach Protocol",
+      "citation_key": "[HVHS-READM-2025.2 \u00a74.3]",
+      "section_title": "3. High-Risk Bundle Execution Protocol",
+      "content": "## 3. High-Risk Bundle Execution Protocol",
+      "category": "Population Health, Care Coordination, Transitions of Care Pharmacy",
+      "keywords": [
+        "high",
+        "risk",
+        "bundle",
+        "execution",
+        "protocol"
+      ],
+      "token_count": 6
+    },
+    {
+      "chunk_id": "POL-HIGHREADM-016_s5",
+      "document_id": "POL-HIGHREADM-016",
+      "document_title": "High-Risk Readmission Identification & 48-Hour Post-Discharge Outreach Protocol",
+      "citation_key": "[HVHS-READM-2025.2 \u00a74.3]",
+      "section_title": "3.1 Bedside Discharge Medication Delivery (\"Meds-to-Beds\")",
+      "content": "### 3.1 Bedside Discharge Medication Delivery (\"Meds-to-Beds\")\nFor high-risk patients, all discharge medications must be physically delivered to the bedside by the outpatient pharmacy prior to departure to ensure zero unfilled prescriptions.",
+      "category": "Population Health, Care Coordination, Transitions of Care Pharmacy",
+      "keywords": [
+        "bedside",
+        "discharge",
+        "medication",
+        "delivery",
+        "meds",
+        "beds"
+      ],
+      "token_count": 32
+    },
+    {
+      "chunk_id": "POL-HIGHREADM-016_s6",
+      "document_id": "POL-HIGHREADM-016",
+      "document_title": "High-Risk Readmission Identification & 48-Hour Post-Discharge Outreach Protocol",
+      "citation_key": "[HVHS-READM-2025.2 \u00a74.3]",
+      "section_title": "3.2 48\u201372 Hour Post-Discharge Outreach Call",
+      "content": "### 3.2 48\u201372 Hour Post-Discharge Outreach Call\nA dedicated Transitions-of-Care Registered Nurse or Clinical Pharmacist must conduct a structured telephonic check-in within **48 to 72 hours** covering:\n1. Confirmation that all discharge medications were picked up and are being taken as prescribed.\n2. Verification of understanding regarding discontinued pre-admission medications.\n3. Review of condition-specific red flag symptoms (e.g. daily weights for heart failure, dyspnea, wound drainage).\n4. Confirmation of scheduled outpatient appointment date, time, and transportation plan.",
+      "category": "Population Health, Care Coordination, Transitions of Care Pharmacy",
+      "keywords": [
+        "hour",
+        "post",
+        "discharge",
+        "outreach",
+        "call"
+      ],
+      "token_count": 77
+    },
+    {
+      "chunk_id": "POL-HIGHREADM-016_s7",
+      "document_id": "POL-HIGHREADM-016",
+      "document_title": "High-Risk Readmission Identification & 48-Hour Post-Discharge Outreach Protocol",
+      "citation_key": "[HVHS-READM-2025.2 \u00a74.3]",
+      "section_title": "3.3 Urgent Clinic Escalation",
+      "content": "### 3.3 Urgent Clinic Escalation\nIf the outreach coordinator identifies medication gaps, clinical worsening, or missing home care visits, they must schedule the patient into an urgent same-day/next-day Transition Clinic slot or coordinate immediate home health triage.",
+      "category": "Population Health, Care Coordination, Transitions of Care Pharmacy",
+      "keywords": [
+        "urgent",
+        "clinic",
+        "escalation"
+      ],
+      "token_count": 37
+    },
+    {
+      "chunk_id": "POL-LANG-007_s1",
+      "document_id": "POL-LANG-007",
+      "document_title": "Limited English Proficiency (LEP) & Medical Interpreter Services SOP",
+      "citation_key": "[HVHS-LEP-2025.1 \u00a71.8]",
+      "section_title": "Hope Valley Health System \u2014 Standard Operating Procedure",
+      "content": "# Hope Valley Health System \u2014 Standard Operating Procedure\n\n**Document ID:** POL-LANG-007  \n**Title:** Limited English Proficiency (LEP) & Medical Interpreter Services SOP  \n**Effective Date:** January 1, 2025 | **Next Review:** January 1, 2027 | **Version:** 4.1  \n**Department:** Office of Diversity, Equity & Inclusion, Patient Experience, Nursing  \n**Citation Reference:** [HVHS-LEP-2025.1 \u00a71.8]\n\n---",
+      "category": "Office of Diversity, Equity & Inclusion, Patient Experience, Nursing",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "standard",
+        "operating",
+        "procedure"
+      ],
+      "token_count": 51
+    },
+    {
+      "chunk_id": "POL-LANG-007_s2",
+      "document_id": "POL-LANG-007",
+      "document_title": "Limited English Proficiency (LEP) & Medical Interpreter Services SOP",
+      "citation_key": "[HVHS-LEP-2025.1 \u00a71.8]",
+      "section_title": "1. Regulatory Authority & Policy Mandate",
+      "content": "## 1. Regulatory Authority & Policy Mandate\nIn compliance with Title VI of the Civil Rights Act of 1964 and Section 1557 of the Affordable Care Act, Hope Valley Health System provides free, qualified medical language interpretation and translation services 24 hours a day, 7 days a week, to all patients and their authorized decision-makers who have Limited English Proficiency (LEP) or are Deaf / Hard-of-Hearing (DHH).",
+      "category": "Office of Diversity, Equity & Inclusion, Patient Experience, Nursing",
+      "keywords": [
+        "regulatory",
+        "authority",
+        "mandate"
+      ],
+      "token_count": 67
+    },
+    {
+      "chunk_id": "POL-LANG-007_s3",
+      "document_id": "POL-LANG-007",
+      "document_title": "Limited English Proficiency (LEP) & Medical Interpreter Services SOP",
+      "citation_key": "[HVHS-LEP-2025.1 \u00a71.8]",
+      "section_title": "2. Strict Prohibition on Informal Interpreters",
+      "content": "## 2. Strict Prohibition on Informal Interpreters\n* **Family Members & Friends:** Clinical staff are **strictly prohibited** from utilizing family members, adult companions, or friends to interpret clinical assessments, surgical consents, medication counseling, or discharge instructions.\n* **Minor Children:** Under **no circumstances** may a minor child (under age 18) be used to interpret medical information, except in life-threatening emergencies pending professional interpreter connection.\n* **Bilingual Staff:** Only bilingual employees who have completed the certified HVHS Dual-Role Medical Interpreter Competency Exam may interpret medical encounters.",
+      "category": "Office of Diversity, Equity & Inclusion, Patient Experience, Nursing",
+      "keywords": [
+        "strict",
+        "prohibition",
+        "informal",
+        "interpreters"
+      ],
+      "token_count": 84
+    },
+    {
+      "chunk_id": "POL-LANG-007_s4",
+      "document_id": "POL-LANG-007",
+      "document_title": "Limited English Proficiency (LEP) & Medical Interpreter Services SOP",
+      "citation_key": "[HVHS-LEP-2025.1 \u00a71.8]",
+      "section_title": "3. Interpreter Service Modalities",
+      "content": "## 3. Interpreter Service Modalities",
+      "category": "Office of Diversity, Equity & Inclusion, Patient Experience, Nursing",
+      "keywords": [
+        "interpreter",
+        "service",
+        "modalities"
+      ],
+      "token_count": 5
+    },
+    {
+      "chunk_id": "POL-LANG-007_s5",
+      "document_id": "POL-LANG-007",
+      "document_title": "Limited English Proficiency (LEP) & Medical Interpreter Services SOP",
+      "citation_key": "[HVHS-LEP-2025.1 \u00a71.8]",
+      "section_title": "3.1 Video Remote Interpreting (VRI)",
+      "content": "### 3.1 Video Remote Interpreting (VRI)\n* Available on all mobile hospital tablets in over 40 spoken languages and American Sign Language (ASL).\n* Preferred for detailed bedside discharge education, medication reconciliation review, and multi-disciplinary discussions.",
+      "category": "Office of Diversity, Equity & Inclusion, Patient Experience, Nursing",
+      "keywords": [
+        "video",
+        "remote",
+        "interpreting",
+        "vri"
+      ],
+      "token_count": 36
+    },
+    {
+      "chunk_id": "POL-LANG-007_s6",
+      "document_id": "POL-LANG-007",
+      "document_title": "Limited English Proficiency (LEP) & Medical Interpreter Services SOP",
+      "citation_key": "[HVHS-LEP-2025.1 \u00a71.8]",
+      "section_title": "3.2 Over-the-Phone Interpreting (OPI)",
+      "content": "### 3.2 Over-the-Phone Interpreting (OPI)\n* Dedicated dual-handset phones available in all patient rooms providing immediate audio connection to over 200 languages.\n* Utilized when VRI bandwidth is compromised or for brief operational updates.",
+      "category": "Office of Diversity, Equity & Inclusion, Patient Experience, Nursing",
+      "keywords": [
+        "over",
+        "phone",
+        "interpreting",
+        "opi"
+      ],
+      "token_count": 34
+    },
+    {
+      "chunk_id": "POL-LANG-007_s7",
+      "document_id": "POL-LANG-007",
+      "document_title": "Limited English Proficiency (LEP) & Medical Interpreter Services SOP",
+      "citation_key": "[HVHS-LEP-2025.1 \u00a71.8]",
+      "section_title": "3.3 On-Site In-Person Interpreters",
+      "content": "### 3.3 On-Site In-Person Interpreters\n* Prioritized for complex end-of-life family conferences, organ donation discussions, initial cancer diagnoses, and behavioral health holds.\n* Booked through the Language Services Desk with minimum 24-hour advance notice when scheduled.",
+      "category": "Office of Diversity, Equity & Inclusion, Patient Experience, Nursing",
+      "keywords": [
+        "site",
+        "person",
+        "interpreters"
+      ],
+      "token_count": 36
+    },
+    {
+      "chunk_id": "POL-LANG-007_s8",
+      "document_id": "POL-LANG-007",
+      "document_title": "Limited English Proficiency (LEP) & Medical Interpreter Services SOP",
+      "citation_key": "[HVHS-LEP-2025.1 \u00a71.8]",
+      "section_title": "4. Discharge Packet Translation Requirements",
+      "content": "## 4. Discharge Packet Translation Requirements\n1. **Plain-Language Summary:** Vital discharge instructions, medication schedules, and red flag warnings must be provided in the patient's preferred written language for the top 5 regional non-English languages (Spanish, Vietnamese, Arabic, Mandarin, Russian).\n2. **Teach-Back Documentation:** The discharging nurse must document in the medical record:\n   * The name and unique ID number of the certified medical interpreter.\n   * The mode of interpretation used (VRI, OPI, or On-site).\n   * Patient confirmation of understanding via interpreter-mediated teach-back.",
+      "category": "Office of Diversity, Equity & Inclusion, Patient Experience, Nursing",
+      "keywords": [
+        "discharge",
+        "packet",
+        "translation",
+        "requirements"
+      ],
+      "token_count": 81
+    },
+    {
+      "chunk_id": "POL-MEDREC-003_s1",
+      "document_id": "POL-MEDREC-003",
+      "document_title": "Inpatient & Transition of Care Medication Reconciliation Protocol",
+      "citation_key": "[HVHS-MEDREC-2025.2 \u00a72.4]",
+      "section_title": "Hope Valley Health System \u2014 Policy & Procedure Manual",
+      "content": "# Hope Valley Health System \u2014 Policy & Procedure Manual\n\n**Document ID:** POL-MEDREC-003  \n**Title:** Inpatient & Transition of Care Medication Reconciliation Protocol  \n**Effective Date:** February 1, 2025 | **Next Review:** February 1, 2026 | **Version:** 5.0  \n**Department:** Pharmacy Services, Medical Staff Executive Committee, Nursing  \n**Citation Reference:** [HVHS-MEDREC-2025.2 \u00a72.4]\n\n---",
+      "category": "Pharmacy Services, Medical Staff Executive Committee, Nursing",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "procedure",
+        "manual"
+      ],
+      "token_count": 49
+    },
+    {
+      "chunk_id": "POL-MEDREC-003_s2",
+      "document_id": "POL-MEDREC-003",
+      "document_title": "Inpatient & Transition of Care Medication Reconciliation Protocol",
+      "citation_key": "[HVHS-MEDREC-2025.2 \u00a72.4]",
+      "section_title": "1. Policy Mandate",
+      "content": "## 1. Policy Mandate\nUnintended medication discrepancies at hospital discharge are a leading cause of adverse drug events and 30-day readmissions. A complete, pharmacist-verified medication reconciliation must be executed for 100% of admitted patients at three designated transitions:\n1. **Admission:** Best Possible Medication History (BPMH) recorded within 12 hours.\n2. **Internal Transfer:** Transfer between ICU, telemetry, step-down, and medical-surgical units.\n3. **Discharge:** Final discharge medication reconciliation comparing pre-admission regimens against acute inpatient orders.",
+      "category": "Pharmacy Services, Medical Staff Executive Committee, Nursing",
+      "keywords": [
+        "mandate"
+      ],
+      "token_count": 73
+    },
+    {
+      "chunk_id": "POL-MEDREC-003_s3",
+      "document_id": "POL-MEDREC-003",
+      "document_title": "Inpatient & Transition of Care Medication Reconciliation Protocol",
+      "citation_key": "[HVHS-MEDREC-2025.2 \u00a72.4]",
+      "section_title": "2. Discharge Medication Reconciliation Workflow",
+      "content": "## 2. Discharge Medication Reconciliation Workflow\nPrior to generating the patient's discharge instructions, the discharging clinician and clinical pharmacist must perform the following four-step verification:",
+      "category": "Pharmacy Services, Medical Staff Executive Committee, Nursing",
+      "keywords": [
+        "discharge",
+        "medication",
+        "reconciliation",
+        "workflow"
+      ],
+      "token_count": 25
+    },
+    {
+      "chunk_id": "POL-MEDREC-003_s4",
+      "document_id": "POL-MEDREC-003",
+      "document_title": "Inpatient & Transition of Care Medication Reconciliation Protocol",
+      "citation_key": "[HVHS-MEDREC-2025.2 \u00a72.4]",
+      "section_title": "Step 1: Duplicate Therapy & Conflict Screening",
+      "content": "### Step 1: Duplicate Therapy & Conflict Screening\n* **Identification:** Screen for unintended therapeutic duplication (e.g., patient taking two distinct ACE inhibitors such as Lisinopril 10mg and Lisinopril 20mg concurrently, or concurrent Apixaban and Warfarin).\n* **Resolution:** Every duplicate or conflicting order must be formally discontinued or consolidated into a single active prescription with an explicit dosage and frequency.",
+      "category": "Pharmacy Services, Medical Staff Executive Committee, Nursing",
+      "keywords": [
+        "step",
+        "duplicate",
+        "therapy",
+        "conflict",
+        "screening"
+      ],
+      "token_count": 59
+    },
+    {
+      "chunk_id": "POL-MEDREC-003_s5",
+      "document_id": "POL-MEDREC-003",
+      "document_title": "Inpatient & Transition of Care Medication Reconciliation Protocol",
+      "citation_key": "[HVHS-MEDREC-2025.2 \u00a72.4]",
+      "section_title": "Step 2: Medication Allergy & Cross-Reactivity Intercepts",
+      "content": "### Step 2: Medication Allergy & Cross-Reactivity Intercepts\n* **Mandatory Rule:** Inpatient prescriber must verify documented allergies in the EHR prior to signing discharge prescriptions.\n* **Beta-Lactam Cross-Reactivity:** For patients with severe Type I Penicillin allergy (anaphylaxis, angioedema, respiratory distress), penicillins, ampicillin, amoxicillin, and first-generation cephalosporins are strictly contraindicated unless desensitization is conducted in an ICU setting.\n* **System Action:** If an active prescription conflicts with a documented allergy, the electronic order will trigger a hard-stop block requiring pharmacy override or prescription change.",
+      "category": "Pharmacy Services, Medical Staff Executive Committee, Nursing",
+      "keywords": [
+        "step",
+        "medication",
+        "allergy",
+        "cross",
+        "reactivity",
+        "intercepts"
+      ],
+      "token_count": 83
+    },
+    {
+      "chunk_id": "POL-MEDREC-003_s6",
+      "document_id": "POL-MEDREC-003",
+      "document_title": "Inpatient & Transition of Care Medication Reconciliation Protocol",
+      "citation_key": "[HVHS-MEDREC-2025.2 \u00a72.4]",
+      "section_title": "Step 3: Discontinued Medications & Clear Deprescribing Instructions",
+      "content": "### Step 3: Discontinued Medications & Clear Deprescribing Instructions\n* The discharge paperwork must maintain a dedicated section titled **\"Medications You Must STOP Taking\"**.\n* Every discontinued medication must list the drug name, the exact date of cessation, and a brief plain-language clinical rationale (e.g., *\"Metformin stopped on 11/27 due to kidney function changes; do not take bottles remaining at home\"*).",
+      "category": "Pharmacy Services, Medical Staff Executive Committee, Nursing",
+      "keywords": [
+        "step",
+        "discontinued",
+        "medications",
+        "clear",
+        "deprescribing",
+        "instructions"
+      ],
+      "token_count": 61
+    },
+    {
+      "chunk_id": "POL-MEDREC-003_s7",
+      "document_id": "POL-MEDREC-003",
+      "document_title": "Inpatient & Transition of Care Medication Reconciliation Protocol",
+      "citation_key": "[HVHS-MEDREC-2025.2 \u00a72.4]",
+      "section_title": "Step 4: High-Alert Medication Counseling",
+      "content": "### Step 4: High-Alert Medication Counseling\nFor patients discharged on high-alert medications (oral anticoagulants, insulins, high-dose opioids, injectable biologics, or antiarrhythmics), a clinical pharmacist or registered nurse must conduct face-to-face teach-back education:\n* Demonstration of proper administration and dose measurement.\n* Specific recognition of adverse drug reactions and toxicity symptoms.\n* Scheduled laboratory monitoring (e.g., INR for Warfarin within 48\u201372 hours).",
+      "category": "Pharmacy Services, Medical Staff Executive Committee, Nursing",
+      "keywords": [
+        "step",
+        "high",
+        "alert",
+        "medication",
+        "counseling"
+      ],
+      "token_count": 61
+    },
+    {
+      "chunk_id": "POL-MEDREC-003_s8",
+      "document_id": "POL-MEDREC-003",
+      "document_title": "Inpatient & Transition of Care Medication Reconciliation Protocol",
+      "citation_key": "[HVHS-MEDREC-2025.2 \u00a72.4]",
+      "section_title": "3. Post-Discharge Pharmacy Verification",
+      "content": "## 3. Post-Discharge Pharmacy Verification\nFor high-risk patients (\u2265 8 active discharge medications or LACE score \u2265 10), the hospital pharmacy transitions-of-care team will conduct a telephonic medication check-in call within 48 to 72 hours of discharge.",
+      "category": "Pharmacy Services, Medical Staff Executive Committee, Nursing",
+      "keywords": [
+        "post",
+        "discharge",
+        "pharmacy",
+        "verification"
+      ],
+      "token_count": 37
+    },
+    {
+      "chunk_id": "POL-NEPH-009_s1",
+      "document_id": "POL-NEPH-009",
+      "document_title": "Chronic Kidney Disease Transition of Care & Renally Cleared Medication Safety",
+      "citation_key": "[HVHS-NEPH-2024.1 \u00a72.3]",
+      "section_title": "Hope Valley Health System \u2014 Clinical Protocol",
+      "content": "# Hope Valley Health System \u2014 Clinical Protocol\n\n**Document ID:** POL-NEPH-009  \n**Title:** Chronic Kidney Disease Transition of Care & Renally Cleared Medication Safety  \n**Effective Date:** July 1, 2024 | **Next Review:** July 1, 2026 | **Version:** 2.1  \n**Department:** Division of Nephrology, Department of Pharmacy, Internal Medicine  \n**Citation Reference:** [HVHS-NEPH-2024.1 \u00a72.3]\n\n---",
+      "category": "Division of Nephrology, Department of Pharmacy, Internal Medicine",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "clinical",
+        "protocol"
+      ],
+      "token_count": 51
+    },
+    {
+      "chunk_id": "POL-NEPH-009_s2",
+      "document_id": "POL-NEPH-009",
+      "document_title": "Chronic Kidney Disease Transition of Care & Renally Cleared Medication Safety",
+      "citation_key": "[HVHS-NEPH-2024.1 \u00a72.3]",
+      "section_title": "1. Purpose & Clinical Mandate",
+      "content": "## 1. Purpose & Clinical Mandate\nTo prevent acute-on-chronic kidney injury and drug toxicity in patients with compromised renal function (CKD Stages 3\u20135, eGFR < 60 mL/min/1.73m\u00b2) upon transition from inpatient hospital care to the home setting.",
+      "category": "Division of Nephrology, Department of Pharmacy, Internal Medicine",
+      "keywords": [
+        "purpose",
+        "clinical",
+        "mandate"
+      ],
+      "token_count": 37
+    },
+    {
+      "chunk_id": "POL-NEPH-009_s3",
+      "document_id": "POL-NEPH-009",
+      "document_title": "Chronic Kidney Disease Transition of Care & Renally Cleared Medication Safety",
+      "citation_key": "[HVHS-NEPH-2024.1 \u00a72.3]",
+      "section_title": "2. Mandatory Renally Cleared Medication Adjustments",
+      "content": "## 2. Mandatory Renally Cleared Medication Adjustments\nBefore signing discharge orders, the prescriber and pharmacist must calculate CrCl using the Cockcroft-Gault equation based on current stable serum creatinine:\n\n| Medication Class | eGFR / CrCl Threshold | Mandatory Clinical Action |\n| :--- | :--- | :--- |\n| **Metformin** | eGFR < 30 mL/min | **Discontinue immediately.** Do not discharge on Metformin. |\n| **NSAIDs (Ibuprofen, Naproxen, Ketorolac)** | eGFR < 60 mL/min | **Strict contraindication.** Remove from active medications. |\n| **ACEi / ARB (Lisinopril, Losartan)** | Serum K > 5.2 mEq/L or eGFR decline > 30% | Hold or dose reduce; recheck electrolytes in 7 days. |\n| **Direct Oral Anticoagulants (DOACs)** | CrCl < 50 mL/min | Adjust dosage per renal package insert; avoid Dabigatran if CrCl < 30. |\n| **Gabapentin / Pregabalin** | eGFR < 60 mL/min | Reduce frequency and dosage to prevent severe neurotoxicity/sedation. |",
+      "category": "Division of Nephrology, Department of Pharmacy, Internal Medicine",
+      "keywords": [
+        "mandatory",
+        "renally",
+        "cleared",
+        "medication",
+        "adjustments"
+      ],
+      "token_count": 153
+    },
+    {
+      "chunk_id": "POL-NEPH-009_s4",
+      "document_id": "POL-NEPH-009",
+      "document_title": "Chronic Kidney Disease Transition of Care & Renally Cleared Medication Safety",
+      "citation_key": "[HVHS-NEPH-2024.1 \u00a72.3]",
+      "section_title": "3. Dietary Electrolyte & Fluid Recommendations",
+      "content": "## 3. Dietary Electrolyte & Fluid Recommendations\n* **Potassium Restriction:** For patients with CKD Stage 4\u20135 or baseline potassium > 5.0 mEq/L, instruct on low-potassium diet (< 2,000\u20133,000 mg/day). Avoid high-potassium foods (bananas, oranges, potatoes, tomatoes, salt substitutes).\n* **Phosphorus Restriction:** Limit dairy, dark colas, processed convenience foods, and fast foods. Prescribe phosphate binders if indicated to be taken with meals.",
+      "category": "Division of Nephrology, Department of Pharmacy, Internal Medicine",
+      "keywords": [
+        "dietary",
+        "electrolyte",
+        "fluid",
+        "recommendations"
+      ],
+      "token_count": 61
+    },
+    {
+      "chunk_id": "POL-NEPH-009_s5",
+      "document_id": "POL-NEPH-009",
+      "document_title": "Chronic Kidney Disease Transition of Care & Renally Cleared Medication Safety",
+      "citation_key": "[HVHS-NEPH-2024.1 \u00a72.3]",
+      "section_title": "4. Nephrology Follow-Up Timelines",
+      "content": "## 4. Nephrology Follow-Up Timelines\n* **CKD Stage 4\u20135 (eGFR < 30 mL/min) or Acute Kidney Injury Recovery:** Outpatient Nephrology appointment within **7 to 14 calendar days**.\n* **CKD Stage 3 (eGFR 30\u201359 mL/min):** Primary care or nephrology follow-up within **30 calendar days** with repeat BMP.",
+      "category": "Division of Nephrology, Department of Pharmacy, Internal Medicine",
+      "keywords": [
+        "nephrology",
+        "follow",
+        "timelines"
+      ],
+      "token_count": 46
+    },
+    {
+      "chunk_id": "POL-PAIN-014_s1",
+      "document_id": "POL-PAIN-014",
+      "document_title": "Post-Discharge Acute Pain Management & Opioid Stewardship Guideline",
+      "citation_key": "[HVHS-PAIN-2025.1 \u00a72.7]",
+      "section_title": "Hope Valley Health System \u2014 Clinical Guideline",
+      "content": "# Hope Valley Health System \u2014 Clinical Guideline\n\n**Document ID:** POL-PAIN-014  \n**Title:** Post-Discharge Acute Pain Management & Opioid Stewardship Guideline  \n**Effective Date:** January 1, 2025 | **Next Review:** January 1, 2026 | **Version:** 4.1  \n**Department:** Division of Pain Medicine, Department of Pharmacy, Department of Surgery  \n**Citation Reference:** [HVHS-PAIN-2025.1 \u00a72.7]\n\n---",
+      "category": "Division of Pain Medicine, Department of Pharmacy, Department of Surgery",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "clinical",
+        "guideline"
+      ],
+      "token_count": 50
+    },
+    {
+      "chunk_id": "POL-PAIN-014_s2",
+      "document_id": "POL-PAIN-014",
+      "document_title": "Post-Discharge Acute Pain Management & Opioid Stewardship Guideline",
+      "citation_key": "[HVHS-PAIN-2025.1 \u00a72.7]",
+      "section_title": "1. Administrative Mandate & Principles",
+      "content": "## 1. Administrative Mandate & Principles\nHope Valley Health System is committed to effective, compassionate acute pain management while preventing long-term opioid dependence, misuse, and fatal overdoses through rigorous multimodal analgesia and responsible prescribing limits.",
+      "category": "Division of Pain Medicine, Department of Pharmacy, Department of Surgery",
+      "keywords": [
+        "administrative",
+        "mandate",
+        "principles"
+      ],
+      "token_count": 35
+    },
+    {
+      "chunk_id": "POL-PAIN-014_s3",
+      "document_id": "POL-PAIN-014",
+      "document_title": "Post-Discharge Acute Pain Management & Opioid Stewardship Guideline",
+      "citation_key": "[HVHS-PAIN-2025.1 \u00a72.7]",
+      "section_title": "2. Multimodal Analgesic Foundation (Non-Opioid First)",
+      "content": "## 2. Multimodal Analgesic Foundation (Non-Opioid First)\nAll patients with acute post-operative or musculoskeletal pain should receive scheduled non-opioid medications as baseline therapy unless contraindicated:\n* **Acetaminophen (Tylenol):** 650 mg to 1,000 mg orally every 6 to 8 hours (maximum 3,000 mg/24 hours; max 2,000 mg/24 hours in hepatic impairment).\n* **Topical Therapy:** Lidocaine 4% or 5% transdermal patches applied 12 hours on, 12 hours off for localized incisional or rib cage pain.\n* **Non-Pharmacologic:** Cold cryotherapy packs applied 20 minutes on, 20 minutes off.",
+      "category": "Division of Pain Medicine, Department of Pharmacy, Department of Surgery",
+      "keywords": [
+        "multimodal",
+        "analgesic",
+        "foundation",
+        "non",
+        "opioid",
+        "first"
+      ],
+      "token_count": 85
+    },
+    {
+      "chunk_id": "POL-PAIN-014_s4",
+      "document_id": "POL-PAIN-014",
+      "document_title": "Post-Discharge Acute Pain Management & Opioid Stewardship Guideline",
+      "citation_key": "[HVHS-PAIN-2025.1 \u00a72.7]",
+      "section_title": "3. Opioid Prescribing Limits for Acute Discharge",
+      "content": "## 3. Opioid Prescribing Limits for Acute Discharge\nWhen short-acting oral opioids (Oxycodone, Hydrocodone, Tramadol, Hydromorphone) are deemed medically necessary:\n* **Duration Limit:** Maximum **3 to 5 days supply** (typically 12 to 20 tablets maximum) for acute surgical or medical pain.\n* **PRN Dosing Only:** Opioids must never be scheduled around-the-clock for acute discharge; ordered strictly for breakthrough pain (e.g., *\"1 tablet every 4 to 6 hours as needed for severe pain score \u2265 7\"*).\n* **State Prescription Drug Monitoring Program (PDMP):** Prescribers must check and document PDMP review prior to signing opioid discharge prescriptions.",
+      "category": "Division of Pain Medicine, Department of Pharmacy, Department of Surgery",
+      "keywords": [
+        "opioid",
+        "prescribing",
+        "limits",
+        "acute",
+        "discharge"
+      ],
+      "token_count": 95
+    },
+    {
+      "chunk_id": "POL-PAIN-014_s5",
+      "document_id": "POL-PAIN-014",
+      "document_title": "Post-Discharge Acute Pain Management & Opioid Stewardship Guideline",
+      "citation_key": "[HVHS-PAIN-2025.1 \u00a72.7]",
+      "section_title": "4. Mandatory Naloxone (Narcan) Co-Prescribing Criteria",
+      "content": "## 4. Mandatory Naloxone (Narcan) Co-Prescribing Criteria\nAn intranasal Naloxone spray (4 mg) prescription must be co-prescribed whenever:\n* Total daily opioid dose exceeds **50 Morphine Milligram Equivalents (MME)/day**.\n* Concurrent prescription of benzodiazepine, muscle relaxant, or sedating psychotropic medication exists.\n* Patient has documented history of substance use disorder, sleep apnea, COPD, or chronic renal failure.",
+      "category": "Division of Pain Medicine, Department of Pharmacy, Department of Surgery",
+      "keywords": [
+        "mandatory",
+        "naloxone",
+        "narcan",
+        "prescribing",
+        "criteria"
+      ],
+      "token_count": 57
+    },
+    {
+      "chunk_id": "POL-PAIN-014_s6",
+      "document_id": "POL-PAIN-014",
+      "document_title": "Post-Discharge Acute Pain Management & Opioid Stewardship Guideline",
+      "citation_key": "[HVHS-PAIN-2025.1 \u00a72.7]",
+      "section_title": "5. Safe Storage & Disposal Instructions",
+      "content": "## 5. Safe Storage & Disposal Instructions\n* Instruct patients to keep opioids in a locked cabinet away from children and visitors.\n* Provide Deterra drug deactivation pouch or instructions on local pharmacy drop-box return locations upon pain resolution.",
+      "category": "Division of Pain Medicine, Department of Pharmacy, Department of Surgery",
+      "keywords": [
+        "safe",
+        "storage",
+        "disposal",
+        "instructions"
+      ],
+      "token_count": 39
+    },
+    {
+      "chunk_id": "POL-PEDS-020_s1",
+      "document_id": "POL-PEDS-020",
+      "document_title": "Pediatric Inpatient Discharge Planning & Caregiver Instructions Protocol",
+      "citation_key": "[HVHS-PEDS-2025.1 \u00a73.3]",
+      "section_title": "Hope Valley Health System \u2014 Clinical Protocol",
+      "content": "# Hope Valley Health System \u2014 Clinical Protocol\n\n**Document ID:** POL-PEDS-020  \n**Title:** Pediatric Inpatient Discharge Planning & Caregiver Instructions Protocol  \n**Effective Date:** February 1, 2025 | **Next Review:** February 1, 2027 | **Version:** 3.1  \n**Department:** Department of Pediatrics, Pediatric Emergency Medicine, Pharmacy  \n**Citation Reference:** [HVHS-PEDS-2025.1 \u00a73.3]\n\n---",
+      "category": "Department of Pediatrics, Pediatric Emergency Medicine, Pharmacy",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "clinical",
+        "protocol"
+      ],
+      "token_count": 47
+    },
+    {
+      "chunk_id": "POL-PEDS-020_s2",
+      "document_id": "POL-PEDS-020",
+      "document_title": "Pediatric Inpatient Discharge Planning & Caregiver Instructions Protocol",
+      "citation_key": "[HVHS-PEDS-2025.1 \u00a73.3]",
+      "section_title": "1. Overview & Clinical Scope",
+      "content": "## 1. Overview & Clinical Scope\nPediatric discharge instructions require specialized safeguards due to high risk for caregiver dosing errors with liquid medications, weight-based calculations, and age-specific vital sign thresholds. This protocol applies to all pediatric inpatients from birth through age 17.",
+      "category": "Department of Pediatrics, Pediatric Emergency Medicine, Pharmacy",
+      "keywords": [
+        "overview",
+        "clinical",
+        "scope"
+      ],
+      "token_count": 42
+    },
+    {
+      "chunk_id": "POL-PEDS-020_s3",
+      "document_id": "POL-PEDS-020",
+      "document_title": "Pediatric Inpatient Discharge Planning & Caregiver Instructions Protocol",
+      "citation_key": "[HVHS-PEDS-2025.1 \u00a73.3]",
+      "section_title": "2. Pediatric Medication Safety & Dispensing Rules",
+      "content": "## 2. Pediatric Medication Safety & Dispensing Rules",
+      "category": "Department of Pediatrics, Pediatric Emergency Medicine, Pharmacy",
+      "keywords": [
+        "pediatric",
+        "medication",
+        "safety",
+        "dispensing",
+        "rules"
+      ],
+      "token_count": 8
+    },
+    {
+      "chunk_id": "POL-PEDS-020_s4",
+      "document_id": "POL-PEDS-020",
+      "document_title": "Pediatric Inpatient Discharge Planning & Caregiver Instructions Protocol",
+      "citation_key": "[HVHS-PEDS-2025.1 \u00a73.3]",
+      "section_title": "2.1 Weight-Based Liquid Medication Specifications",
+      "content": "### 2.1 Weight-Based Liquid Medication Specifications\n* **Metric Units Only:** All pediatric liquid medications must be prescribed and labeled exclusively in **milliliters (mL)**. Prescriptions stating teaspoons (tsp), tablespoons (tbsp), or ounces are strictly forbidden.\n* **Oral Measuring Devices:** The hospital pharmacy must provide an appropriately calibrated oral dosing syringe (with clear mL gradation lines) and bottle adapter cap with every discharged liquid medication.\n* **Caregiver Teach-Back:** The bedside nurse must observe the primary caregiver draw up the exact prescribed dose in the syringe and demonstrate correct administration prior to discharge.",
+      "category": "Department of Pediatrics, Pediatric Emergency Medicine, Pharmacy",
+      "keywords": [
+        "weight",
+        "based",
+        "liquid",
+        "medication",
+        "specifications"
+      ],
+      "token_count": 90
+    },
+    {
+      "chunk_id": "POL-PEDS-020_s5",
+      "document_id": "POL-PEDS-020",
+      "document_title": "Pediatric Inpatient Discharge Planning & Caregiver Instructions Protocol",
+      "citation_key": "[HVHS-PEDS-2025.1 \u00a73.3]",
+      "section_title": "2.2 Dual-Caregiver Anti-Duplication Safeguards",
+      "content": "### 2.2 Dual-Caregiver Anti-Duplication Safeguards\nInstruct parents to establish a shared written log (or smartphone note) for all PRN antipyretics (Acetaminophen and Ibuprofen):\n* Record time, drug, and dose of every administration.\n* **Acetaminophen:** 10 to 15 mg/kg every 4 to 6 hours as needed (maximum 5 doses in 24 hours).\n* **Ibuprofen (infants \u2265 6 months old):** 5 to 10 mg/kg every 6 to 8 hours as needed with milk or food.",
+      "category": "Department of Pediatrics, Pediatric Emergency Medicine, Pharmacy",
+      "keywords": [
+        "dual",
+        "caregiver",
+        "anti",
+        "duplication",
+        "safeguards"
+      ],
+      "token_count": 73
+    },
+    {
+      "chunk_id": "POL-PEDS-020_s6",
+      "document_id": "POL-PEDS-020",
+      "document_title": "Pediatric Inpatient Discharge Planning & Caregiver Instructions Protocol",
+      "citation_key": "[HVHS-PEDS-2025.1 \u00a73.3]",
+      "section_title": "3. Infant & Child Warning Signs (When to Call Immediately)",
+      "content": "## 3. Infant & Child Warning Signs (When to Call Immediately)\nInstruct caregivers to seek urgent pediatric evaluation or call 911 for:\n* **Fever:** Any fever in infants under 2 months of age (temperature \u2265 100.4\u00b0F / 38.0\u00b0C rectally) is an immediate medical emergency.\n* **Respiratory Distress:** Rapid breathing, chest flaring/retractions (skin pulling in between ribs or below breastbone), grunting, or blue discoloration around lips.\n* **Dehydration:** Fewer than 3 wet diapers in 24 hours, lack of tears when crying, sunken soft spot (fontanelle), or extreme lethargy/inability to wake.",
+      "category": "Department of Pediatrics, Pediatric Emergency Medicine, Pharmacy",
+      "keywords": [
+        "infant",
+        "child",
+        "warning",
+        "signs",
+        "when",
+        "call",
+        "immediately"
+      ],
+      "token_count": 89
+    },
+    {
+      "chunk_id": "POL-PEDS-020_s7",
+      "document_id": "POL-PEDS-020",
+      "document_title": "Pediatric Inpatient Discharge Planning & Caregiver Instructions Protocol",
+      "citation_key": "[HVHS-PEDS-2025.1 \u00a73.3]",
+      "section_title": "4. Primary Pediatrician Follow-Up Window",
+      "content": "## 4. Primary Pediatrician Follow-Up Window\n* **Standard Pediatric Discharge:** Confirmed outpatient follow-up appointment with primary pediatrician within **48 to 72 hours** of discharge.\n* **Neonates / High-Risk Infants:** Appointment within **24 to 48 hours** with weight check.",
+      "category": "Department of Pediatrics, Pediatric Emergency Medicine, Pharmacy",
+      "keywords": [
+        "primary",
+        "pediatrician",
+        "follow",
+        "window"
+      ],
+      "token_count": 38
+    },
+    {
+      "chunk_id": "POL-PSYCH-018_s1",
+      "document_id": "POL-PSYCH-018",
+      "document_title": "Behavioral Health & Post-Discharge Crisis Safety Planning Guidance",
+      "citation_key": "[HVHS-PSYCH-2025.1 \u00a75.2]",
+      "section_title": "Hope Valley Health System \u2014 Clinical Guidance Document",
+      "content": "# Hope Valley Health System \u2014 Clinical Guidance Document\n\n**Document ID:** POL-PSYCH-018  \n**Title:** Behavioral Health & Post-Discharge Crisis Safety Planning Guidance  \n**Effective Date:** January 15, 2025 | **Next Review:** January 15, 2026 | **Version:** 3.1  \n**Department:** Department of Psychiatry, Behavioral Health Services, Social Work  \n**Citation Reference:** [HVHS-PSYCH-2025.1 \u00a75.2]\n\n---",
+      "category": "Department of Psychiatry, Behavioral Health Services, Social Work",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "clinical",
+        "guidance",
+        "document"
+      ],
+      "token_count": 49
+    },
+    {
+      "chunk_id": "POL-PSYCH-018_s2",
+      "document_id": "POL-PSYCH-018",
+      "document_title": "Behavioral Health & Post-Discharge Crisis Safety Planning Guidance",
+      "citation_key": "[HVHS-PSYCH-2025.1 \u00a75.2]",
+      "section_title": "1. Overview & Policy Statement",
+      "content": "## 1. Overview & Policy Statement\nTransition from an acute setting to the community is a critical period of elevated vulnerability for patients with primary psychiatric disorders or co-occurring medical and behavioral health conditions. This policy mandates standardized suicide risk screening, collaborative safety planning, lethal means counseling, and confirmed outpatient behavioral health appointments prior to discharge.",
+      "category": "Department of Psychiatry, Behavioral Health Services, Social Work",
+      "keywords": [
+        "overview",
+        "statement"
+      ],
+      "token_count": 56
+    },
+    {
+      "chunk_id": "POL-PSYCH-018_s3",
+      "document_id": "POL-PSYCH-018",
+      "document_title": "Behavioral Health & Post-Discharge Crisis Safety Planning Guidance",
+      "citation_key": "[HVHS-PSYCH-2025.1 \u00a75.2]",
+      "section_title": "2. Universal Pre-Discharge Suicide Risk Screening",
+      "content": "## 2. Universal Pre-Discharge Suicide Risk Screening\n* **Screening Tool:** The Columbia-Suicide Severity Rating Scale (C-SSRS) Discharge Screener must be administered within **24 hours prior to discharge** for all patients with a primary behavioral health admission, substance use disorder, or documented depression screen.\n* **Positive Screen Protocol:** If the patient screens positive for active suicidal ideation with method, intent, or plan (C-SSRS Level 4 or 5), discharge is placed on immediate hold pending formal psychiatric re-evaluation.",
+      "category": "Department of Psychiatry, Behavioral Health Services, Social Work",
+      "keywords": [
+        "universal",
+        "pre",
+        "discharge",
+        "suicide",
+        "risk",
+        "screening"
+      ],
+      "token_count": 76
+    },
+    {
+      "chunk_id": "POL-PSYCH-018_s4",
+      "document_id": "POL-PSYCH-018",
+      "document_title": "Behavioral Health & Post-Discharge Crisis Safety Planning Guidance",
+      "citation_key": "[HVHS-PSYCH-2025.1 \u00a75.2]",
+      "section_title": "3. The Patient Safety Plan (Stanley-Brown Model)",
+      "content": "## 3. The Patient Safety Plan (Stanley-Brown Model)\nEvery patient identified with moderate or elevated behavioral health risk must collaborate with their social worker or clinician to co-create a personalized, written **Stanley-Brown Safety Plan** containing:\n1. **Personal Warning Signs:** Triggers, thoughts, or moods signaling a developing crisis (e.g., sleeplessness, irritability, withdrawal).\n2. **Internal Coping Strategies:** Calming activities done independently without contacting another person (e.g., breathing exercises, listening to music, walking).\n3. **Social Contacts & Settings:** Healthy individuals and positive social settings providing natural distraction.\n4. **Family & Friends for Assistance:** Designated supportive individuals who can be contacted during a crisis.\n5. **Professional Contacts & Crisis Resources:**\n   * **National Suicide & Crisis Lifeline:** **Call or text 988** (available 24/7/365, free and confidential).\n   * **Crisis Text Line:** Text **HOME to 741741**.\n   * **Hope Valley 24/7 Psychiatric Triage Hotline:** (555) 019-9000.\n6. **Lethal Means Safety:** Documentation that family members or caregivers have secured all prescription medications, sharp objects, and locked firearms outside the home.",
+      "category": "Department of Psychiatry, Behavioral Health Services, Social Work",
+      "keywords": [
+        "patient",
+        "safety",
+        "plan",
+        "stanley",
+        "brown",
+        "model"
+      ],
+      "token_count": 161
+    },
+    {
+      "chunk_id": "POL-PSYCH-018_s5",
+      "document_id": "POL-PSYCH-018",
+      "document_title": "Behavioral Health & Post-Discharge Crisis Safety Planning Guidance",
+      "citation_key": "[HVHS-PSYCH-2025.1 \u00a75.2]",
+      "section_title": "4. Outpatient Scheduling Standards",
+      "content": "## 4. Outpatient Scheduling Standards\nUnder HVHS quality standards, high-risk behavioral health patients must have a confirmed outpatient psychotherapy or psychiatric appointment scheduled within **7 calendar days** of discharge.",
+      "category": "Department of Psychiatry, Behavioral Health Services, Social Work",
+      "keywords": [
+        "outpatient",
+        "scheduling",
+        "standards"
+      ],
+      "token_count": 29
+    },
+    {
+      "chunk_id": "POL-SURG-012_s1",
+      "document_id": "POL-SURG-012",
+      "document_title": "Post-Operative Wound Care & Surgical Site Infection Prevention Guidance",
+      "citation_key": "[HVHS-SURG-2025.1 \u00a74.4]",
+      "section_title": "Hope Valley Health System \u2014 Clinical Guidance Document",
+      "content": "# Hope Valley Health System \u2014 Clinical Guidance Document\n\n**Document ID:** POL-SURG-012  \n**Title:** Post-Operative Wound Care & Surgical Site Infection Prevention Guidance  \n**Effective Date:** February 1, 2025 | **Next Review:** February 1, 2027 | **Version:** 3.0  \n**Department:** Department of Surgery, Infection Prevention & Control, Outpatient Clinics  \n**Citation Reference:** [HVHS-SURG-2025.1 \u00a74.4]\n\n---",
+      "category": "Department of Surgery, Infection Prevention & Control, Outpatient Clinics",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "clinical",
+        "guidance",
+        "document"
+      ],
+      "token_count": 51
+    },
+    {
+      "chunk_id": "POL-SURG-012_s2",
+      "document_id": "POL-SURG-012",
+      "document_title": "Post-Operative Wound Care & Surgical Site Infection Prevention Guidance",
+      "citation_key": "[HVHS-SURG-2025.1 \u00a74.4]",
+      "section_title": "1. Overview",
+      "content": "## 1. Overview\nSurgical site infections (SSIs) represent a major preventable post-acute complication. This guideline standardizes patient-facing incisional care instructions, hygiene protocols, and early infection detection across all surgical specialties.",
+      "category": "Department of Surgery, Infection Prevention & Control, Outpatient Clinics",
+      "keywords": [
+        "overview"
+      ],
+      "token_count": 30
+    },
+    {
+      "chunk_id": "POL-SURG-012_s3",
+      "document_id": "POL-SURG-012",
+      "document_title": "Post-Operative Wound Care & Surgical Site Infection Prevention Guidance",
+      "citation_key": "[HVHS-SURG-2025.1 \u00a74.4]",
+      "section_title": "2. Incision Care & Hygiene Rules",
+      "content": "## 2. Incision Care & Hygiene Rules\n* **First 48 Hours:** Keep surgical dressing clean, dry, and intact as placed in the operating room. Do not remove or change unless active bleeding or strike-through occurs.\n* **Showering Instructions:**\n  * Patients may shower after 48 hours post-op if incisions are closed with subcuticular sutures and surgical glue (Dermabond), unless contraindicated by the surgeon.\n  * Allow warm water and mild unscented soap to run gently over the incision; do not scrub or rub vigorously.\n  * Pat dry gently with a fresh clean towel.\n* **Water Submersion Prohibition:** Strict prohibition against taking tub baths, swimming in pools, soaking in hot tubs, or ocean swimming for at least **4 weeks** post-surgery or until full re-epithelialization is confirmed.",
+      "category": "Department of Surgery, Infection Prevention & Control, Outpatient Clinics",
+      "keywords": [
+        "incision",
+        "care",
+        "hygiene",
+        "rules"
+      ],
+      "token_count": 123
+    },
+    {
+      "chunk_id": "POL-SURG-012_s4",
+      "document_id": "POL-SURG-012",
+      "document_title": "Post-Operative Wound Care & Surgical Site Infection Prevention Guidance",
+      "citation_key": "[HVHS-SURG-2025.1 \u00a74.4]",
+      "section_title": "3. Surgical Drains (Jackson-Pratt, Hemovac)",
+      "content": "## 3. Surgical Drains (Jackson-Pratt, Hemovac)\nIf a patient is discharged with closed-suction surgical drains:\n* Provide written drain log sheet and teach caregiver how to strip tubing, empty bulb, measure drainage in cc/mL, and re-establish negative pressure suction.\n* Instruct patient to call clinic if drainage changes from serosanguinous to cloudy/purulent or exceeds 100 mL in 8 hours.",
+      "category": "Department of Surgery, Infection Prevention & Control, Outpatient Clinics",
+      "keywords": [
+        "surgical",
+        "drains",
+        "jackson",
+        "pratt",
+        "hemovac"
+      ],
+      "token_count": 59
+    },
+    {
+      "chunk_id": "POL-SURG-012_s5",
+      "document_id": "POL-SURG-012",
+      "document_title": "Post-Operative Wound Care & Surgical Site Infection Prevention Guidance",
+      "citation_key": "[HVHS-SURG-2025.1 \u00a74.4]",
+      "section_title": "4. Surgical Site Infection (SSI) Warning Signs",
+      "content": "## 4. Surgical Site Infection (SSI) Warning Signs\nInstruct patients to contact the surgical clinic immediately or proceed to the Emergency Department for:\n* Spreading erythema extending > 1 cm beyond incision margins.\n* Purulent (thick yellow/green) drainage or foul odor from wound.\n* Oral temperature \u2265 100.4\u00b0F (38.0\u00b0C) or severe shaking chills.\n* Acute worsening pain not controlled by prescribed analgesics.\n* Incisional dehiscence or opening of wound edges.",
+      "category": "Department of Surgery, Infection Prevention & Control, Outpatient Clinics",
+      "keywords": [
+        "surgical",
+        "site",
+        "infection",
+        "ssi",
+        "warning",
+        "signs"
+      ],
+      "token_count": 70
+    },
+    {
+      "chunk_id": "POL-SURG-012_s6",
+      "document_id": "POL-SURG-012",
+      "document_title": "Post-Operative Wound Care & Surgical Site Infection Prevention Guidance",
+      "citation_key": "[HVHS-SURG-2025.1 \u00a74.4]",
+      "section_title": "5. Physical Activity & Lifting Limits",
+      "content": "## 5. Physical Activity & Lifting Limits\nStandard post-laparotomy and hernia restriction: **Do not lift any object weighing over 10 pounds (4.5 kg)** for 4 to 6 weeks.",
+      "category": "Department of Surgery, Infection Prevention & Control, Outpatient Clinics",
+      "keywords": [
+        "physical",
+        "activity",
+        "lifting",
+        "limits"
+      ],
+      "token_count": 28
+    },
+    {
+      "chunk_id": "POL-TRANS-006_s1",
+      "document_id": "POL-TRANS-006",
+      "document_title": "Patient Transportation Assistance & Non-Emergency Medical Transport Policy",
+      "citation_key": "[HVHS-TRANS-2024.2 \u00a73.1]",
+      "section_title": "Hope Valley Health System \u2014 Policy & Procedure Manual",
+      "content": "# Hope Valley Health System \u2014 Policy & Procedure Manual\n\n**Document ID:** POL-TRANS-006  \n**Title:** Patient Transportation Assistance & Non-Emergency Medical Transport Policy  \n**Effective Date:** August 1, 2024 | **Next Review:** August 1, 2026 | **Version:** 2.2  \n**Department:** Social Work, Case Management, Patient Logistics, Community Health  \n**Citation Reference:** [HVHS-TRANS-2024.2 \u00a73.1]\n\n---",
+      "category": "Social Work, Case Management, Patient Logistics, Community Health",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "procedure",
+        "manual"
+      ],
+      "token_count": 50
+    },
+    {
+      "chunk_id": "POL-TRANS-006_s2",
+      "document_id": "POL-TRANS-006",
+      "document_title": "Patient Transportation Assistance & Non-Emergency Medical Transport Policy",
+      "citation_key": "[HVHS-TRANS-2024.2 \u00a73.1]",
+      "section_title": "1. Purpose & Policy Statement",
+      "content": "## 1. Purpose & Policy Statement\nLack of reliable transportation is a major social determinant of health directly correlating with missed follow-up appointments and preventable emergency room visits. Hope Valley Health System ensures that no medically cleared patient is retained in an acute bed solely due to lack of departure transit, and that vulnerable patients have confirmed transportation to post-discharge medical appointments.",
+      "category": "Social Work, Case Management, Patient Logistics, Community Health",
+      "keywords": [
+        "purpose",
+        "statement"
+      ],
+      "token_count": 62
+    },
+    {
+      "chunk_id": "POL-TRANS-006_s3",
+      "document_id": "POL-TRANS-006",
+      "document_title": "Patient Transportation Assistance & Non-Emergency Medical Transport Policy",
+      "citation_key": "[HVHS-TRANS-2024.2 \u00a73.1]",
+      "section_title": "2. Inpatient Transportation Screening",
+      "content": "## 2. Inpatient Transportation Screening\nThe bedside nurse or case manager must assess transportation status on admission using the standard intake questionnaire:\n> *\"Do you have reliable transportation home upon discharge, and will you have a way to travel to your scheduled doctor's appointments?\"*\n\nIf the patient indicates transportation insecurity, an automated referral to Inpatient Social Work is triggered within the EHR.",
+      "category": "Social Work, Case Management, Patient Logistics, Community Health",
+      "keywords": [
+        "inpatient",
+        "transportation",
+        "screening"
+      ],
+      "token_count": 62
+    },
+    {
+      "chunk_id": "POL-TRANS-006_s4",
+      "document_id": "POL-TRANS-006",
+      "document_title": "Patient Transportation Assistance & Non-Emergency Medical Transport Policy",
+      "citation_key": "[HVHS-TRANS-2024.2 \u00a73.1]",
+      "section_title": "3. Transportation Modality Eligibility & Ordering Protocols",
+      "content": "## 3. Transportation Modality Eligibility & Ordering Protocols",
+      "category": "Social Work, Case Management, Patient Logistics, Community Health",
+      "keywords": [
+        "transportation",
+        "modality",
+        "eligibility",
+        "ordering",
+        "protocols"
+      ],
+      "token_count": 8
+    },
+    {
+      "chunk_id": "POL-TRANS-006_s5",
+      "document_id": "POL-TRANS-006",
+      "document_title": "Patient Transportation Assistance & Non-Emergency Medical Transport Policy",
+      "citation_key": "[HVHS-TRANS-2024.2 \u00a73.1]",
+      "section_title": "3.1 Tier 1: Hope Valley Rideshare Transit Vouchers",
+      "content": "### 3.1 Tier 1: Hope Valley Rideshare Transit Vouchers\n* **Eligibility:** Ambulatory patients with cognitive capacity to navigate rideshare arrival who lack private vehicle access, family transport, or public transit fare.\n* **Scope:** Direct one-way transit from hospital discharge lounge to verified home address or immediate post-acute pharmacy stop.\n* **Authorization:** Approved by Hospital Social Worker, Charge Nurse, or Administrative Nursing Supervisor. Maximum radius: 35 miles.",
+      "category": "Social Work, Case Management, Patient Logistics, Community Health",
+      "keywords": [
+        "tier",
+        "hope",
+        "valley",
+        "rideshare",
+        "transit",
+        "vouchers"
+      ],
+      "token_count": 66
+    },
+    {
+      "chunk_id": "POL-TRANS-006_s6",
+      "document_id": "POL-TRANS-006",
+      "document_title": "Patient Transportation Assistance & Non-Emergency Medical Transport Policy",
+      "citation_key": "[HVHS-TRANS-2024.2 \u00a73.1]",
+      "section_title": "3.2 Tier 2: Wheelchair Accessible Van (WAV) Service",
+      "content": "### 3.2 Tier 2: Wheelchair Accessible Van (WAV) Service\n* **Eligibility:** Patients unable to transfer safely into a standard passenger sedan, requiring non-folding wheelchair transport, or lacking caregiver physical assistance at destination.\n* **Notice Window:** Dispatch must be requested via Case Management at least **4 hours in advance** of anticipated discharge time.",
+      "category": "Social Work, Case Management, Patient Logistics, Community Health",
+      "keywords": [
+        "tier",
+        "wheelchair",
+        "accessible",
+        "van",
+        "wav",
+        "service"
+      ],
+      "token_count": 52
+    },
+    {
+      "chunk_id": "POL-TRANS-006_s7",
+      "document_id": "POL-TRANS-006",
+      "document_title": "Patient Transportation Assistance & Non-Emergency Medical Transport Policy",
+      "citation_key": "[HVHS-TRANS-2024.2 \u00a73.1]",
+      "section_title": "3.3 Tier 3: Stretcher Non-Emergency Medical Transport (NEMT)",
+      "content": "### 3.3 Tier 3: Stretcher Non-Emergency Medical Transport (NEMT)\n* **Eligibility:** Bed-bound patients, patients unable to maintain a 45-degree seated posture for transit duration, or patients requiring continuous IV infusions during transit.\n* **Requirements:** Physician order specifying medical necessity for stretcher transport; transfer summary packet and emergency medical escort as clinically indicated.",
+      "category": "Social Work, Case Management, Patient Logistics, Community Health",
+      "keywords": [
+        "tier",
+        "stretcher",
+        "non",
+        "emergency",
+        "medical",
+        "transport",
+        "nemt"
+      ],
+      "token_count": 52
+    },
+    {
+      "chunk_id": "POL-TRANS-006_s8",
+      "document_id": "POL-TRANS-006",
+      "document_title": "Patient Transportation Assistance & Non-Emergency Medical Transport Policy",
+      "citation_key": "[HVHS-TRANS-2024.2 \u00a73.1]",
+      "section_title": "3.4 Tier 4: Medicaid & State Transportation Brokerage",
+      "content": "### 3.4 Tier 4: Medicaid & State Transportation Brokerage\n* **Coordination:** For patients enrolled in Medicaid or Medicare Advantage with covered NEMT benefits, Case Management must coordinate with the state transportation broker at least **24 to 48 hours prior** to discharge to book return transit and future follow-up appointment trips.",
+      "category": "Social Work, Case Management, Patient Logistics, Community Health",
+      "keywords": [
+        "tier",
+        "medicaid",
+        "state",
+        "transportation",
+        "brokerage"
+      ],
+      "token_count": 50
+    },
+    {
+      "chunk_id": "POL-TRANS-006_s9",
+      "document_id": "POL-TRANS-006",
+      "document_title": "Patient Transportation Assistance & Non-Emergency Medical Transport Policy",
+      "citation_key": "[HVHS-TRANS-2024.2 \u00a73.1]",
+      "section_title": "4. Documentation & Accountability",
+      "content": "## 4. Documentation & Accountability\nAll vouchers, dispatch confirmation numbers, driver arrival times, and passenger safety handoffs must be logged in the EHR Social Work Transportation Navigator note.",
+      "category": "Social Work, Case Management, Patient Logistics, Community Health",
+      "keywords": [
+        "documentation",
+        "accountability"
+      ],
+      "token_count": 28
+    },
+    {
+      "chunk_id": "POL-WOUND-013_s1",
+      "document_id": "POL-WOUND-013",
+      "document_title": "Pressure Injury Prevention & Complex Wound Care Management Protocol",
+      "citation_key": "[HVHS-WOUND-2024.2 \u00a73.1]",
+      "section_title": "Hope Valley Health System \u2014 Clinical Protocol",
+      "content": "# Hope Valley Health System \u2014 Clinical Protocol\n\n**Document ID:** POL-WOUND-013  \n**Title:** Pressure Injury Prevention & Complex Wound Care Management Protocol  \n**Effective Date:** June 1, 2024 | **Next Review:** June 1, 2026 | **Version:** 2.4  \n**Department:** Wound Ostomy Continence Nursing (WOCN), Department of Rehabilitation  \n**Citation Reference:** [HVHS-WOUND-2024.2 \u00a73.1]\n\n---",
+      "category": "Wound Ostomy Continence Nursing (WOCN), Department of Rehabilitation",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "clinical",
+        "protocol"
+      ],
+      "token_count": 49
+    },
+    {
+      "chunk_id": "POL-WOUND-013_s2",
+      "document_id": "POL-WOUND-013",
+      "document_title": "Pressure Injury Prevention & Complex Wound Care Management Protocol",
+      "citation_key": "[HVHS-WOUND-2024.2 \u00a73.1]",
+      "section_title": "1. Clinical Scope",
+      "content": "## 1. Clinical Scope\nApplies to all patients with Stage II, III, IV, unstageable, or deep-tissue pressure injuries, as well as complex dehisced surgical wounds requiring advanced dressing changes, enzymatic debridement, or negative pressure wound therapy.",
+      "category": "Wound Ostomy Continence Nursing (WOCN), Department of Rehabilitation",
+      "keywords": [
+        "clinical",
+        "scope"
+      ],
+      "token_count": 36
+    },
+    {
+      "chunk_id": "POL-WOUND-013_s3",
+      "document_id": "POL-WOUND-013",
+      "document_title": "Pressure Injury Prevention & Complex Wound Care Management Protocol",
+      "citation_key": "[HVHS-WOUND-2024.2 \u00a73.1]",
+      "section_title": "2. Inpatient to Home Care Transition Requirements",
+      "content": "## 2. Inpatient to Home Care Transition Requirements\nPrior to hospital departure, all patients with complex wounds must have:\n1. **WOCN Consultation:** Formal evaluation and staging documented in the health record within 24 hours of planned discharge.\n2. **Specific Dressing Orders:** Explicit orders detailing primary contact layer, secondary absorbent dressing, frequency of changes, and periwound skin barrier application. Generic orders like *\"wound care daily\"* are prohibited.\n3. **Home Health Nursing Referral:** Signed physician order for home health registered nurse visits 2 to 3 times weekly for wound assessment and dressing changes.\n4. **Supply Provision:** Direct dispensing of a 72-hour emergency dressing supply provided directly to the patient at discharge.",
+      "category": "Wound Ostomy Continence Nursing (WOCN), Department of Rehabilitation",
+      "keywords": [
+        "inpatient",
+        "home",
+        "care",
+        "transition",
+        "requirements"
+      ],
+      "token_count": 109
+    },
+    {
+      "chunk_id": "POL-WOUND-013_s4",
+      "document_id": "POL-WOUND-013",
+      "document_title": "Pressure Injury Prevention & Complex Wound Care Management Protocol",
+      "citation_key": "[HVHS-WOUND-2024.2 \u00a73.1]",
+      "section_title": "3. Negative Pressure Wound Therapy (NPWT / Wound VAC)",
+      "content": "## 3. Negative Pressure Wound Therapy (NPWT / Wound VAC)\n* **Equipment Transition:** Coordination with outpatient DME vendor at least **48 hours in advance** to ensure VAC unit, canisters, and foam dressing kits are delivered to home on day of discharge.\n* **Emergency Protocol:** If the wound VAC unit loses seal or loses power for > 2 hours, instruct patient/caregiver to remove the VAC dressing, pack the wound with sterile saline-moistened gauze, cover with dry dressing, and contact home health or WOCN clinic immediately.",
+      "category": "Wound Ostomy Continence Nursing (WOCN), Department of Rehabilitation",
+      "keywords": [
+        "negative",
+        "pressure",
+        "wound",
+        "therapy",
+        "npwt",
+        "wound",
+        "vac"
+      ],
+      "token_count": 84
+    },
+    {
+      "chunk_id": "POL-WOUND-013_s5",
+      "document_id": "POL-WOUND-013",
+      "document_title": "Pressure Injury Prevention & Complex Wound Care Management Protocol",
+      "citation_key": "[HVHS-WOUND-2024.2 \u00a73.1]",
+      "section_title": "4. Offloading & Nutritional Support",
+      "content": "## 4. Offloading & Nutritional Support\n* **Offloading Devices:** Pressure-relieving mattress overlay or specialized foam wheelchair cushion ordered for home use.\n* **Nutritional Prescription:** High-protein oral nutrition supplements (providing 1.25\u20131.5 g protein/kg body weight daily) and multivitamin with zinc and vitamin C to promote tissue granulation.",
+      "category": "Wound Ostomy Continence Nursing (WOCN), Department of Rehabilitation",
+      "keywords": [
+        "offloading",
+        "nutritional",
+        "support"
+      ],
+      "token_count": 46
+    }
+  ]
+}

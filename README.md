@@ -1,0 +1,241 @@
+# CarePath AI — Django API foundation
+
+This is the non-AI foundation for the CarePath healthcare operations copilot. It uses only
+synthetic patients and creates deterministic discharge-plan shells that require human approval.
+
+## Run locally (PowerShell)
+
+```powershell
+cd F:\carepathai
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
+python manage.py migrate
+python manage.py seed_synthetic
+python manage.py runserver
+```
+
+Open `http://127.0.0.1:8000/api/v1/health`.
+
+## Try the API
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/patients/synthetic-001
+
+$body = @{
+  patient_id = "synthetic-001"
+  request_text = "Prepare a safe discharge-plan draft for clinician review."
+} | ConvertTo-Json
+
+$plan = Invoke-RestMethod `
+  -Method Post `
+  -Uri http://127.0.0.1:8000/api/v1/plans `
+  -ContentType "application/json" `
+  -Body $body
+
+$approval = @{ approved_by = "Demo Clinician" } | ConvertTo-Json
+Invoke-RestMethod `
+  -Method Post `
+  -Uri "http://127.0.0.1:8000/api/v1/plans/$($plan.id)/approve" `
+  -ContentType "application/json" `
+  -Body $approval
+```
+
+## Endpoints
+
+- `GET /api/v1/health`
+- `GET /api/v1/patients/{patient_id}`
+- `GET /api/v1/patients/{patient_id}/medications`
+- `GET /api/v1/patients/{patient_id}/appointments`
+- `GET /api/v1/patients/{patient_id}/observations`
+- `POST /api/v1/fhir/validate`
+- `POST /api/v1/fhir/ingest`
+- `POST /api/v1/plans`
+- `GET /api/v1/plans/{plan_id}`
+- `POST /api/v1/plans/{plan_id}/approve`
+
+## Synthetic FHIR Ingestion & Anti-Corruption Layer
+
+External FHIR R4-shaped resources (`Patient`, `Condition`, `MedicationRequest`, `AllergyIntolerance`, `Observation`, `Appointment`) are validated and converted into internal domain objects (`carepath/domain/entities.py`) before database persistence. Raw external schemas are isolated to prevent leakage into business logic and agentic workflows.
+
+### Deliberately Difficult Edge Cases Included:
+1. **Medication allergy conflict** (`synthetic-045-allergy-conflict`): Severe documented Penicillin anaphylaxis with an active Amoxicillin prescription.
+2. **Missing follow-up appointment** (`synthetic-046-missing-followup`): Acute decompensated heart failure discharge with no active follow-up appointment scheduled.
+3. **Conflicting medication entries** (`synthetic-047-med-conflict`): Concurrent duplicate active prescriptions (Lisinopril 10 mg & 20 mg) plus high-dose NSAID with renal impairment.
+4. **Incomplete demographic record** (`synthetic-048-incomplete-demographics`): Missing birth date, family name, and contact details.
+5. **Recently changed prescription** (`synthetic-049-recent-change`): Discontinued Metformin within 24 hours and newly initiated bedtime insulin glargine.
+6. **Duplicate records** (`synthetic-050-duplicate-a` & `synthetic-050-duplicate-b`): Two distinct patient records for the same individual with discordant medication dosages.
+
+### Resilient Validation Challenge:
+Submitting malformed FHIR records (e.g. invalid date formats, missing required IDs, or non-array names) returns structured HTTP 400 validation error objects with field-level paths without crashing the service or leaking internal 500 tracebacks.
+
+## Hospital Policy & Clinical Knowledge Base (for RAG)
+
+20 realistic fictional hospital policies and clinical practice guidelines for **Hope Valley Health System (HVHS)** are located in [`data/documents/`](file:///F:/carepathai/data/documents). A structured catalog index is maintained in [`data/documents/catalog.json`](file:///F:/carepathai/data/documents/catalog.json).
+
+Each document contains institutional metadata (Document ID, Version, Review Date, Policy Citation Key, Target Audience) and operational criteria:
+- **Discharge Planning & Readiness** (`POL-DISCH-001`)
+- **Fall-Risk Assessment & Mobility Safety** (`POL-FALL-002`)
+- **Medication Reconciliation & High-Alert Drugs** (`POL-MEDREC-003`)
+- **Diabetes & Glycemic Inpatient-to-Outpatient Guidance** (`CLIN-DIAB-004`)
+- **Cardiac & Heart Failure Follow-Up Guidance** (`CLIN-CARD-005`)
+- **Transportation Assistance & NEMT Policy** (`POL-TRANS-006`)
+- **Limited English Proficiency (LEP) & Interpreter SOP** (`POL-LANG-007`)
+- **Anticoagulation Stewardship Protocol** (`POL-ANTICOAG-008`)
+- **Renal Medication Safety in CKD** (`POL-NEPH-009`)
+- **COPD Discharge Bundle & Inhaler Teaching** (`CLIN-COPD-010`)
+- **Acute Ischemic Stroke & TIA Discharge Pathway** (`CLIN-STROKE-011`)
+- **Post-Operative Wound Care & SSI Prevention** (`POL-SURG-012`)
+- **Complex Wound Care & Pressure Injury Protocol** (`POL-WOUND-013`)
+- **Acute Pain Management & Opioid Stewardship** (`POL-PAIN-014`)
+- **Durable Medical Equipment (DME) Acquisition** (`POL-DURMED-015`)
+- **High-Risk Readmission Outreach Protocol** (`POL-HIGHREADM-016`)
+- **Clinical Nutrition & Therapeutic Diets** (`POL-DIET-017`)
+- **Behavioral Health & Crisis Safety Planning** (`POL-PSYCH-018`)
+- **Advance Directives, POLST & Code Status** (`POL-ADVDIR-019`)
+- **Pediatric Discharge Instructions Protocol** (`POL-PEDS-020`)
+
+### Quality checks
+
+```powershell
+pytest
+ruff check .
+python manage.py check
+```
+
+## Knowledge Base Ingestion & Policy Retrieval
+
+To ingest hospital policies and build the indexed knowledge base for RAG citation search:
+
+```powershell
+python -m packages.retrieval.ingest --source data/policies
+```
+
+This parses markdown documents in `data/policies/` into semantic sections, extracts policy citation keys (e.g. `[HVHS-DISCH-2025.1 §3.2]`), and builds an indexed Okapi BM25 index at `data/index/policy_index.json`.
+
+## Stage 6: Grounded generation
+
+The interactive form is available at:
+
+```text
+http://127.0.0.1:8000/generate/form
+```
+
+The JSON API is:
+
+```text
+POST http://127.0.0.1:8000/api/v1/generate
+Content-Type: application/json
+```
+
+Example body:
+
+```json
+{
+  "instruction": "Generate a discharge action plan using retrieved policies only.",
+  "patient_summary": "Synthetic patient with heart failure, Furosemide 40mg daily, Penicillin allergy, and no scheduled follow-up.",
+  "query": "cardiac discharge follow-up heart failure",
+  "top_k": 5
+}
+```
+
+Local Ollama is the default provider. Start it and ensure the model is installed:
+
+```powershell
+ollama serve
+ollama pull gemma4:31b
+```
+
+The defaults are `MODEL_PROVIDER=ollama` and `OLLAMA_MODEL=gemma4:31b`. The request and
+retrieved synthetic policy passages stay on your machine. To use Gemini instead, set
+`MODEL_PROVIDER=gemini` and `GEMINI_API_KEY`; the inexpensive Gemini default is
+`gemini-3.1-flash-lite`. Set `MODEL_PROVIDER=offline` for deterministic, no-model output.
+
+Run the exact prefilled form example without starting the web server:
+
+```powershell
+python scripts/run_stage6_demo.py
+```
+
+The endpoint validates model JSON with Pydantic, rejects missing or unknown citations,
+requires human review, returns a no-evidence result when retrieval is empty, and retries
+invalid model JSON once before returning a controlled `422 generation_failed` response.
+
+## Stage 7: Narrow tool calling
+
+Stage 7 lives in `carepath/tools/`. The allow-listed public functions are:
+
+```text
+get_patient_summary(patient_id)
+check_medication_allergies(patient_id)
+search_policies(query, top_k)
+list_required_followups(patient_id)
+save_draft_plan(patient_id, idempotency_key, plan)
+```
+
+The model supplies only the typed payload. The application supplies trusted `ToolContext`
+authorization. `registry.py` declares the roles, timeout, retry policy, result type, and
+idempotency behavior for every tool. `executor.py` enforces those policies and always returns a
+structured `ToolCallResult`, including for authorization failures, invalid arguments, missing
+patients, timeouts, transient failures, and idempotency conflicts.
+
+Run all five tools against the local synthetic database:
+
+```powershell
+python scripts/run_stage7_demo.py
+```
+
+Run the Stage 7 tests:
+
+```powershell
+pytest tests/test_tools.py -q
+```
+
+## Stage 8: Resumable multi-role workflow
+
+Open the browser workflow at:
+
+```text
+http://127.0.0.1:8000/workflow
+```
+
+The workflow uses the same local `gemma4:31b` model for five isolated logical roles:
+
+1. Coordinator
+2. Evidence researcher
+3. Care-operations planner
+4. Safety reviewer
+5. Final coordinator
+
+Each role has a separate system prompt and strict Pydantic output schema. LangGraph pauses for an
+editable human checkpoint after the patient ID, request, coordinator plan, evidence research,
+operations plan, safety review, and final draft. The browser shows the role, model, prompt tokens,
+completion tokens, configured context window, and cumulative per-role usage at every pause.
+
+Workflow API:
+
+```text
+POST /api/v1/workflows
+GET  /api/v1/workflows/{workflow_id}
+POST /api/v1/workflows/{workflow_id}/resume
+```
+
+Local LangGraph checkpoints are persisted in `workflow_checkpoints.sqlite`; the browser-facing
+projection is stored in the Django `WorkflowRun` model. Run one real local coordinator step with:
+
+```powershell
+python scripts/run_stage8_demo.py
+```
+
+Run the Stage 8 tests without invoking Ollama:
+
+```powershell
+pytest tests/test_workflow.py -q
+```
+
+## Safety boundary
+
+This training project is not a medical device and does not provide medical advice. Do not add
+real patient data. Authentication and production authorization are intentionally deferred to the
+next milestone; do not deploy this version publicly.
+

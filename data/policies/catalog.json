@@ -1,0 +1,363 @@
+[
+  {
+    "id": "POL-DISCH-001",
+    "title": "Inpatient Discharge Planning & Readiness Assessment Policy",
+    "category": "Operations & Care Coordination",
+    "citation_key": "HVHS-DISCH-2025.1",
+    "file_name": "POL-DISCH-001_inpatient_discharge_planning.md",
+    "file_path": "data/documents/POL-DISCH-001_inpatient_discharge_planning.md",
+    "summary": "Mandatory multidisciplinary criteria for inpatient discharge readiness, 24-hour advance discharge notice, caregiver engagement, and clinical stability indicators.",
+    "keywords": [
+      "discharge criteria",
+      "readiness assessment",
+      "multidisciplinary rounds",
+      "caregiver",
+      "AMA",
+      "transportation",
+      "follow-up"
+    ]
+  },
+  {
+    "id": "POL-FALL-002",
+    "title": "Hospital-Wide Inpatient Fall Risk Assessment & Post-Discharge Mobility Safety Policy",
+    "category": "Patient Safety & Nursing",
+    "citation_key": "HVHS-FALL-2024.3",
+    "file_name": "POL-FALL-002_fall_risk_and_mobility_safety.md",
+    "file_path": "data/documents/POL-FALL-002_fall_risk_and_mobility_safety.md",
+    "summary": "Morse Fall Scale assessment protocol, post-discharge fall prevention counseling, assistive device prescriptions, and home environmental risk reduction.",
+    "keywords": [
+      "fall risk",
+      "Morse scale",
+      "assistive device",
+      "mobility",
+      "physical therapy",
+      "home safety",
+      "walker"
+    ]
+  },
+  {
+    "id": "POL-MEDREC-003",
+    "title": "Transition of Care Medication Reconciliation & High-Alert Drug Protocol",
+    "category": "Pharmacy & Medication Safety",
+    "citation_key": "HVHS-MEDREC-2025.2",
+    "file_name": "POL-MEDREC-003_medication_reconciliation.md",
+    "file_path": "data/documents/POL-MEDREC-003_medication_reconciliation.md",
+    "summary": "Three-stage medication reconciliation process, resolution of conflicting therapies, allergy cross-reactivity screening, and high-alert drug counseling.",
+    "keywords": [
+      "medication reconciliation",
+      "medrec",
+      "drug interaction",
+      "allergy cross-reactivity",
+      "duplicate therapy",
+      "pharmacist review",
+      "high alert"
+    ]
+  },
+  {
+    "id": "CLIN-DIAB-004",
+    "title": "Clinical Practice Guidance: Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up",
+    "category": "Endocrinology & Clinical Guidelines",
+    "citation_key": "HVHS-DIAB-2024.4",
+    "file_name": "CLIN-DIAB-004_diabetes_glycemic_management.md",
+    "file_path": "data/documents/CLIN-DIAB-004_diabetes_glycemic_management.md",
+    "summary": "Evidence-based clinical guidelines for transitioning diabetic patients from inpatient insulin infusions to outpatient oral and subcutaneous regimens, hypoglycemia education, and renal dosing.",
+    "keywords": [
+      "diabetes",
+      "insulin",
+      "hypoglycemia",
+      "metformin",
+      "eGFR",
+      "glucose monitoring",
+      "endocrinology"
+    ]
+  },
+  {
+    "id": "CLIN-CARD-005",
+    "title": "Clinical Practice Guidance: Acute Decompensated Heart Failure & Post-Infarction Follow-Up Care",
+    "category": "Cardiology & Clinical Guidelines",
+    "citation_key": "HVHS-CARD-2025.1",
+    "file_name": "CLIN-CARD-005_heart_failure_cardiac_followup.md",
+    "file_path": "data/documents/CLIN-CARD-005_heart_failure_cardiac_followup.md",
+    "summary": "Mandatory heart failure discharge bundle, guideline-directed medical therapy (GDMT), daily dry-weight monitoring instructions, sodium and fluid restrictions, and 7-day cardiology follow-up.",
+    "keywords": [
+      "heart failure",
+      "cardiac follow-up",
+      "GDMT",
+      "daily weights",
+      "fluid restriction",
+      "NT-proBNP",
+      "ejection fraction"
+    ]
+  },
+  {
+    "id": "POL-TRANS-006",
+    "title": "Patient Transportation Assistance & Non-Emergency Medical Transport (NEMT) Policy",
+    "category": "Social Work & Patient Logistics",
+    "citation_key": "HVHS-TRANS-2024.2",
+    "file_name": "POL-TRANS-006_transportation_assistance_nemt.md",
+    "file_path": "data/documents/POL-TRANS-006_transportation_assistance_nemt.md",
+    "summary": "Identification of transportation-insecure patients, rideshare voucher authorization, wheelchair van scheduling, non-emergency medical transport (NEMT), and Medicaid transit coordination.",
+    "keywords": [
+      "transportation",
+      "NEMT",
+      "rideshare voucher",
+      "wheelchair van",
+      "Medicaid transportation",
+      "social work",
+      "barriers to care"
+    ]
+  },
+  {
+    "id": "POL-LANG-007",
+    "title": "Limited English Proficiency (LEP) & Medical Interpreter Services Standard Operating Procedure",
+    "category": "Patient Rights & Language Access",
+    "citation_key": "HVHS-LEP-2025.1",
+    "file_name": "POL-LANG-007_interpreter_services_lep.md",
+    "file_path": "data/documents/POL-LANG-007_interpreter_services_lep.md",
+    "summary": "Mandatory provision of qualified medical interpretation for Limited English Proficiency and Deaf/Hard-of-Hearing patients, prohibition of family translators, and translated discharge documentation.",
+    "keywords": [
+      "interpreter",
+      "LEP",
+      "language access",
+      "VRI",
+      "medical translation",
+      "Deaf",
+      "ASL",
+      "Title VI"
+    ]
+  },
+  {
+    "id": "POL-ANTICOAG-008",
+    "title": "Anticoagulation Stewardship & Transition of Care Protocol",
+    "category": "Pharmacy & Anticoagulation Safety",
+    "citation_key": "HVHS-ANTICOAG-2024.3",
+    "file_name": "POL-ANTICOAG-008_anticoagulation_stewardship.md",
+    "file_path": "data/documents/POL-ANTICOAG-008_anticoagulation_stewardship.md",
+    "summary": "Safe discharge management for Warfarin, DOACs, and LMWH bridging; laboratory monitoring; bleeding emergency red flags; and drug-drug interaction safeguards.",
+    "keywords": [
+      "anticoagulation",
+      "warfarin",
+      "DOAC",
+      "apixaban",
+      "rivaroxaban",
+      "INR",
+      "bleeding risk",
+      "LMWH"
+    ]
+  },
+  {
+    "id": "POL-NEPH-009",
+    "title": "Chronic Kidney Disease (CKD) Transition of Care & Medication Safety Protocol",
+    "category": "Nephrology & Medication Safety",
+    "citation_key": "HVHS-NEPH-2024.1",
+    "file_name": "POL-NEPH-009_ckd_renal_medication_safety.md",
+    "file_path": "data/documents/POL-NEPH-009_ckd_renal_medication_safety.md",
+    "summary": "Renal dosing guidelines for discharge medications, nephrotoxic drug avoidance, dietary phosphorus and potassium management, and nephrology outpatient coordination.",
+    "keywords": [
+      "CKD",
+      "renal dosing",
+      "nephrology",
+      "eGFR",
+      "creatinine",
+      "NSAID avoidance",
+      "hyperkalemia"
+    ]
+  },
+  {
+    "id": "CLIN-COPD-010",
+    "title": "Chronic Obstructive Pulmonary Disease (COPD) Discharge Bundle & Inhaler Teaching",
+    "category": "Pulmonology & Respiratory Care",
+    "citation_key": "HVHS-COPD-2025.1",
+    "file_name": "CLIN-COPD-010_copd_discharge_bundle.md",
+    "file_path": "data/documents/CLIN-COPD-010_copd_discharge_bundle.md",
+    "summary": "COPD acute exacerbation discharge protocol, inhaler teach-back verification, oral corticosteroid tapers, home oxygen qualification criteria, and pulmonary rehabilitation referral.",
+    "keywords": [
+      "COPD",
+      "inhaler technique",
+      "home oxygen",
+      "steroid taper",
+      "pulmonology",
+      "smoking cessation",
+      "SpO2"
+    ]
+  },
+  {
+    "id": "CLIN-STROKE-011",
+    "title": "Acute Ischemic Stroke & TIA Discharge Care Pathway",
+    "category": "Neurology & Stroke Center",
+    "citation_key": "HVHS-STROKE-2024.4",
+    "file_name": "CLIN-STROKE-011_stroke_tia_discharge_pathway.md",
+    "file_path": "data/documents/CLIN-STROKE-011_stroke_tia_discharge_pathway.md",
+    "summary": "Secondary stroke prevention bundle, antiplatelet and anticoagulant strategies, dysphagia and aspiration precautions, blood pressure control targets, and FAST symptom education.",
+    "keywords": [
+      "stroke",
+      "TIA",
+      "neurology",
+      "dysphagia",
+      "antiplatelet",
+      "statin",
+      "FAST",
+      "speech therapy"
+    ]
+  },
+  {
+    "id": "POL-SURG-012",
+    "title": "Post-Operative Wound Care & Surgical Site Infection Prevention Guidance",
+    "category": "Surgical Services & Infection Control",
+    "citation_key": "HVHS-SURG-2025.1",
+    "file_name": "POL-SURG-012_postop_wound_care_ssi.md",
+    "file_path": "data/documents/POL-SURG-012_postop_wound_care_ssi.md",
+    "summary": "Post-operative incision management, showering vs immersion guidelines, drain care documentation, surgical site infection (SSI) warning signs, and lifting restrictions.",
+    "keywords": [
+      "post-operative",
+      "wound care",
+      "surgical site infection",
+      "SSI",
+      "incisional care",
+      "staples",
+      "sutures"
+    ]
+  },
+  {
+    "id": "POL-WOUND-013",
+    "title": "Pressure Injury Prevention & Complex Wound Care Management Protocol",
+    "category": "Wound Ostomy Continence & Nursing",
+    "citation_key": "HVHS-WOUND-2024.2",
+    "file_name": "POL-WOUND-013_pressure_injury_complex_wound.md",
+    "file_path": "data/documents/POL-WOUND-013_pressure_injury_complex_wound.md",
+    "summary": "Stage II-IV pressure injury care, negative pressure wound therapy (wound VAC) transition to home health, barrier creams, offloading equipment, and nutritional support.",
+    "keywords": [
+      "pressure injury",
+      "wound VAC",
+      "wound ostomy",
+      "WOCN",
+      "home health nursing",
+      "offloading",
+      "collagen"
+    ]
+  },
+  {
+    "id": "POL-PAIN-014",
+    "title": "Post-Discharge Acute Pain Management & Opioid Stewardship Clinical Guideline",
+    "category": "Pain Medicine & Pharmacy Stewardship",
+    "citation_key": "HVHS-PAIN-2025.1",
+    "file_name": "POL-PAIN-014_opioid_stewardship_acute_pain.md",
+    "file_path": "data/documents/POL-PAIN-014_opioid_stewardship_acute_pain.md",
+    "summary": "Multimodal non-opioid analgesia guidelines, short-acting opioid duration limits (3-5 days), mandatory Naloxone co-prescribing rules, safe storage, and medication disposal.",
+    "keywords": [
+      "pain management",
+      "opioid stewardship",
+      "naloxone",
+      "acetaminophen",
+      "controlled substances",
+      "overdose prevention"
+    ]
+  },
+  {
+    "id": "POL-DURMED-015",
+    "title": "Durable Medical Equipment (DME) Acquisition & Home Health Coordination Policy",
+    "category": "Case Management & Care Coordination",
+    "citation_key": "HVHS-DME-2024.3",
+    "file_name": "POL-DURMED-015_dme_home_health_coordination.md",
+    "file_path": "data/documents/POL-DURMED-015_dme_home_health_coordination.md",
+    "summary": "Medical necessity documentation rules for DME (hospital beds, oxygen, CPAP, mobility aids), Medicare face-to-face evaluation standards, and home health agency handoffs.",
+    "keywords": [
+      "DME",
+      "home health",
+      "medical necessity",
+      "hospital bed",
+      "wheelchair",
+      "case management",
+      "face-to-face"
+    ]
+  },
+  {
+    "id": "POL-HIGHREADM-016",
+    "title": "High-Risk Readmission Identification & 48-Hour Post-Discharge Outreach Protocol",
+    "category": "Quality & Population Health",
+    "citation_key": "HVHS-READM-2025.2",
+    "file_name": "POL-HIGHREADM-016_high_risk_readmission_outreach.md",
+    "file_path": "data/documents/POL-HIGHREADM-016_high_risk_readmission_outreach.md",
+    "summary": "Predictive readmission risk scoring (LACE+ score), mandatory transitions-of-care pharmacist outreach within 48-72 hours, home health first-visit rules, and urgent clinic access.",
+    "keywords": [
+      "readmission risk",
+      "LACE score",
+      "outreach",
+      "transition of care",
+      "telephonic check-in",
+      "post-discharge follow-up"
+    ]
+  },
+  {
+    "id": "POL-DIET-017",
+    "title": "Clinical Nutrition & Post-Discharge Dietary Restrictions Management Protocol",
+    "category": "Clinical Nutrition & Dietary Services",
+    "citation_key": "HVHS-DIET-2024.1",
+    "file_name": "POL-DIET-017_clinical_nutrition_dietary_restrictions.md",
+    "file_path": "data/documents/POL-DIET-017_clinical_nutrition_dietary_restrictions.md",
+    "summary": "Standardized discharge dietary guidance for cardiac, renal, diabetic, and dysphagia diets; hydration restrictions; and registered dietitian referral criteria.",
+    "keywords": [
+      "dietary restrictions",
+      "cardiac diet",
+      "renal diet",
+      "carbohydrate consistent",
+      "dietitian",
+      "nutrition",
+      "low sodium"
+    ]
+  },
+  {
+    "id": "POL-PSYCH-018",
+    "title": "Behavioral Health & Post-Discharge Crisis Safety Planning Guidance",
+    "category": "Behavioral Health & Psychiatry",
+    "citation_key": "HVHS-PSYCH-2025.1",
+    "file_name": "POL-PSYCH-018_behavioral_health_crisis_safety.md",
+    "file_path": "data/documents/POL-PSYCH-018_behavioral_health_crisis_safety.md",
+    "summary": "Discharge procedures for psychiatric admissions and medical patients with secondary mental health diagnoses; suicide risk screening (C-SSRS); collaborative safety plans; and crisis resources.",
+    "keywords": [
+      "behavioral health",
+      "safety plan",
+      "crisis hotline",
+      "988",
+      "C-SSRS",
+      "suicide risk",
+      "psychiatry"
+    ]
+  },
+  {
+    "id": "POL-ADVDIR-019",
+    "title": "Advance Directives, POLST, and Code Status Documentation Protocol",
+    "category": "Ethics, Legal & Palliative Care",
+    "citation_key": "HVHS-ETHICS-2024.2",
+    "file_name": "POL-ADVDIR-019_advance_directives_code_status.md",
+    "file_path": "data/documents/POL-ADVDIR-019_advance_directives_code_status.md",
+    "summary": "Hospital policy governing patient advance directives, healthcare proxy / surrogate designation, Physician Orders for Life-Sustaining Treatment (POLST), and discharge code status reconciliation.",
+    "keywords": [
+      "advance directives",
+      "POLST",
+      "code status",
+      "DNR",
+      "healthcare proxy",
+      "palliative care",
+      "medical ethics"
+    ]
+  },
+  {
+    "id": "POL-PEDS-020",
+    "title": "Pediatric Inpatient Discharge Planning & Caregiver Instructions Protocol",
+    "category": "Pediatrics & Family Medicine",
+    "citation_key": "HVHS-PEDS-2025.1",
+    "file_name": "POL-PEDS-020_pediatric_discharge_instructions.md",
+    "file_path": "data/documents/POL-PEDS-020_pediatric_discharge_instructions.md",
+    "summary": "Pediatric-specific discharge requirements, weight-based liquid medication measurement verification, oral dosing syringe instruction, caregiver teach-back, and primary pediatrician follow-up.",
+    "keywords": [
+      "pediatric",
+      "weight based dosing",
+      "oral syringe",
+      "caregiver",
+      "pediatrician follow-up",
+      "liquid medication",
+      "fever guidance"
+    ]
+  }
+]
