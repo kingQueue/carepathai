@@ -12,9 +12,23 @@ Uses human in the loop interrupts at each step in the workflow before the next i
 The project uses LangGraph's persistence layer each time we cause an interrupt between inferences to save the graph state.
 Though not essential, if needed the interrupt step at the end of the final output would be a great place to clear uneccessary context from the context window which is especially important on a local environment running smaller models if we had some next step beyond simply making the discharge paperwork and we wanted to do some sort of agentic handoff.
 
+## testing viability of the agentic flow
 
+-- test the flow locally: http://127.0.0.1:8000/workflow with patient ID synthetic-001 (patient missing required details)
 
+the agentic flow will show you what's missing or not present within the patient records
 
+## My development process
+
+My process for iterating development of agentic systems:
+
+-- take a large concept and ask an agent to break it down into a series of steps
+-- ask the agent to design an architecture map of the flow, including steps and their labels
+-- sequentially follow the steps, after each implementation, ensure the agent checks to verify alignment with the original architecture
+-- after each step, have the agent show in code where the key features that implement the architecture live
+-- add the code changes from the steps visually or via reference ID to the original architecture map
+
+Overall I find this is the best way to maintain architecture state for me.
 
 ## Run locally (PowerShell)
 
@@ -226,11 +240,6 @@ editable human checkpoint after the patient ID, request, coordinator plan, evide
 operations plan, safety review, and final draft. The browser shows the role, model, prompt tokens,
 completion tokens, configured context window, and cumulative per-role usage at every pause.
 
-Successful typed patient tools are carried forward as authoritative context for the safety and
-final roles. Policy-only evidence gaps cannot override confirmed medications, allergy-check
-results, or scheduled appointments. Before a final draft is displayed, a deterministic grounding
-check rejects contradictions and gives Gemma one controlled correction attempt.
-
 Workflow API:
 
 ```text
@@ -251,6 +260,49 @@ Run the Stage 8 tests without invoking Ollama:
 ```powershell
 pytest tests/test_workflow.py -q
 ```
+
+## Stage 9: MCP enterprise tool boundary
+
+Patient, formulary, and scheduling reads now cross a real Model Context Protocol boundary:
+
+```text
+get_patient_summary
+check_medication_allergies
+list_required_followups
+find_available_appointments
+```
+
+The LangGraph workflow discovers these tools and calls them through a reconnecting MCP client.
+Discovery exposes typed input/output JSON schemas plus safe authentication requirements, timeout,
+domain, and role metadata. Authentication credentials, actor roles, request IDs, and trace IDs are
+in MCP request metadata rather than model-editable arguments. Every response echoes the server's
+trace ID so the client can verify propagation.
+
+The default `MCP_TRANSPORT=inprocess` still speaks the MCP protocol while keeping the local demo to
+one Django process. To run the identical server as a reusable Streamable HTTP integration:
+
+```powershell
+$env:MCP_TRANSPORT = "http"
+python -m carepath.mcp.server       # terminal 1, http://127.0.0.1:8001/mcp
+python manage.py runserver          # terminal 2
+```
+
+Safe discovery endpoint:
+
+```text
+GET /api/v1/mcp/discovery
+```
+
+Run discovery and all four MCP calls without a model:
+
+```powershell
+python scripts/run_stage9_demo.py
+pytest tests/test_mcp.py -q
+```
+
+The workflow browser displays MCP server/protocol information, discovered schemas, authentication
+requirements, per-call trace verification, latency, transport, connection attempts, and reconnects
+beside the Stage 8 model/token feedback.
 
 ## Safety boundary
 

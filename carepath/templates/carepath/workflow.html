@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CarePath AI — Stage 8 Workflow</title>
+  <title>CarePath AI — Stage 9 MCP Workflow</title>
   <style>
     :root { --bg:#0d1117; --panel:#161b22; --border:#30363d; --text:#e6edf3;
       --muted:#8b949e; --blue:#58a6ff; --green:#3fb950; --yellow:#d29922; --red:#f85149; }
@@ -38,6 +38,9 @@
     .history { display:grid; gap:8px; }
     .history-row { display:grid; grid-template-columns:1.3fr 1.5fr .8fr; gap:8px; font-size:13px;
       border-bottom:1px solid var(--border); padding:7px 0; }
+    .mcp-row { display:grid; grid-template-columns:1.3fr .9fr 2fr .7fr .7fr; gap:8px;
+      font-size:12px; border-bottom:1px solid var(--border); padding:8px 0; }
+    .ok { color:var(--green); }
     #loading { display:none; position:fixed; inset:0; background:#0d1117dd; place-items:center; z-index:10; }
     #loading.visible { display:grid; }
     #loading .card { max-width:520px; text-align:center; }
@@ -45,8 +48,9 @@
 </head>
 <body>
 <header>
-  <h1>CarePath AI</h1><span class="badge">Stage 8</span>
+  <h1>CarePath AI</h1><span class="badge">Stage 9</span>
   <span class="badge">Human-in-the-loop</span><span class="badge">Local Gemma</span>
+  <span class="badge">MCP tools</span>
 </header>
 <main>
   <section id="start-card" class="card">
@@ -79,6 +83,19 @@
   <section id="history-card" class="card" hidden>
     <h3>Model context usage by role</h3>
     <div id="history" class="history"></div>
+  </section>
+
+  <section id="mcp-card" class="card" hidden>
+    <h3>MCP integration feedback</h3>
+    <div class="grid">
+      <div class="metric"><small>Server</small><strong id="mcp-server"></strong></div>
+      <div class="metric"><small>Transport / protocol</small><strong id="mcp-transport"></strong></div>
+      <div class="metric"><small>Discovered tools</small><strong id="mcp-tool-count"></strong></div>
+      <div class="metric"><small>Authentication</small><strong id="mcp-auth"></strong></div>
+    </div>
+    <p class="muted">Each row shows the server-confirmed trace, latency, and reconnect behavior.</p>
+    <div id="mcp-history"></div>
+    <details><summary>Discovered typed tool schemas</summary><pre id="mcp-discovery"></pre></details>
   </section>
 
   <section id="complete-card" class="card" hidden>
@@ -122,11 +139,36 @@ function renderHistory(items) {
   byId("history-card").hidden = !(items || []).length;
 }
 
+function renderMcp(discovery, calls) {
+  const hasData = discovery || (calls || []).length;
+  byId("mcp-card").hidden = !hasData;
+  if (!hasData) return;
+  const tools = discovery?.tools || [];
+  byId("mcp-server").textContent = `${discovery?.server_name || "pending"} ${discovery?.server_version || ""}`;
+  byId("mcp-transport").textContent = `${discovery?.transport || "pending"} / ${discovery?.protocol_version || "pending"}`;
+  byId("mcp-tool-count").textContent = tools.length;
+  const auth = tools[0]?.authentication;
+  byId("mcp-auth").textContent = auth?.required ? `${auth.scheme} · required` : "pending";
+  byId("mcp-discovery").textContent = JSON.stringify(tools, null, 2);
+  const root = byId("mcp-history"); root.replaceChildren();
+  for (const item of calls || []) {
+    const row = document.createElement("div"); row.className = "mcp-row";
+    const values = [item.tool_name, item.transport,
+      `${item.trace_verified ? "✓" : "✗"} ${item.trace_id}`,
+      `${item.duration_ms.toFixed(1)} ms`, `${item.connection_attempts} / ${item.reconnects}`];
+    for (const value of values) { const cell=document.createElement("span"); cell.textContent=value;
+      if (String(value).startsWith("✓")) cell.className="ok"; row.appendChild(cell); }
+    root.appendChild(row);
+  }
+}
+
 function render(data) {
   hideLoading();
   if (data.error) { byId("workflow-error").textContent = JSON.stringify(data.error, null, 2); return; }
   byId("start-card").hidden = true;
   renderHistory(data.token_usage_history);
+  renderMcp(data.checkpoint?.mcp_discovery || data.state?.mcp_discovery,
+    data.checkpoint?.mcp_call_history || data.state?.mcp_call_history || []);
   if (data.status === "completed" || data.status === "error") {
     byId("workflow-card").hidden = true; byId("complete-card").hidden = false;
     byId("complete-output").textContent = JSON.stringify(data.state, null, 2); return;

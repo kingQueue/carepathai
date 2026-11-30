@@ -14,12 +14,9 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
+from carepath.mcp.client import CarePathMCPClient, get_mcp_client
 from carepath.tools import (
     ToolContext,
-    check_medication_allergies,
-    find_available_appointments,
-    get_patient_summary,
-    list_required_followups,
     save_draft_plan,
     search_policies,
 )
@@ -45,6 +42,8 @@ class WorkflowState(TypedDict, total=False):
     evidence_research: dict
     operations_plan: dict
     clinical_tool_results: dict
+    mcp_discovery: dict
+    mcp_call_history: Annotated[list[dict], operator.add]
     safety_review: dict
     final_plan: dict
     saved_plan_id: str
@@ -121,6 +120,8 @@ def _review_node(checkpoint: str):
                 "model": usage["model"],
                 "usage": usage,
                 "token_usage_history": state.get("token_usage_history", []),
+                "mcp_discovery": state.get("mcp_discovery"),
+                "mcp_call_history": state.get("mcp_call_history", []),
             },
             response_schema=ReviewDecision,
         )
@@ -229,7 +230,13 @@ def final_grounding_errors(final_plan: dict, confirmed_context: dict) -> list[st
     return errors
 
 
-def build_workflow(checkpointer, model_client: RoleModelClient):
+def build_workflow(
+    checkpointer,
+    model_client: RoleModelClient,
+    mcp_client: CarePathMCPClient | None = None,
+):
+    mcp_client = mcp_client or get_mcp_client()
+
     def coordinator_node(state: WorkflowState) -> dict:
         result = model_client.generate(
             role="coordinator",
@@ -280,7 +287,15 @@ def build_workflow(checkpointer, model_client: RoleModelClient):
             roles=frozenset({"clinician", "care_coordinator"}),
             request_id=state["workflow_id"],
         )
-        followup_result = list_required_followups({"patient_id": state["patient_id"]}, context)
+        discovery = mcp_client.discover(context)
+        mcp_history: list[dict] = []
+
+        def mcp_call(tool_name: str, arguments: dict) -> object:
+            outcome = mcp_client.call(tool_name, arguments, context)
+            mcp_history.append(outcome.telemetry.model_dump(mode="json"))
+            return outcome.result
+
+        followup_result = mcp_call("list_required_followups", {"patient_id": state["patient_id"]})
         availability_results = []
         if followup_result.ok:
             missing_by_specialty = {
@@ -291,7 +306,8 @@ def build_workflow(checkpointer, model_client: RoleModelClient):
             today = date.today()
             for specialty, timeframe_days in sorted(missing_by_specialty.items()):
                 availability_results.append(
-                    find_available_appointments(
+                    mcp_call(
+                        "find_available_appointments",
                         {
                             "specialty": specialty,
                             "date_range": {
@@ -300,16 +316,15 @@ def build_workflow(checkpointer, model_client: RoleModelClient):
                             },
                             "max_results": 5,
                         },
-                        context,
                     ).model_dump(mode="json")
                 )
 
         tool_results = {
-            "patient_summary": get_patient_summary(
-                {"patient_id": state["patient_id"]}, context
+            "patient_summary": mcp_call(
+                "get_patient_summary", {"patient_id": state["patient_id"]}
             ).model_dump(mode="json"),
-            "medication_allergies": check_medication_allergies(
-                {"patient_id": state["patient_id"]}, context
+            "medication_allergies": mcp_call(
+                "check_medication_allergies", {"patient_id": state["patient_id"]}
             ).model_dump(mode="json"),
             "required_followups": followup_result.model_dump(mode="json"),
             "appointment_availability": availability_results,
@@ -333,6 +348,8 @@ def build_workflow(checkpointer, model_client: RoleModelClient):
         return {
             "operations_plan": result.output,
             "clinical_tool_results": tool_results,
+            "mcp_discovery": discovery.model_dump(mode="json"),
+            "mcp_call_history": mcp_history,
             **_model_update(result),
         }
 
@@ -480,7 +497,7 @@ def get_workflow_graph():
     connection = sqlite3.connect(checkpoint_path, check_same_thread=False)
     saver = SqliteSaver(connection)
     saver.setup()
-    return build_workflow(saver, OllamaRoleClient())
+    return build_workflow(saver, OllamaRoleClient(), get_mcp_client())
 
 
 def initial_workflow_state(
@@ -503,5 +520,6 @@ def initial_workflow_state(
             context_window=int(os.environ.get("OLLAMA_CONTEXT_WINDOW", "32768")),
         ).model_dump(mode="json"),
         token_usage_history=[],
+        mcp_call_history=[],
         errors=[],
     )

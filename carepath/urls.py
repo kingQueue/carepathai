@@ -4,6 +4,7 @@ from carepath import views
 
 urlpatterns = [
     path("health", views.health, name="health"),
+    path("mcp/discovery", views.mcp_discovery, name="mcp-discovery"),
     path("patients/<str:patient_id>", views.patient_detail, name="patient-detail"),
     path(
         "patients/<str:patient_id>/medications",

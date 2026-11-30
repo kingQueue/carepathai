@@ -200,6 +200,14 @@ def test_full_workflow_pauses_after_every_reviewable_artifact(patient, workflow_
     assert snapshot["status"] == "completed"
     assert snapshot["request"] == edited_request
     assert len(snapshot["token_usage_history"]) == 5
+    assert snapshot["mcp_discovery"]["server_name"] == "carepath-enterprise-tools"
+    assert {tool["name"] for tool in snapshot["mcp_discovery"]["tools"]} >= {
+        "get_patient_summary",
+        "check_medication_allergies",
+        "list_required_followups",
+    }
+    assert len(snapshot["mcp_call_history"]) >= 3
+    assert all(item["trace_verified"] for item in snapshot["mcp_call_history"])
     assert [call["role"] for call in model_client.calls] == [
         "coordinator",
         "evidence_researcher",
@@ -277,6 +285,7 @@ def test_workflow_browser_and_create_endpoint(patient, workflow_graph, monkeypat
     page = client.get("/workflow")
     assert page.status_code == 200
     assert b"Model context usage by role" in page.content
+    assert b"MCP integration feedback" in page.content
     response = client.post(
         "/api/v1/workflows",
         {

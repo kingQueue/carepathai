@@ -4,4 +4,5 @@ django-environ>=0.12,<1
 pydantic>=2.0,<3
 langgraph>=1.2.12,<2
 langgraph-checkpoint-sqlite>=3,<4
+mcp>=2.2,<3
 

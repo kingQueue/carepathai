@@ -12,6 +12,7 @@ from carepath.fhir.importer import ingest_fhir_payload
 from carepath.fhir.validator import FHIRValidationError, FHIRValidator
 from carepath.generation.schemas import GenerationRequest
 from carepath.generation.service import run_grounded_generation
+from carepath.mcp.client import MCPClientConnectionError, get_mcp_client
 from carepath.models import DischargePlan, Patient, WorkflowRun
 from carepath.serializers import (
     AppointmentSerializer,
@@ -24,6 +25,7 @@ from carepath.serializers import (
     SearchRequestSerializer,
 )
 from carepath.services import create_placeholder_plan
+from carepath.tools.schemas import ToolContext
 from carepath.workflows.model import WorkflowModelError
 from carepath.workflows.schemas import ResumeWorkflowRequest, StartWorkflowRequest
 from carepath.workflows.service import (
@@ -57,6 +59,29 @@ _OUTPUT_SCHEMA_PREFILL = json.dumps(
 @api_view(["GET"])
 def health(request):
     return Response({"status": "ok", "service": "carepath-api"})
+
+
+@api_view(["GET"])
+def mcp_discovery(request):
+    """Expose safe MCP discovery information; never expose the authentication secret."""
+    context = ToolContext(
+        actor_id="mcp-discovery-user",
+        roles=frozenset({"clinician"}),
+        request_id="mcp-discovery-request",
+    )
+    try:
+        discovery = get_mcp_client().discover(context)
+    except MCPClientConnectionError:
+        return Response(
+            {
+                "error": {
+                    "code": "mcp_unavailable",
+                    "detail": "The MCP server remained unavailable after reconnect.",
+                }
+            },
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+    return Response(discovery.model_dump(mode="json"))
 
 
 @api_view(["GET"])

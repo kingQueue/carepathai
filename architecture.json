@@ -17,7 +17,8 @@
     "model": "Local Ollama gemma4:31b",
     "validation": "Pydantic GenerationOutput plus citation allow-list",
     "response": "Grounded JSON with human-review flag",
-    "stage_8": "LangGraph multi-role workflow with persistent editable interrupts"
+    "stage_8": "LangGraph multi-role workflow with persistent editable interrupts",
+    "stage_9": "MCP boundary for reusable patient, formulary, and scheduling integrations"
   },
   "interfaces": {
     "web_form": {
@@ -38,6 +39,10 @@
     "health": {
       "method": "GET",
       "path": "/api/v1/health"
+    },
+    "mcp_discovery": {
+      "method": "GET",
+      "path": "/api/v1/mcp/discovery"
     },
     "patients": {
       "detail": "GET /api/v1/patients/{patient_id}",
@@ -105,6 +110,11 @@
         "schemas.py": "Workflow, role-output, usage, and resume schemas",
         "service.py": "Django WorkflowRun projection and create/resume orchestration"
       },
+      "mcp": {
+        "server.py": "Official MCP server with typed patient, formulary, and scheduling tools",
+        "client.py": "Discovery, metadata injection, timeout/error translation, tracing, and reconnect",
+        "schemas.py": "Typed MCP envelopes, telemetry, discovery, and authentication metadata"
+      },
       "templates": {
         "carepath/generate_form.html": "Prefilled browser form and JSON result viewer"
       },
@@ -135,6 +145,7 @@
       "run_stage6_demo.py": "End-to-end Stage 6 endpoint demonstration",
       "run_stage7_demo.py": "Runs all six bounded tools against synthetic data",
       "run_stage8_demo.py": "Runs real local Gemma through the coordinator checkpoint"
+      ,"run_stage9_demo.py": "Discovers and calls all four MCP integration tools"
     },
     "tests": {
       "test_api.py": "Patient, plan, search, and FHIR API tests",
@@ -144,6 +155,7 @@
           "test_retrieval.py": "BM25 ingestion and retrieval tests",
           "test_tools.py": "Stage 7 success, authorization, failure, retry, timeout, logging, and idempotency tests"
           ,"test_workflow.py": "Stage 8 pause, edit, resume, role isolation, token usage, safety, and API tests"
+          ,"test_mcp.py": "Stage 9 discovery, typing, authentication, timeout, error, trace, reconnect, and API tests"
     },
     "project_files": {
       "manage.py": "Django command entry point",
@@ -206,5 +218,18 @@
     "final_tool_contradiction_retries": 1,
     "final_output_requires_human_review": true,
     "only_draft_save_allowed": true
+  },
+  "stage_9_guards": {
+    "official_python_sdk": "mcp 2.x",
+    "mcp_tools": 4,
+    "model_visible_authentication_fields": false,
+    "authentication_metadata_validated": true,
+    "typed_discovery_schemas": true,
+    "per_call_timeout_translation": true,
+    "domain_error_translation": true,
+    "trace_round_trip_verified": true,
+    "client_reconnect_attempts": 2,
+    "default_transport": "in-process MCP",
+    "deployable_transport": "Streamable HTTP"
   }
 }

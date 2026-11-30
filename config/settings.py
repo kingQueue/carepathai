@@ -74,3 +74,13 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
 }
+
+# Stage 9 MCP defaults use the official in-process transport so one local Django process is
+# sufficient. Set MCP_TRANSPORT=http and run ``python -m carepath.mcp.server`` to exercise the
+# same server over deployable Streamable HTTP.
+MCP_TRANSPORT = env("MCP_TRANSPORT", default="inprocess")
+MCP_SERVER_HOST = env("MCP_SERVER_HOST", default="127.0.0.1")
+MCP_SERVER_PORT = env.int("MCP_SERVER_PORT", default=8001)
+MCP_SERVER_URL = env("MCP_SERVER_URL", default="http://127.0.0.1:8001/mcp")
+MCP_SHARED_SECRET = env("MCP_SHARED_SECRET", default="carepath-local-demo-secret")
+MCP_CLIENT_TIMEOUT_SECONDS = env.float("MCP_CLIENT_TIMEOUT_SECONDS", default=3.0)
