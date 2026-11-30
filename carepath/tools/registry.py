@@ -50,11 +50,13 @@ class ToolDefinition:
     timeout_seconds: float
     retry_policy: RetryPolicy
     idempotency: str
+    read_only: bool = True
+    requires_confirmation: bool = False
 
 
-CLINICAL_READ = frozenset({"clinician", "care_coordinator", "admin"})
-MEDICATION_READ = frozenset({"clinician", "pharmacist", "admin"})
-POLICY_READ = frozenset({"clinician", "pharmacist", "care_coordinator", "admin"})
+CLINICAL_READ = frozenset({"clinician", "coordinator", "administrator", "care_coordinator", "admin"})
+MEDICATION_READ = frozenset({"clinician", "administrator", "pharmacist", "admin"})
+POLICY_READ = frozenset({"clinician", "coordinator", "administrator", "pharmacist", "care_coordinator", "admin"})
 
 TOOL_REGISTRY = {
     "get_patient_summary": ToolDefinition(
@@ -124,6 +126,8 @@ TOOL_REGISTRY = {
         timeout_seconds=5.0,
         retry_policy=RetryPolicy(max_attempts=2, backoff_seconds=0.05),
         idempotency="required key; exact replay returns the original draft",
+        read_only=False,
+        requires_confirmation=True,
     ),
 }
 
@@ -143,6 +147,8 @@ def get_tool_catalog() -> list[dict]:
                 "retry_on_timeout": definition.retry_policy.retry_on_timeout,
             },
             "idempotency": definition.idempotency,
+            "read_only": definition.read_only,
+            "requires_confirmation": definition.requires_confirmation,
         }
         for definition in TOOL_REGISTRY.values()
     ]

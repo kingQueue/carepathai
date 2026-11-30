@@ -3,7 +3,8 @@ from __future__ import annotations
 from django.db import transaction
 from langgraph.types import Command
 
-from carepath.models import Patient, WorkflowRun
+from carepath.models import AuditEvent, Patient, WorkflowRun
+from carepath.security.audit import record_audit
 from carepath.workflows.graph import (
     get_workflow_graph,
     initial_workflow_state,
@@ -48,7 +49,7 @@ def _project_graph_result(run: WorkflowRun, result: dict) -> WorkflowRun:
     return run
 
 
-def create_workflow(*, patient_id: str, request: str, actor_id: str) -> WorkflowRun:
+def create_workflow(*, patient_id: str, request: str, actor_id: str, actor_roles=frozenset({"clinician"})) -> WorkflowRun:
     run = WorkflowRun.objects.create(
         thread_id="pending",
         actor_id=actor_id,
@@ -63,13 +64,14 @@ def create_workflow(*, patient_id: str, request: str, actor_id: str) -> Workflow
         actor_id=actor_id,
         patient_id=patient_id,
         request=request,
+        actor_roles=frozenset(actor_roles),
     )
     result = get_workflow_graph().invoke(state, config=_config(run))
     return _project_graph_result(run, result)
 
 
 def resume_workflow(
-    *, run: WorkflowRun, edited_value: str, action: str = "continue"
+    *, run: WorkflowRun, edited_value: str, action: str = "continue", confirm_write: bool = False
 ) -> WorkflowRun:
     if action != "continue":
         raise ValueError("Only the 'continue' action is supported.")
@@ -82,11 +84,16 @@ def resume_workflow(
             raise ValueError(f"Workflow cannot resume from status '{locked.status}'.")
         checkpoint = locked.checkpoint_json.get("checkpoint", "")
         validated = validate_review_value(checkpoint, edited_value)
-        if (
-            checkpoint == "patient_id"
-            and not Patient.objects.filter(pk=validated, is_synthetic=True).exists()
-        ):
-            raise ValueError("The reviewed synthetic patient ID does not exist.")
+        if checkpoint == "patient_id" and validated != locked.patient_id:
+            record_audit(event_type="workflow.patient_id_mutation", actor_id=locked.actor_id,
+                         patient_id=locked.patient_id, outcome="denied", trace_id=str(locked.id),
+                         reason="Patient identity is immutable after authorization.")
+            raise ValueError("Patient ID is immutable. Start a new authorized workflow to switch patients.")
+        if checkpoint == "final_plan" and not confirm_write:
+            record_audit(event_type="workflow.write_confirmation", actor_id=locked.actor_id,
+                         patient_id=locked.patient_id, outcome="denied", trace_id=str(locked.id),
+                         reason="Explicit final-write confirmation was absent.")
+            raise ValueError("Explicit confirmation is required before saving the draft plan.")
         locked.status = WorkflowRun.Status.RUNNING
         locked.save(update_fields=["status", "updated_at"])
 
@@ -114,6 +121,7 @@ def serialize_workflow(run: WorkflowRun) -> dict:
             total_tokens=run.total_tokens,
             context_window=run.context_window,
         )
+    audit_events = AuditEvent.objects.filter(trace_id=str(run.id))[:20]
     return WorkflowResponse(
         id=str(run.id),
         status=run.status,
@@ -125,4 +133,17 @@ def serialize_workflow(run: WorkflowRun) -> dict:
         current_model=run.current_model,
         usage=usage,
         token_usage_history=run.state_json.get("token_usage_history", []),
+        security={
+            "actor_id": run.actor_id,
+            "roles": run.state_json.get("actor_roles", []),
+            "patient_access_verified": True,
+            "patient_id_immutable": True,
+            "read_only_tools_by_default": True,
+            "final_write_requires_confirmation": True,
+        },
+        audit_events=[
+            {"event_type": event.event_type, "outcome": event.outcome,
+             "reason": event.reason, "created_at": event.created_at.isoformat()}
+            for event in audit_events
+        ],
     ).model_dump(mode="json")

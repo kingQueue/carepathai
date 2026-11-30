@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CarePath AI — Stage 9 MCP Workflow</title>
+  <title>CarePath AI — Stage 10 Secure Workflow</title>
   <style>
     :root { --bg:#0d1117; --panel:#161b22; --border:#30363d; --text:#e6edf3;
       --muted:#8b949e; --blue:#58a6ff; --green:#3fb950; --yellow:#d29922; --red:#f85149; }
@@ -49,7 +49,7 @@
 </head>
 <body>
 <header>
-  <h1>CarePath AI</h1><span class="badge">Stage 9</span>
+  <h1>CarePath AI</h1><span class="badge">Stage 10</span>
   <span class="badge">Human-in-the-loop</span><span class="badge">Local Gemma</span>
   <span class="badge">MCP tools</span>
   <a href="/mcp/tools">Open MCP catalog →</a>
@@ -57,12 +57,23 @@
 <main>
   <section id="start-card" class="card">
     <h2>Start a resumable workflow</h2>
-    <div class="notice">Synthetic data only. Every artifact pauses for review and remains editable.</div>
+    <div class="notice"><strong>SYNTHETIC DATA ONLY.</strong> Not for clinical care. Every artifact pauses for human review; state-changing tools require explicit confirmation.</div>
     <label for="patient-id">Synthetic patient ID</label>
     <input id="patient-id" value="synthetic-001">
     <label for="request">Request</label>
     <textarea id="request">Create a grounded discharge-plan draft using local policies, check medication allergies, and identify missing follow-up appointments.</textarea>
     <button id="start-button">Start workflow</button>
+  </section>
+
+  <section id="security-card" class="card" hidden>
+    <h3>Application security boundary</h3>
+    <div class="grid">
+      <div class="metric"><small>Authenticated actor</small><strong id="security-actor"></strong></div>
+      <div class="metric"><small>Server-issued roles</small><strong id="security-roles"></strong></div>
+      <div class="metric"><small>Patient authorization</small><strong id="security-patient"></strong></div>
+      <div class="metric"><small>Write policy</small><strong id="security-write"></strong></div>
+    </div>
+    <details><summary>Recent audit events</summary><pre id="security-audit"></pre></details>
   </section>
 
   <section id="workflow-card" class="card" hidden>
@@ -121,6 +132,7 @@ const nextRole = {
   final_plan: "save approved draft"
 };
 let workflowId = new URLSearchParams(location.search).get("id");
+const AUTHORIZATION = "Bearer clinician-demo-token";
 const byId = id => document.getElementById(id);
 
 function showLoading(checkpoint) {
@@ -168,6 +180,12 @@ function render(data) {
   hideLoading();
   if (data.error) { byId("workflow-error").textContent = JSON.stringify(data.error, null, 2); return; }
   byId("start-card").hidden = true;
+  byId("security-card").hidden = false;
+  byId("security-actor").textContent = data.security?.actor_id || "pending";
+  byId("security-roles").textContent = (data.security?.roles || []).join(", ");
+  byId("security-patient").textContent = data.security?.patient_access_verified ? "✓ verified; ID locked" : "pending";
+  byId("security-write").textContent = data.security?.final_write_requires_confirmation ? "read-only default; confirmation required" : "pending";
+  byId("security-audit").textContent = JSON.stringify(data.audit_events || [], null, 2);
   renderHistory(data.token_usage_history);
   renderMcp(data.checkpoint?.mcp_discovery || data.state?.mcp_discovery,
     data.checkpoint?.mcp_call_history || data.state?.mcp_call_history || []);
@@ -188,6 +206,7 @@ function render(data) {
   byId("context-bar").style.width = `${percent}%`;
   byId("context-label").textContent = `${usage.total_tokens.toLocaleString()} / ${usage.context_window.toLocaleString()} context tokens (${percent.toFixed(2)}%)`;
   byId("review-value").value = cp.editable_value;
+  byId("continue-button").textContent = cp.checkpoint === "final_plan" ? "Confirm and save draft" : "Continue workflow";
   byId("workflow-error").textContent = "";
 }
 
@@ -199,7 +218,7 @@ async function requestJson(url, options={}) {
 byId("start-button").addEventListener("click", async () => {
   const button = byId("start-button"); button.disabled = true; showLoading("patient_id");
   try {
-    const data = await requestJson("/api/v1/workflows", {method:"POST", headers:{"Content-Type":"application/json"},
+    const data = await requestJson("/api/v1/workflows", {method:"POST", headers:{"Content-Type":"application/json", "Authorization":AUTHORIZATION},
       body:JSON.stringify({patient_id:byId("patient-id").value, request:byId("request").value})});
     workflowId = data.id; history.replaceState({}, "", `/workflow?id=${workflowId}`); render(data);
   } catch (error) { hideLoading(); button.disabled=false; alert(JSON.stringify(error, null, 2)); }
@@ -210,7 +229,7 @@ byId("continue-button").addEventListener("click", async () => {
   byId("continue-button").disabled = true; showLoading(checkpoint);
   try {
     const data = await requestJson(`/api/v1/workflows/${workflowId}/resume`, {method:"POST",
-      headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"continue", edited_value:byId("review-value").value})});
+      headers:{"Content-Type":"application/json", "Authorization":AUTHORIZATION}, body:JSON.stringify({action:"continue", edited_value:byId("review-value").value, confirm_write: checkpoint === "final_plan"})});
     render(data);
   } catch (error) { hideLoading(); byId("continue-button").disabled=false;
     byId("workflow-error").textContent=JSON.stringify(error, null, 2); }
@@ -219,7 +238,7 @@ byId("continue-button").addEventListener("click", async () => {
 
 if (workflowId) {
   byId("start-card").hidden = true; showLoading("load");
-  requestJson(`/api/v1/workflows/${workflowId}`).then(render).catch(error => { hideLoading(); alert(JSON.stringify(error,null,2)); });
+  requestJson(`/api/v1/workflows/${workflowId}`, {headers:{"Authorization":AUTHORIZATION}}).then(render).catch(error => { hideLoading(); alert(JSON.stringify(error,null,2)); });
 }
 </script>
 </body>

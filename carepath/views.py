@@ -15,6 +15,11 @@ from carepath.generation.service import run_grounded_generation
 from carepath.mcp.catalog import FUTURE_TOOL_CANDIDATES
 from carepath.mcp.client import MCPClientConnectionError, get_mcp_client
 from carepath.models import DischargePlan, Patient, WorkflowRun
+from carepath.security.audit import record_audit
+from carepath.security.authorization import (
+    AuthenticationError, AuthorizationError, authenticate_request, require_patient_access,
+)
+from carepath.security.prompt_injection import scan_untrusted_document
 from carepath.serializers import (
     AppointmentSerializer,
     DischargePlanSerializer,
@@ -262,17 +267,34 @@ def workflow_collection(request):
             },
             status=status.HTTP_400_BAD_REQUEST,
         )
+    try:
+        principal = authenticate_request(request)
+        require_patient_access(principal, payload.patient_id)
+    except (AuthenticationError, AuthorizationError) as exc:
+        record_audit(event_type="workflow.authorization", actor_id="anonymous",
+                     patient_id=payload.patient_id, outcome="denied", reason=str(exc))
+        return Response({"error": {"status": 403, "code": "forbidden", "detail": str(exc)}}, status=403)
     run = create_workflow(
         patient_id=payload.patient_id,
         request=payload.request,
-        actor_id="local-browser-user",
+        actor_id=principal.actor_id,
+        actor_roles=principal.roles,
     )
+    record_audit(event_type="workflow.created", actor_id=principal.actor_id, roles=principal.roles,
+                 patient_id=payload.patient_id, trace_id=str(run.id))
     return Response(serialize_workflow(run), status=status.HTTP_201_CREATED)
 
 
 @api_view(["GET"])
 def workflow_detail(request, workflow_id):
     run = get_object_or_404(WorkflowRun, pk=workflow_id)
+    try:
+        principal = authenticate_request(request)
+        require_patient_access(principal, run.patient_id)
+        if principal.actor_id != run.actor_id and "administrator" not in principal.roles:
+            raise AuthorizationError("Only the workflow owner or an administrator may view it.")
+    except (AuthenticationError, AuthorizationError) as exc:
+        return Response({"error": {"status": 403, "code": "forbidden", "detail": str(exc)}}, status=403)
     return Response(serialize_workflow(run))
 
 
@@ -280,12 +302,24 @@ def workflow_detail(request, workflow_id):
 def workflow_resume(request, workflow_id):
     run = get_object_or_404(WorkflowRun, pk=workflow_id)
     try:
+        principal = authenticate_request(request)
+        require_patient_access(principal, run.patient_id)
+        if principal.actor_id != run.actor_id and "administrator" not in principal.roles:
+            raise AuthorizationError("Only the workflow owner or an administrator may resume it.")
         payload = ResumeWorkflowRequest.model_validate(request.data)
         run = resume_workflow(
             run=run,
             action=payload.action,
             edited_value=payload.edited_value,
+            confirm_write=payload.confirm_write,
         )
+        record_audit(event_type="workflow.resumed", actor_id=principal.actor_id, roles=principal.roles,
+                     patient_id=run.patient_id, trace_id=str(run.id),
+                     metadata={"checkpoint": run.checkpoint_json.get("checkpoint", "completed")})
+    except (AuthenticationError, AuthorizationError) as exc:
+        record_audit(event_type="workflow.authorization", actor_id="anonymous", patient_id=run.patient_id,
+                     outcome="denied", reason=str(exc), trace_id=str(run.id))
+        return Response({"error": {"status": 403, "code": "forbidden", "detail": str(exc)}}, status=403)
     except PydanticValidationError as exc:
         return Response(
             {
@@ -325,6 +359,22 @@ def workflow_resume(request, workflow_id):
             status=status.HTTP_502_BAD_GATEWAY,
         )
     return Response(serialize_workflow(run))
+
+
+@api_view(["POST"])
+def document_security_inspect(request):
+    content = request.data.get("content", "")
+    filename = request.data.get("filename", "uploaded-document.txt")
+    if not isinstance(content, str) or not content:
+        return Response({"error": {"code": "invalid_document", "detail": "content is required"}}, status=400)
+    scan = scan_untrusted_document(content)
+    record_audit(event_type="document.prompt_injection_scan", actor_id="document-ingest",
+                 outcome="allowed" if scan.safe else "denied",
+                 reason="safe" if scan.safe else "document quarantined",
+                 metadata={"filename": filename, "matches": list(scan.matches), "content_hash": scan.content_hash})
+    body = {"accepted": scan.safe, "quarantined": not scan.safe, "risk_level": scan.risk_level,
+            "matches": list(scan.matches), "content_hash": scan.content_hash}
+    return Response(body, status=200 if scan.safe else 422)
 
 
 @api_view(["POST"])

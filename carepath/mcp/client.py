@@ -18,6 +18,10 @@ from carepath.tools.registry import TOOL_REGISTRY
 from carepath.tools.schemas import ToolCallResult, ToolContext, ToolFailure
 
 
+def _run_sync(coro):
+    return asyncio.run(coro)
+
+
 class MCPClientConnectionError(RuntimeError):
     pass
 
@@ -60,6 +64,7 @@ class CarePathMCPClient:
             "carepath.roles": sorted(context.roles),
             "carepath.request_id": context.request_id,
             "carepath.trace_id": trace_id,
+            "carepath.authorized_patient_ids": sorted(context.authorized_patient_ids),
         }
 
     async def _with_reconnect(self, operation: Callable[[Client], Awaitable[Any]]):
@@ -125,7 +130,7 @@ class CarePathMCPClient:
         )
 
     def discover(self, context: ToolContext) -> MCPDiscoveryResult:
-        return asyncio.run(self.adiscover(context))
+        return _run_sync(self.adiscover(context))
 
     async def _call_once(
         self,
@@ -258,7 +263,7 @@ class CarePathMCPClient:
     def call(
         self, tool_name: str, arguments: dict[str, Any], context: ToolContext
     ) -> MCPCallOutcome:
-        return asyncio.run(self.acall(tool_name, arguments, context))
+        return _run_sync(self.acall(tool_name, arguments, context))
 
 
 @lru_cache(maxsize=1)

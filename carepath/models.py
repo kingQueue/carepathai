@@ -110,3 +110,19 @@ class WorkflowRun(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class AuditEvent(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event_type = models.CharField(max_length=100)
+    actor_id = models.CharField(max_length=150)
+    roles = models.JSONField(default=list)
+    patient_id = models.CharField(max_length=64, blank=True)
+    outcome = models.CharField(max_length=20)
+    reason = models.CharField(max_length=500, blank=True)
+    trace_id = models.CharField(max_length=128, blank=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]

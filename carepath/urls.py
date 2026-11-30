@@ -25,6 +25,7 @@ urlpatterns = [
     path("fhir/ingest", views.fhir_ingest, name="fhir-ingest"),
     path("search", views.search_view, name="search"),
     path("generate", views.generate_view, name="generate"),
+    path("security/documents/inspect", views.document_security_inspect, name="document-security-inspect"),
     path("workflows", views.workflow_collection, name="workflow-collection"),
     path("workflows/<uuid:workflow_id>", views.workflow_detail, name="workflow-detail"),
     path(

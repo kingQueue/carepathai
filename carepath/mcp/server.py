@@ -35,7 +35,7 @@ AUTH_META = {
     "required": True,
     "scheme": "carepath-shared-token-demo",
     "production_replacement": "OAuth 2.1 bearer token verifier or workload identity",
-    "metadata_keys": ["carepath.auth_token", "carepath.actor_id", "carepath.roles"],
+    "metadata_keys": ["carepath.auth_token", "carepath.actor_id", "carepath.roles", "carepath.authorized_patient_ids"],
 }
 TRACE_META = {"request_key": "carepath.trace_id", "response_key": "trace_id"}
 
@@ -59,6 +59,7 @@ def _metadata(ctx: Context) -> MCPRequestMetadata:
         "roles": raw_meta.get("carepath.roles", []),
         "request_id": raw_meta.get("carepath.request_id", ""),
         "trace_id": raw_meta.get("carepath.trace_id", ""),
+        "authorized_patient_ids": raw_meta.get("carepath.authorized_patient_ids", []),
     }
     try:
         metadata = MCPRequestMetadata.model_validate(mapped)
@@ -97,6 +98,7 @@ async def _execute[ResultT: BaseModel](
         actor_id=metadata.actor_id,
         roles=frozenset(metadata.roles),
         request_id=metadata.request_id,
+        authorized_patient_ids=frozenset(metadata.authorized_patient_ids),
     )
     result = await sync_to_async(call_tool, thread_sensitive=True)(
         tool_name, payload, trusted_context
@@ -141,7 +143,7 @@ def _tool_meta(domain: str, roles: list[str], timeout_seconds: float) -> dict:
 
 @server.tool(
     description="Read a compact summary for one synthetic patient.",
-    meta=_tool_meta("patient", ["clinician", "care_coordinator", "admin"], 2.0),
+    meta=_tool_meta("patient", ["clinician", "coordinator", "administrator"], 2.0),
 )
 async def get_patient_summary(
     patient_id: Annotated[str, Field(min_length=1, max_length=64)],
@@ -154,7 +156,7 @@ async def get_patient_summary(
 
 @server.tool(
     description="Run a deterministic synthetic medication/allergy cross-check.",
-    meta=_tool_meta("formulary", ["clinician", "pharmacist", "admin"], 2.0),
+    meta=_tool_meta("formulary", ["clinician", "administrator"], 2.0),
 )
 async def check_medication_allergies(
     patient_id: Annotated[str, Field(min_length=1, max_length=64)],
@@ -167,7 +169,7 @@ async def check_medication_allergies(
 
 @server.tool(
     description="List required and already-booked follow-ups for one synthetic patient.",
-    meta=_tool_meta("scheduling", ["clinician", "care_coordinator", "admin"], 2.0),
+    meta=_tool_meta("scheduling", ["clinician", "coordinator", "administrator"], 2.0),
 )
 async def list_required_followups(
     patient_id: Annotated[str, Field(min_length=1, max_length=64)],
@@ -180,7 +182,7 @@ async def list_required_followups(
 
 @server.tool(
     description="Find bounded synthetic appointment slots for a specialty and date range.",
-    meta=_tool_meta("scheduling", ["clinician", "care_coordinator", "admin"], 2.0),
+    meta=_tool_meta("scheduling", ["clinician", "coordinator", "administrator"], 2.0),
 )
 async def find_available_appointments(
     specialty: Annotated[str, Field(min_length=2, max_length=100)],

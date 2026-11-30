@@ -36,6 +36,7 @@ from carepath.workflows.schemas import (
 class WorkflowState(TypedDict, total=False):
     workflow_id: str
     actor_id: str
+    actor_roles: list[str]
     patient_id: str
     request: str
     coordinator_plan: dict
@@ -256,8 +257,9 @@ def build_workflow(
     def evidence_node(state: WorkflowState) -> dict:
         context = ToolContext(
             actor_id=state["actor_id"],
-            roles=frozenset({"clinician", "care_coordinator"}),
+            roles=frozenset(state["actor_roles"]),
             request_id=state["workflow_id"],
+            authorized_patient_ids=frozenset({state["patient_id"]}),
         )
         query = state["coordinator_plan"]["retrieval_query"]
         tool_result = search_policies({"query": query, "top_k": 5}, context)
@@ -284,8 +286,9 @@ def build_workflow(
     def operations_node(state: WorkflowState) -> dict:
         context = ToolContext(
             actor_id=state["actor_id"],
-            roles=frozenset({"clinician", "care_coordinator"}),
+            roles=frozenset(state["actor_roles"]),
             request_id=state["workflow_id"],
+            authorized_patient_ids=frozenset({state["patient_id"]}),
         )
         discovery = mcp_client.discover(context)
         mcp_history: list[dict] = []
@@ -435,8 +438,10 @@ def build_workflow(
     def save_node(state: WorkflowState) -> dict:
         context = ToolContext(
             actor_id=state["actor_id"],
-            roles=frozenset({"clinician", "care_coordinator"}),
+            roles=frozenset(state["actor_roles"]),
             request_id=state["workflow_id"],
+            confirmed_actions=frozenset({"save_draft_plan"}),
+            authorized_patient_ids=frozenset({state["patient_id"]}),
         )
         result = save_draft_plan(
             {
@@ -501,11 +506,13 @@ def get_workflow_graph():
 
 
 def initial_workflow_state(
-    *, workflow_id: str, actor_id: str, patient_id: str, request: str
+    *, workflow_id: str, actor_id: str, patient_id: str, request: str,
+    actor_roles: frozenset[str] = frozenset({"clinician"})
 ) -> WorkflowState:
     return WorkflowState(
         workflow_id=workflow_id,
         actor_id=actor_id,
+        actor_roles=sorted(actor_roles),
         patient_id=patient_id,
         request=request,
         status="running",

@@ -17,6 +17,7 @@ class StartWorkflowRequest(StrictModel):
 class ResumeWorkflowRequest(StrictModel):
     action: Literal["continue"] = "continue"
     edited_value: str = Field(min_length=1, max_length=30000)
+    confirm_write: bool = False
 
 
 class ReviewDecision(StrictModel):
@@ -110,6 +111,8 @@ class WorkflowResponse(StrictModel):
     current_model: str
     usage: ModelUsage | None
     token_usage_history: list[dict]
+    security: dict
+    audit_events: list[dict]
 
 
 class ReviewedJson(StrictModel):

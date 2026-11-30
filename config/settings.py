@@ -27,6 +27,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "carepath.middleware.SyntheticDataBannerMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -84,3 +85,38 @@ MCP_SERVER_PORT = env.int("MCP_SERVER_PORT", default=8001)
 MCP_SERVER_URL = env("MCP_SERVER_URL", default="http://127.0.0.1:8001/mcp")
 MCP_SHARED_SECRET = env("MCP_SHARED_SECRET", default="carepath-local-demo-secret")
 MCP_CLIENT_TIMEOUT_SECONDS = env.float("MCP_CLIENT_TIMEOUT_SECONDS", default=3.0)
+
+# Local demonstration identities. In production these values must come from an identity provider;
+# the client cannot submit roles or patient scopes in a request body.
+CLINICIAN_DEMO_TOKEN = env("CLINICIAN_DEMO_TOKEN", default="clinician-demo-token")
+COORDINATOR_DEMO_TOKEN = env("COORDINATOR_DEMO_TOKEN", default="coordinator-demo-token")
+ADMINISTRATOR_DEMO_TOKEN = env("ADMINISTRATOR_DEMO_TOKEN", default="administrator-demo-token")
+CAREPATH_DEMO_PRINCIPALS = {
+    CLINICIAN_DEMO_TOKEN: {
+        "actor_id": "demo-clinician",
+        "roles": ["clinician"],
+        "patient_ids": ["synthetic-001", "workflow-patient"],
+    },
+    COORDINATOR_DEMO_TOKEN: {
+        "actor_id": "demo-coordinator",
+        "roles": ["coordinator"],
+        "patient_ids": ["synthetic-001", "workflow-patient"],
+    },
+    ADMINISTRATOR_DEMO_TOKEN: {
+        "actor_id": "demo-administrator",
+        "roles": ["administrator"],
+        "patient_ids": ["*"],
+    },
+}
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {"redact_sensitive": {"()": "carepath.security.redaction.RedactingFilter"}},
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "filters": ["redact_sensitive"]}
+    },
+    "loggers": {
+        "carepath": {"handlers": ["console"], "level": "INFO", "propagate": False},
+    },
+}

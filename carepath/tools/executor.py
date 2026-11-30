@@ -125,6 +125,38 @@ def call_tool(
             context=context,
         )
 
+    patient_id = getattr(tool_input, "patient_id", None)
+    if patient_id and "*" not in context.authorized_patient_ids and patient_id not in context.authorized_patient_ids:
+        return _failure_result(
+            tool_name=tool_name,
+            call_id=call_id,
+            attempts=0,
+            started_at=started_at,
+            error=ToolFailure(
+                code="patient_scope_forbidden",
+                message="The actor is not authorized for this patient.",
+                retryable=False,
+            ),
+            idempotent=idempotent,
+            context=context,
+        )
+    if not definition.read_only and (
+        not definition.requires_confirmation or tool_name not in context.confirmed_actions
+    ):
+        return _failure_result(
+            tool_name=tool_name,
+            call_id=call_id,
+            attempts=0,
+            started_at=started_at,
+            error=ToolFailure(
+                code="confirmation_required",
+                message="A trusted application confirmation is required for this state-changing tool.",
+                retryable=False,
+            ),
+            idempotent=False,
+            context=context,
+        )
+
     last_error: ToolFailure | None = None
     policy = definition.retry_policy
     for attempt in range(1, policy.max_attempts + 1):

@@ -32,6 +32,7 @@ def clinician_context() -> ToolContext:
         actor_id="clinician-123",
         roles=frozenset({"clinician"}),
         request_id="request-stage7-001",
+        authorized_patient_ids=frozenset({"*"}),
     )
 
 
@@ -41,6 +42,8 @@ def coordinator_context() -> ToolContext:
         actor_id="coordinator-123",
         roles=frozenset({"care_coordinator"}),
         request_id="request-stage7-002",
+        confirmed_actions=frozenset({"save_draft_plan"}),
+        authorized_patient_ids=frozenset({"*"}),
     )
 
 

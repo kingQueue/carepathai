@@ -35,6 +35,7 @@ def context() -> ToolContext:
         actor_id="mcp-test-clinician",
         roles=frozenset({"clinician"}),
         request_id="mcp-test-request-001",
+        authorized_patient_ids=frozenset({"*"}),
     )
 
 

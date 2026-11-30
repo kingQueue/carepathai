@@ -16,6 +16,8 @@ class ToolContext(StrictModel):
     actor_id: str = Field(min_length=2, max_length=150)
     roles: frozenset[str] = Field(min_length=1)
     request_id: str = Field(min_length=8, max_length=128)
+    confirmed_actions: frozenset[str] = Field(default_factory=frozenset)
+    authorized_patient_ids: frozenset[str] = Field(default_factory=frozenset)
 
 
 class ToolFailure(StrictModel):

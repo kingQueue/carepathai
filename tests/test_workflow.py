@@ -293,6 +293,7 @@ def test_workflow_browser_and_create_endpoint(patient, workflow_graph, monkeypat
             "request": "Create a grounded synthetic discharge plan for review.",
         },
         format="json",
+        HTTP_AUTHORIZATION="Bearer clinician-demo-token",
     )
     assert response.status_code == 201
     data = response.json()
@@ -314,11 +315,13 @@ def test_invalid_reviewed_patient_is_rejected_without_advancing(
             "request": "Create a grounded synthetic discharge plan for review.",
         },
         format="json",
+        HTTP_AUTHORIZATION="Bearer clinician-demo-token",
     ).json()
     response = client.post(
         f"/api/v1/workflows/{created['id']}/resume",
         {"action": "continue", "edited_value": "does-not-exist"},
         format="json",
+        HTTP_AUTHORIZATION="Bearer clinician-demo-token",
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "invalid_checkpoint_edit"

@@ -2,6 +2,7 @@ import re
 from pathlib import Path
 
 from packages.retrieval.models import PolicyChunk
+from carepath.security.prompt_injection import require_safe_document
 
 
 def _extract_meta(text: str, label: str) -> str:
@@ -13,7 +14,7 @@ def _extract_meta(text: str, label: str) -> str:
 
 def parse_markdown_policy(file_path: Path) -> list[PolicyChunk]:
     """Parse a hospital policy markdown document into semantic chunks."""
-    content = file_path.read_text(encoding="utf-8")
+    content = require_safe_document(file_path.read_text(encoding="utf-8"))
 
     doc_id = _extract_meta(content, "Document ID") or file_path.stem
     title = _extract_meta(content, "Title") or file_path.stem.replace("_", " ").title()
