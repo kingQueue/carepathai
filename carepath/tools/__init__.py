@@ -2,6 +2,7 @@
 
 from carepath.tools.api import (
     check_medication_allergies,
+    find_available_appointments,
     get_patient_summary,
     list_required_followups,
     save_draft_plan,
@@ -14,6 +15,7 @@ __all__ = [
     "ToolContext",
     "call_tool",
     "check_medication_allergies",
+    "find_available_appointments",
     "get_patient_summary",
     "list_required_followups",
     "save_draft_plan",

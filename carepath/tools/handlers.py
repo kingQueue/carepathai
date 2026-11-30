@@ -2,13 +2,18 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import datetime, time, timedelta
 
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
-from carepath.models import DischargePlan, Patient
+from carepath.models import Appointment, DischargePlan, Patient
 from carepath.tools.errors import ToolConflictError, ToolNotFoundError, ToolTransientError
 from carepath.tools.schemas import (
+    AvailableAppointment,
+    AvailableAppointmentsResult,
     CheckMedicationAllergiesInput,
+    FindAvailableAppointmentsInput,
     GetPatientSummaryInput,
     ListRequiredFollowupsInput,
     MedicationAllergyConflict,
@@ -39,6 +44,7 @@ SYNTHETIC_FOLLOWUP_RULES = (
     ("stroke", "Neurology", 7, "[HVHS-STROKE-2024.4 §3.5]"),
     ("copd", "Pulmonology", 14, "[HVHS-COPD-2025.1 §5.1]"),
 )
+ACTIVE_APPOINTMENT_STATUSES = {"booked", "pending", "proposed", "scheduled", "waitlist"}
 
 
 def _patient_or_error(patient_id: str) -> Patient:
@@ -162,7 +168,12 @@ def handle_list_required_followups(
             continue
         matching = [item for item in existing if item.specialty.casefold() == specialty.casefold()]
         active = next(
-            (item for item in matching if item.status.casefold() not in {"cancelled", "needed"}),
+            (
+                item
+                for item in matching
+                if item.status.casefold() in ACTIVE_APPOINTMENT_STATUSES
+                and (item.starts_at is None or item.starts_at >= timezone.now())
+            ),
             None,
         )
         status = "scheduled" if active else "missing"
@@ -173,6 +184,9 @@ def handle_list_required_followups(
                 status=status,
                 source=citation,
                 reason=f"Synthetic follow-up rule matched condition keyword '{keyword}'.",
+                appointment_id=active.id if active else None,
+                scheduled_start=active.starts_at if active else None,
+                appointment_status=active.status if active else None,
             )
         )
 
@@ -187,6 +201,9 @@ def handle_list_required_followups(
                 status="missing",
                 source="patient appointment record",
                 reason=f"Appointment status is '{appointment.status}'.",
+                appointment_id=appointment.id,
+                scheduled_start=appointment.starts_at,
+                appointment_status=appointment.status,
             )
         )
 
@@ -194,6 +211,52 @@ def handle_list_required_followups(
         patient_id=patient.id,
         followups=followups,
         missing_count=sum(item.status == "missing" for item in followups),
+    )
+
+
+def handle_find_available_appointments(
+    tool_input: FindAvailableAppointmentsInput, context: ToolContext
+) -> AvailableAppointmentsResult:
+    """Return bounded synthetic slots without calling an external scheduling system."""
+    start = tool_input.date_range.start_date
+    end = tool_input.date_range.end_date
+    specialty = tool_input.specialty.strip()
+    occupied = {
+        starts_at
+        for starts_at in Appointment.objects.filter(
+            specialty__iexact=specialty,
+            starts_at__date__range=(start, end),
+        )
+        .exclude(status__iexact="cancelled")
+        .exclude(status__iexact="needed")
+        .values_list("starts_at", flat=True)
+        .iterator()
+        if starts_at is not None
+    }
+    slots: list[AvailableAppointment] = []
+    current = start
+    clinic_times = (time(hour=9), time(hour=13))
+    while current <= end and len(slots) < tool_input.max_results:
+        if current.weekday() < 5:
+            for clinic_time in clinic_times:
+                candidate = timezone.make_aware(
+                    datetime.combine(current, clinic_time), timezone.get_current_timezone()
+                )
+                if candidate not in occupied:
+                    slots.append(AvailableAppointment(specialty=specialty, starts_at=candidate))
+                    if len(slots) >= tool_input.max_results:
+                        break
+        current += timedelta(days=1)
+
+    return AvailableAppointmentsResult(
+        specialty=specialty,
+        date_range=tool_input.date_range,
+        slots=slots,
+        count=len(slots),
+        disclaimer=(
+            "Synthetic local training availability only; a human must verify and book through "
+            "the authorized scheduling system."
+        ),
     )
 
 

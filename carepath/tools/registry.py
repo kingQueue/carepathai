@@ -7,13 +7,16 @@ from pydantic import BaseModel
 
 from carepath.tools.handlers import (
     handle_check_medication_allergies,
+    handle_find_available_appointments,
     handle_get_patient_summary,
     handle_list_required_followups,
     handle_save_draft_plan,
     handle_search_policies,
 )
 from carepath.tools.schemas import (
+    AvailableAppointmentsResult,
     CheckMedicationAllergiesInput,
+    FindAvailableAppointmentsInput,
     GetPatientSummaryInput,
     ListRequiredFollowupsInput,
     MedicationAllergyResult,
@@ -93,6 +96,19 @@ TOOL_REGISTRY = {
         input_model=ListRequiredFollowupsInput,
         result_model=RequiredFollowupsResult,
         handler=handle_list_required_followups,
+        allowed_roles=CLINICAL_READ,
+        timeout_seconds=2.0,
+        retry_policy=RetryPolicy(),
+        idempotency="read-only and naturally idempotent",
+    ),
+    "find_available_appointments": ToolDefinition(
+        name="find_available_appointments",
+        description=(
+            "Find bounded synthetic local appointment slots for one specialty and date range."
+        ),
+        input_model=FindAvailableAppointmentsInput,
+        result_model=AvailableAppointmentsResult,
+        handler=handle_find_available_appointments,
         allowed_roles=CLINICAL_READ,
         timeout_seconds=2.0,
         retry_policy=RetryPolicy(),

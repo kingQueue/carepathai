@@ -90,7 +90,7 @@
         "service.py": "Retrieval, prompt construction, provider calls, retries, and citation checks"
       },
       "tools": {
-        "api.py": "Five public narrow tool functions",
+        "api.py": "Six public narrow tool functions",
         "schemas.py": "Strict Pydantic input, result, context, and failure contracts",
         "registry.py": "Tool allow-list, roles, timeouts, retry policies, and idempotency declarations",
         "executor.py": "Authorization, bounded execution, retries, result validation, and structured logging",
@@ -133,7 +133,7 @@
     "scripts": {
       "generate_hospital_documents.py": "Synthetic policy corpus generator",
       "run_stage6_demo.py": "End-to-end Stage 6 endpoint demonstration",
-      "run_stage7_demo.py": "Runs all five bounded tools against synthetic data",
+      "run_stage7_demo.py": "Runs all six bounded tools against synthetic data",
       "run_stage8_demo.py": "Runs real local Gemma through the coordinator checkpoint"
     },
     "tests": {
@@ -182,7 +182,7 @@
     "requires_human_review_must_be_true": true
   },
   "stage_7_guards": {
-    "allow_listed_tools": 5,
+    "allow_listed_tools": 6,
     "trusted_context_is_model_supplied": false,
     "typed_inputs_and_results": true,
     "server_enforced_role_authorization": true,

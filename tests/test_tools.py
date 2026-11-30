@@ -4,14 +4,16 @@ import json
 import logging
 import time
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 
 import pytest
+from django.utils import timezone
 
 from carepath.models import Appointment, DischargePlan, Medication, Observation, Patient
 from carepath.tools import (
     ToolContext,
     check_medication_allergies,
+    find_available_appointments,
     get_patient_summary,
     list_required_followups,
     save_draft_plan,
@@ -125,6 +127,47 @@ class TestToolSuccess:
             for followup in result.data["followups"]
         )
 
+    def test_scheduled_followup_includes_appointment_details(self, patient, clinician_context):
+        starts_at = timezone.make_aware(datetime(2030, 1, 7, 10, 30))
+        scheduled = Appointment.objects.create(
+            patient=patient,
+            specialty="Cardiology",
+            status="booked",
+            starts_at=starts_at,
+        )
+        result = list_required_followups({"patient_id": patient.id}, clinician_context)
+        cardiology = next(
+            item for item in result.data["followups"] if item["specialty"] == "Cardiology"
+        )
+        assert cardiology["status"] == "scheduled"
+        assert cardiology["appointment_id"] == scheduled.id
+        serialized_start = datetime.fromisoformat(
+            cardiology["scheduled_start"].replace("Z", "+00:00")
+        )
+        assert serialized_start == starts_at
+        assert cardiology["appointment_status"] == "booked"
+
+    def test_find_available_appointments(self, patient, clinician_context):
+        occupied = timezone.make_aware(datetime(2030, 1, 7, 9, 0))
+        Appointment.objects.create(
+            patient=patient,
+            specialty="Cardiology",
+            status="booked",
+            starts_at=occupied,
+        )
+        result = find_available_appointments(
+            {
+                "specialty": "Cardiology",
+                "date_range": {"start_date": "2030-01-07", "end_date": "2030-01-08"},
+                "max_results": 3,
+            },
+            clinician_context,
+        )
+        assert result.ok is True
+        assert result.data["count"] == 3
+        assert result.data["is_synthetic"] is True
+        assert occupied.isoformat() not in {slot["starts_at"] for slot in result.data["slots"]}
+
     def test_save_draft_plan_and_exact_replay(self, patient, coordinator_context):
         payload = draft_payload(patient.id)
         first = save_draft_plan(payload, coordinator_context)
@@ -163,6 +206,18 @@ class TestGracefulToolFailures:
         result = list_required_followups({"patient_id": "missing"}, clinician_context)
         assert result.ok is False
         assert result.error.code == "resource_not_found"
+
+    def test_find_available_appointments_invalid_range(self, clinician_context):
+        result = find_available_appointments(
+            {
+                "specialty": "Cardiology",
+                "date_range": {"start_date": "2030-02-01", "end_date": "2030-01-01"},
+            },
+            clinician_context,
+        )
+        assert result.ok is False
+        assert result.error.code == "invalid_arguments"
+        assert result.attempts == 0
 
     def test_save_draft_plan_idempotency_conflict(self, patient, coordinator_context):
         first_payload = draft_payload(patient.id, "stage7-conflict-key")

@@ -6,6 +6,7 @@ The public functions in `api.py` are the only supported model-callable tools:
 - `check_medication_allergies(patient_id)`
 - `search_policies(query, top_k=5)`
 - `list_required_followups(patient_id)`
+- `find_available_appointments(specialty, date_range)`
 - `save_draft_plan(patient_id, idempotency_key, plan)`
 
 The model supplies only the Pydantic-validated payload. The application supplies a trusted
@@ -17,3 +18,5 @@ expected failures into `ToolCallResult` instead of leaking exceptions.
 
 No tool accepts SQL, table names, filesystem paths, or URLs. Policy search is restricted to the
 local BM25 index. `save_draft_plan` only writes a review-required draft and cannot approve it.
+Appointment availability is a bounded synthetic local schedule; it never calls an external
+scheduling URL and cannot book or modify an appointment.

@@ -4,6 +4,7 @@ import json
 import operator
 import os
 import sqlite3
+from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, TypedDict
@@ -16,6 +17,7 @@ from langgraph.types import interrupt
 from carepath.tools import (
     ToolContext,
     check_medication_allergies,
+    find_available_appointments,
     get_patient_summary,
     list_required_followups,
     save_draft_plan,
@@ -190,6 +192,30 @@ def build_workflow(checkpointer, model_client: RoleModelClient):
             roles=frozenset({"clinician", "care_coordinator"}),
             request_id=state["workflow_id"],
         )
+        followup_result = list_required_followups({"patient_id": state["patient_id"]}, context)
+        availability_results = []
+        if followup_result.ok:
+            missing_by_specialty = {
+                item["specialty"]: min(item.get("timeframe_days") or 30, 31)
+                for item in followup_result.data["followups"]
+                if item["status"] == "missing"
+            }
+            today = date.today()
+            for specialty, timeframe_days in sorted(missing_by_specialty.items()):
+                availability_results.append(
+                    find_available_appointments(
+                        {
+                            "specialty": specialty,
+                            "date_range": {
+                                "start_date": today.isoformat(),
+                                "end_date": (today + timedelta(days=timeframe_days)).isoformat(),
+                            },
+                            "max_results": 5,
+                        },
+                        context,
+                    ).model_dump(mode="json")
+                )
+
         tool_results = {
             "patient_summary": get_patient_summary(
                 {"patient_id": state["patient_id"]}, context
@@ -197,9 +223,8 @@ def build_workflow(checkpointer, model_client: RoleModelClient):
             "medication_allergies": check_medication_allergies(
                 {"patient_id": state["patient_id"]}, context
             ).model_dump(mode="json"),
-            "required_followups": list_required_followups(
-                {"patient_id": state["patient_id"]}, context
-            ).model_dump(mode="json"),
+            "required_followups": followup_result.model_dump(mode="json"),
+            "appointment_availability": availability_results,
         }
         allowed = set(state["evidence_research"]["allowed_citations"])
         result = model_client.generate(

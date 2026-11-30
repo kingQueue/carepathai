@@ -22,5 +22,9 @@ def list_required_followups(payload: dict | BaseModel, context: ToolContext) -> 
     return call_tool("list_required_followups", payload, context)
 
 
+def find_available_appointments(payload: dict | BaseModel, context: ToolContext) -> ToolCallResult:
+    return call_tool("find_available_appointments", payload, context)
+
+
 def save_draft_plan(payload: dict | BaseModel, context: ToolContext) -> ToolCallResult:
     return call_tool("save_draft_plan", payload, context)

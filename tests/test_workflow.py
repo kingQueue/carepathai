@@ -199,6 +199,11 @@ def test_full_workflow_pauses_after_every_reviewable_artifact(patient, workflow_
         "safety_reviewer",
         "final_coordinator",
     ]
+    operations_prompt = next(
+        call["user_prompt"] for call in model_client.calls if call["role"] == "care_operations"
+    )
+    assert '"appointment_availability"' in operations_prompt
+    assert '"scheduled_start"' in operations_prompt
     assert {call["system_prompt"] for call in model_client.calls} == set(ROLE_PROMPTS.values())
     plan = DischargePlan.objects.get(pk=snapshot["saved_plan_id"])
     assert plan.requires_human_review is True

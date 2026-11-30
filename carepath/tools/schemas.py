@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class StrictModel(BaseModel):
@@ -113,12 +113,49 @@ class RequiredFollowup(StrictModel):
     status: str
     source: str
     reason: str
+    appointment_id: int | None = None
+    scheduled_start: datetime | None = None
+    appointment_status: str | None = None
 
 
 class RequiredFollowupsResult(StrictModel):
     patient_id: str
     followups: list[RequiredFollowup]
     missing_count: int = Field(ge=0)
+
+
+class AppointmentDateRange(StrictModel):
+    start_date: date
+    end_date: date
+
+    @model_validator(mode="after")
+    def validate_bounded_range(self):
+        if self.end_date < self.start_date:
+            raise ValueError("end_date must be on or after start_date")
+        if (self.end_date - self.start_date).days > 31:
+            raise ValueError("date range cannot exceed 31 days")
+        return self
+
+
+class FindAvailableAppointmentsInput(StrictModel):
+    specialty: str = Field(min_length=2, max_length=100)
+    date_range: AppointmentDateRange
+    max_results: int = Field(default=5, ge=1, le=10)
+
+
+class AvailableAppointment(StrictModel):
+    specialty: str
+    starts_at: datetime
+    source: Literal["synthetic_local_schedule"] = "synthetic_local_schedule"
+
+
+class AvailableAppointmentsResult(StrictModel):
+    specialty: str
+    date_range: AppointmentDateRange
+    slots: list[AvailableAppointment]
+    count: int = Field(ge=0)
+    is_synthetic: Literal[True] = True
+    disclaimer: str
 
 
 class DraftAction(StrictModel):

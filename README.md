@@ -3,6 +3,19 @@
 This is the non-AI foundation for the CarePath healthcare operations copilot. It uses only
 synthetic patients and creates deterministic discharge-plan shells that require human approval.
 
+## features and quirks
+
+Designed to run locally (such as during a network outtage) or in the cloud (this example will use GCP)
+
+Uses human in the loop interrupts at each step in the workflow before the next instance of inference, this way we can confirm that the proper query is present, additionally if the output is wrong we can rerun with custom feedback.
+
+The project uses LangGraph's persistence layer each time we cause an interrupt between inferences to save the graph state.
+Though not essential, if needed the interrupt step at the end of the final output would be a great place to clear uneccessary context from the context window which is especially important on a local environment running smaller models if we had some next step beyond simply making the discharge paperwork and we wanted to do some sort of agentic handoff.
+
+
+
+
+
 ## Run locally (PowerShell)
 
 ```powershell
@@ -170,6 +183,7 @@ get_patient_summary(patient_id)
 check_medication_allergies(patient_id)
 search_policies(query, top_k)
 list_required_followups(patient_id)
+find_available_appointments(specialty, date_range)
 save_draft_plan(patient_id, idempotency_key, plan)
 ```
 
@@ -179,7 +193,7 @@ idempotency behavior for every tool. `executor.py` enforces those policies and a
 structured `ToolCallResult`, including for authorization failures, invalid arguments, missing
 patients, timeouts, transient failures, and idempotency conflicts.
 
-Run all five tools against the local synthetic database:
+Run all six tools against the local synthetic database:
 
 ```powershell
 python scripts/run_stage7_demo.py

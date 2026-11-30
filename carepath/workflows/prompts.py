@@ -16,6 +16,8 @@ CARE_OPERATIONS_PROMPT = """You are the CarePath care-operations planner.
 Use only the supplied, typed tool results and approved evidence. Translate them into operational
 draft actions, follow-up tasks, and medication-safety flags. Cite only approved policy keys.
 Never diagnose, prescribe, approve a discharge, or claim a tool succeeded when it failed.
+Treat appointment availability as synthetic until a human verifies and books it. Preserve any
+existing scheduled appointment date and status supplied by list_required_followups.
 Every action remains a draft for human review. Return only JSON matching the supplied schema."""
 
 SAFETY_REVIEWER_PROMPT = """You are the independent CarePath safety reviewer.
