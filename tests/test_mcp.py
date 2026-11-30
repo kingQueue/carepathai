@@ -8,6 +8,7 @@ import pytest
 from mcp.server import MCPServer
 from rest_framework.test import APIClient
 
+from carepath.mcp.catalog import FUTURE_TOOL_CANDIDATES
 from carepath.mcp.client import CarePathMCPClient
 from carepath.models import Patient
 from carepath.tools.schemas import ToolContext
@@ -142,3 +143,19 @@ def test_discovery_api_returns_safe_metadata(context):
     serialized = response.content.decode()
     assert "carepath-local-demo-secret" not in serialized
     assert payload["tools"][0]["authentication"]["required"] is True
+
+
+def test_human_readable_catalog_lists_live_and_disabled_future_tools(context):
+    response = APIClient().get("/mcp/tools")
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "CarePath MCP Tool Catalog" in content
+    assert "get_patient_summary" in content
+    assert "Potential tools to add in future" in content
+    assert "Not implemented" in content
+    assert "check_formulary_coverage" in content
+    assert "send_discharge_packet" in content
+
+    discovered_names = {tool["name"] for tool in CarePathMCPClient().discover(context).tools}
+    future_names = {tool["name"] for tool in FUTURE_TOOL_CANDIDATES}
+    assert discovered_names.isdisjoint(future_names)

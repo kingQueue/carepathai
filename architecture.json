@@ -44,6 +44,11 @@
       "method": "GET",
       "path": "/api/v1/mcp/discovery"
     },
+    "mcp_tool_catalog": {
+      "method": "GET",
+      "path": "/mcp/tools",
+      "future_tools_are_callable": false
+    },
     "patients": {
       "detail": "GET /api/v1/patients/{patient_id}",
       "medications": "GET /api/v1/patients/{patient_id}/medications",
@@ -113,10 +118,13 @@
       "mcp": {
         "server.py": "Official MCP server with typed patient, formulary, and scheduling tools",
         "client.py": "Discovery, metadata injection, timeout/error translation, tracing, and reconnect",
-        "schemas.py": "Typed MCP envelopes, telemetry, discovery, and authentication metadata"
+        "schemas.py": "Typed MCP envelopes, telemetry, discovery, and authentication metadata",
+        "catalog.py": "Non-callable future hospital-tool roadmap entries"
       },
       "templates": {
-        "carepath/generate_form.html": "Prefilled browser form and JSON result viewer"
+        "carepath/generate_form.html": "Prefilled browser form and JSON result viewer",
+        "carepath/workflow.html": "Stage 9 workflow and MCP telemetry interface",
+        "carepath/mcp_tools.html": "Human-readable live MCP schema and disabled roadmap catalog"
       },
       "management": {
         "commands/seed_synthetic.py": "Idempotent synthetic database seeding"
@@ -231,5 +239,7 @@
     "client_reconnect_attempts": 2,
     "default_transport": "in-process MCP",
     "deployable_transport": "Streamable HTTP"
+    ,"human_readable_schema_page": "/mcp/tools"
+    ,"future_tool_cards_registered": false
   }
 }

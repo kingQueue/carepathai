@@ -12,6 +12,7 @@ from carepath.fhir.importer import ingest_fhir_payload
 from carepath.fhir.validator import FHIRValidationError, FHIRValidator
 from carepath.generation.schemas import GenerationRequest
 from carepath.generation.service import run_grounded_generation
+from carepath.mcp.catalog import FUTURE_TOOL_CANDIDATES
 from carepath.mcp.client import MCPClientConnectionError, get_mcp_client
 from carepath.models import DischargePlan, Patient, WorkflowRun
 from carepath.serializers import (
@@ -82,6 +83,30 @@ def mcp_discovery(request):
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
     return Response(discovery.model_dump(mode="json"))
+
+
+def mcp_tools_page(request):
+    """Render a human-readable catalog backed by live MCP discovery."""
+    context = ToolContext(
+        actor_id="mcp-catalog-user",
+        roles=frozenset({"clinician"}),
+        request_id="mcp-catalog-request",
+    )
+    discovery = None
+    discovery_error = ""
+    try:
+        discovery = get_mcp_client().discover(context).model_dump(mode="json")
+    except MCPClientConnectionError:
+        discovery_error = "The MCP server remained unavailable after reconnect."
+    return render(
+        request,
+        "carepath/mcp_tools.html",
+        {
+            "discovery": discovery,
+            "discovery_error": discovery_error,
+            "future_tools": FUTURE_TOOL_CANDIDATES,
+        },
+    )
 
 
 @api_view(["GET"])

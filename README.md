@@ -293,6 +293,16 @@ Safe discovery endpoint:
 GET /api/v1/mcp/discovery
 ```
 
+Human-readable schema and roadmap catalog:
+
+```text
+GET /mcp/tools
+```
+
+The catalog renders live tool descriptions, domains, timeouts, authorized roles, argument tables,
+constraints, and full output schemas. Gray future-tool cards are deliberately presentation-only:
+they are not registered with the MCP server and cannot be discovered or called.
+
 Run discovery and all four MCP calls without a model:
 
 ```powershell

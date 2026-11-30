@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CarePath MCP Tool Catalog</title>
+  <style>
+    :root { --bg:#0d1117; --panel:#161b22; --border:#30363d; --text:#e6edf3;
+      --muted:#8b949e; --blue:#58a6ff; --green:#3fb950; --gray:#6e7681; --red:#f85149; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,sans-serif; }
+    header { padding:20px 28px; border-bottom:1px solid var(--border); background:var(--panel); }
+    header div { max-width:1180px; margin:auto; display:flex; align-items:center; gap:12px; }
+    h1,h2,h3 { margin:0; }
+    header h1 { color:var(--blue); font-size:20px; }
+    header a { margin-left:auto; color:var(--blue); text-decoration:none; }
+    main { max-width:1180px; margin:28px auto; padding:0 20px 40px; }
+    .intro { color:var(--muted); max-width:850px; }
+    .status { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:20px 0 30px; }
+    .metric,.card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:16px; }
+    .metric small,.muted { color:var(--muted); }
+    .metric strong { display:block; margin-top:4px; overflow-wrap:anywhere; }
+    .catalog { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:16px 0 36px; }
+    .card h3 { color:var(--blue); font:600 15px/1.4 ui-monospace,Consolas,monospace; }
+    .badges { display:flex; gap:7px; flex-wrap:wrap; margin:10px 0; }
+    .badge { border:1px solid var(--border); border-radius:99px; padding:2px 8px; font-size:12px; }
+    .live { color:var(--green); border-color:#238636; }
+    table { width:100%; border-collapse:collapse; margin-top:12px; font-size:13px; }
+    th,td { text-align:left; border-top:1px solid var(--border); padding:7px 5px; vertical-align:top; }
+    th { color:var(--muted); }
+    details { margin-top:12px; }
+    summary { cursor:pointer; color:var(--blue); }
+    pre { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--bg); border:1px solid var(--border);
+      border-radius:7px; padding:12px; max-height:420px; overflow:auto; font-size:12px; }
+    .future .card { opacity:.54; filter:grayscale(.7); border-style:dashed; }
+    .future .card h3 { color:#b1bac4; }
+    .disabled { color:#c9d1d9; border-color:var(--gray); }
+    .warning { color:#ff7b72; border-left:3px solid var(--red); padding:10px; }
+    @media(max-width:760px){ .status,.catalog { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<header><div><h1>CarePath MCP Tool Catalog</h1><span class="badge live">Live discovery</span>
+  <a href="/workflow">← Workflow</a></div></header>
+<main>
+  <h2>Available enterprise tools</h2>
+  <p class="intro">This page is generated from the MCP server's live discovery response. Input
+    fields are model-visible; authentication and trace metadata are injected by the trusted client.</p>
+  {% if discovery_error %}<p class="warning">{{ discovery_error }}</p>{% endif %}
+  <div class="status">
+    <div class="metric"><small>Server</small><strong id="server-name">Unavailable</strong></div>
+    <div class="metric"><small>Protocol</small><strong id="protocol">—</strong></div>
+    <div class="metric"><small>Transport</small><strong id="transport">—</strong></div>
+    <div class="metric"><small>Discovered tools</small><strong id="tool-count">0</strong></div>
+  </div>
+  <div id="live-tools" class="catalog"></div>
+
+  <section class="future">
+    <h2>Potential tools to add in future</h2>
+    <p class="intro">These gray cards are roadmap ideas only. They are not registered, discoverable,
+      or callable. Write-capable candidates require additional approval and audit controls.</p>
+    <div class="catalog">
+      {% for tool in future_tools %}
+      <article class="card" data-future-tool="{{ tool.name }}">
+        <h3>{{ tool.name }}</h3>
+        <div class="badges"><span class="badge disabled">Not implemented</span>
+          <span class="badge">{{ tool.domain }}</span></div>
+        <p>{{ tool.summary }}</p><p class="muted"><strong>Why useful:</strong> {{ tool.why }}</p>
+        <p class="muted"><strong>Required guard:</strong> {{ tool.safety_gate }}</p>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+</main>
+{{ discovery|json_script:"mcp-discovery-data" }}
+<script>
+const discovery = JSON.parse(document.getElementById("mcp-discovery-data").textContent || "null");
+const byId = id => document.getElementById(id);
+const schemaType = schema => schema?.type || (schema?.anyOf ? schema.anyOf.map(x=>x.type).join(" | ") : "object");
+const constraints = schema => [
+  schema.minLength != null ? `min ${schema.minLength} chars` : "",
+  schema.maxLength != null ? `max ${schema.maxLength} chars` : "",
+  schema.minimum != null ? `min ${schema.minimum}` : "",
+  schema.maximum != null ? `max ${schema.maximum}` : "",
+  schema.format || ""
+].filter(Boolean).join(", ") || "—";
+function element(name, text, className="") { const node=document.createElement(name); node.textContent=text;
+  if(className) node.className=className; return node; }
+function renderTool(tool) {
+  const card=element("article", "", "card"); card.appendChild(element("h3", tool.name));
+  const badges=element("div", "", "badges");
+  for(const [text, cls] of [["Available","badge live"],[tool.domain,"badge"],
+    [`${tool.timeout_seconds}s timeout`,"badge"]]) badges.appendChild(element("span",text,cls));
+  card.appendChild(badges); card.appendChild(element("p",tool.description || ""));
+  const auth=tool.authentication || {}; card.appendChild(element("p",
+    `Authentication: ${auth.scheme || "not declared"} · roles: ${(auth.allowed_roles || []).join(", ")}`,"muted"));
+  const table=document.createElement("table");
+  const head=document.createElement("tr"); for(const label of ["Argument","Type","Required","Constraints"])
+    head.appendChild(element("th",label)); table.appendChild(head);
+  const required=new Set(tool.input_schema?.required || []);
+  for(const [name,schema] of Object.entries(tool.input_schema?.properties || {})) {
+    const row=document.createElement("tr"); for(const value of [name,schemaType(schema),
+      required.has(name)?"yes":"no",constraints(schema)]) row.appendChild(element("td",value)); table.appendChild(row);
+  }
+  card.appendChild(table);
+  const details=document.createElement("details"); details.appendChild(element("summary","View complete output schema"));
+  details.appendChild(element("pre",JSON.stringify(tool.output_schema,null,2))); card.appendChild(details); return card;
+}
+if(discovery) {
+  byId("server-name").textContent=`${discovery.server_name} ${discovery.server_version || ""}`;
+  byId("protocol").textContent=discovery.protocol_version; byId("transport").textContent=discovery.transport;
+  byId("tool-count").textContent=discovery.tools.length;
+  for(const tool of discovery.tools) byId("live-tools").appendChild(renderTool(tool));
+}
+</script>
+</body>
+</html>
