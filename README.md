@@ -226,6 +226,11 @@ editable human checkpoint after the patient ID, request, coordinator plan, evide
 operations plan, safety review, and final draft. The browser shows the role, model, prompt tokens,
 completion tokens, configured context window, and cumulative per-role usage at every pause.
 
+Successful typed patient tools are carried forward as authoritative context for the safety and
+final roles. Policy-only evidence gaps cannot override confirmed medications, allergy-check
+results, or scheduled appointments. Before a final draft is displayed, a deterministic grounding
+check rejects contradictions and gives Gemma one controlled correction attempt.
+
 Workflow API:
 
 ```text

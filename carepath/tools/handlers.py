@@ -191,9 +191,24 @@ def handle_list_required_followups(
         )
 
     for appointment in existing:
-        if appointment.status.casefold() not in {"needed", "cancelled"}:
-            continue
         if any(item.specialty.casefold() == appointment.specialty.casefold() for item in followups):
+            continue
+        normalized_status = appointment.status.casefold()
+        is_upcoming = appointment.starts_at is None or appointment.starts_at >= timezone.now()
+        if normalized_status in ACTIVE_APPOINTMENT_STATUSES and is_upcoming:
+            followups.append(
+                RequiredFollowup(
+                    specialty=appointment.specialty,
+                    status="scheduled",
+                    source="patient appointment record",
+                    reason=f"Existing appointment status is '{appointment.status}'.",
+                    appointment_id=appointment.id,
+                    scheduled_start=appointment.starts_at,
+                    appointment_status=appointment.status,
+                )
+            )
+            continue
+        if normalized_status not in {"needed", "cancelled"}:
             continue
         followups.append(
             RequiredFollowup(

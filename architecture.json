@@ -202,6 +202,8 @@
     "token_usage_visible_per_role": true,
     "configured_context_window": 32768,
     "model_base_url_must_be_loopback": true,
+    "successful_tool_results_are_authoritative": true,
+    "final_tool_contradiction_retries": 1,
     "final_output_requires_human_review": true,
     "only_draft_save_allowed": true
   }

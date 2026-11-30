@@ -1,14 +1,19 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 
 import pytest
+from django.utils import timezone
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 from rest_framework.test import APIClient
 
 from carepath.models import Appointment, DischargePlan, Medication, Patient, WorkflowRun
-from carepath.workflows.graph import build_workflow, initial_workflow_state
+from carepath.workflows.graph import (
+    build_workflow,
+    final_grounding_errors,
+    initial_workflow_state,
+)
 from carepath.workflows.model import OllamaRoleClient, WorkflowModelError
 from carepath.workflows.prompts import ROLE_PROMPTS
 from carepath.workflows.schemas import ModelUsage, RoleCallResult
@@ -19,8 +24,9 @@ pytestmark = pytest.mark.django_db(transaction=True)
 class FakeRoleClient:
     model = "ollama/gemma4:31b"
 
-    def __init__(self):
+    def __init__(self, final_outputs=None):
         self.calls: list[dict] = []
+        self.final_outputs = list(final_outputs or [])
 
     def generate(
         self,
@@ -91,6 +97,8 @@ class FakeRoleClient:
                 "requires_human_review": True,
             },
         }
+        if role == "final_coordinator" and self.final_outputs:
+            outputs[role] = self.final_outputs.pop(0)
         output = output_model.model_validate(outputs[role])
         call_number = len(self.calls)
         usage = ModelUsage(
@@ -204,6 +212,14 @@ def test_full_workflow_pauses_after_every_reviewable_artifact(patient, workflow_
     )
     assert '"appointment_availability"' in operations_prompt
     assert '"scheduled_start"' in operations_prompt
+    safety_prompt = next(
+        call["user_prompt"] for call in model_client.calls if call["role"] == "safety_reviewer"
+    )
+    final_prompt = next(
+        call["user_prompt"] for call in model_client.calls if call["role"] == "final_coordinator"
+    )
+    assert '"confirmed_patient_context"' in safety_prompt
+    assert '"confirmed_patient_context"' in final_prompt
     assert {call["system_prompt"] for call in model_client.calls} == set(ROLE_PROMPTS.values())
     plan = DischargePlan.objects.get(pk=snapshot["saved_plan_id"])
     assert plan.requires_human_review is True
@@ -299,3 +315,78 @@ def test_invalid_reviewed_patient_is_rejected_without_advancing(
     assert response.json()["error"]["code"] == "invalid_checkpoint_edit"
     run = WorkflowRun.objects.get(pk=created["id"])
     assert run.status == WorkflowRun.Status.WAITING
+
+
+def test_final_draft_retries_when_it_hides_a_verified_appointment(patient):
+    Appointment.objects.create(
+        patient=patient,
+        specialty="Cardiology",
+        status="booked",
+        starts_at=timezone.make_aware(datetime(2030, 1, 7, 10, 30)),
+    )
+    bad_output = {
+        "summary": "A draft with missing patient scheduling data.",
+        "recommended_actions": [
+            {
+                "action": "Retrieve the current appointment schedule.",
+                "reason": "Current scheduled appointments are missing.",
+                "citations": [],
+            }
+        ],
+        "uncertainties": ["Current scheduled appointments are unknown."],
+        "requires_human_review": True,
+    }
+    corrected_output = {
+        "summary": "The verified Cardiology appointment is already booked for review.",
+        "recommended_actions": [
+            {
+                "action": "Keep the existing Cardiology appointment.",
+                "reason": "The typed follow-up tool confirms the booking.",
+                "citations": [],
+            }
+        ],
+        "uncertainties": ["A human must verify the appointment before discharge."],
+        "requires_human_review": True,
+    }
+    model_client = FakeRoleClient(final_outputs=[bad_output, corrected_output])
+    graph = build_workflow(InMemorySaver(), model_client)
+    config = {"configurable": {"thread_id": "appointment-retry"}}
+    result = graph.invoke(
+        initial_workflow_state(
+            workflow_id="appointment-retry",
+            actor_id="test-clinician",
+            patient_id=patient.id,
+            request="Create a grounded discharge plan and check existing appointments.",
+        ),
+        config=config,
+    )
+    for _ in range(6):
+        result = resume(graph, config, result)
+
+    payload = interrupt_payload(result)
+    assert payload["checkpoint"] == "final_plan"
+    assert "Cardiology appointment is already booked" in payload["editable_value"]
+    final_calls = [call for call in model_client.calls if call["role"] == "final_coordinator"]
+    assert len(final_calls) == 2
+    assert "verified scheduled Cardiology appointment was omitted" in final_calls[1]["user_prompt"]
+    assert payload["usage"]["total_tokens"] == 1320
+
+
+def test_final_grounding_validator_rejects_missing_claims_for_known_tool_data():
+    confirmed = {
+        "patient_summary": {"medications": [{"name": "Lisinopril"}]},
+        "medication_allergy_check": {"documented_allergies": [], "has_conflicts": False},
+        "scheduled_followups": [{"specialty": "Primary Care", "status": "scheduled"}],
+    }
+    bad_plan = {
+        "summary": "The current appointment schedule is unknown.",
+        "recommended_actions": [
+            {
+                "action": "Retrieve patient allergy records and current medication list.",
+                "reason": "Recorded allergies are missing and medication list is missing.",
+            }
+        ],
+        "uncertainties": ["Scheduled appointments are missing."],
+    }
+    errors = final_grounding_errors(bad_plan, confirmed)
+    assert len(errors) == 4

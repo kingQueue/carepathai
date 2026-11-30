@@ -23,7 +23,7 @@ from carepath.tools import (
     save_draft_plan,
     search_policies,
 )
-from carepath.workflows.model import OllamaRoleClient, RoleModelClient
+from carepath.workflows.model import OllamaRoleClient, RoleModelClient, WorkflowModelError
 from carepath.workflows.prompts import ROLE_PROMPTS
 from carepath.workflows.schemas import (
     CoordinatorPlan,
@@ -44,6 +44,7 @@ class WorkflowState(TypedDict, total=False):
     coordinator_plan: dict
     evidence_research: dict
     operations_plan: dict
+    clinical_tool_results: dict
     safety_review: dict
     final_plan: dict
     saved_plan_id: str
@@ -139,6 +140,93 @@ def _model_update(result) -> dict:
         "token_usage_history": [usage],
         "status": "running",
     }
+
+
+def confirmed_patient_context(tool_results: dict) -> dict:
+    """Project successful typed tool results into the facts later roles may rely on."""
+    summary_result = tool_results.get("patient_summary", {})
+    allergy_result = tool_results.get("medication_allergies", {})
+    followup_result = tool_results.get("required_followups", {})
+    summary = summary_result.get("data") if summary_result.get("ok") else None
+    allergies = allergy_result.get("data") if allergy_result.get("ok") else None
+    followups = followup_result.get("data") if followup_result.get("ok") else None
+    return {
+        "patient_summary": summary,
+        "medication_allergy_check": allergies,
+        "scheduled_followups": [
+            item for item in (followups or {}).get("followups", []) if item["status"] == "scheduled"
+        ],
+        "missing_followups": [
+            item for item in (followups or {}).get("followups", []) if item["status"] == "missing"
+        ],
+        "appointment_availability": tool_results.get("appointment_availability", []),
+        "tool_failures": {
+            name: result.get("error")
+            for name, result in tool_results.items()
+            if isinstance(result, dict) and result.get("ok") is False
+        },
+    }
+
+
+def final_grounding_errors(final_plan: dict, confirmed_context: dict) -> list[str]:
+    """Reject a final draft that contradicts successful local tool results."""
+    text = " ".join(
+        [final_plan.get("summary", "")]
+        + [
+            f"{item.get('action', '')} {item.get('reason', '')}"
+            for item in final_plan.get("recommended_actions", [])
+        ]
+        + final_plan.get("uncertainties", [])
+    ).casefold()
+    errors: list[str] = []
+
+    scheduled = confirmed_context.get("scheduled_followups") or []
+    if scheduled:
+        for item in scheduled:
+            specialty = item["specialty"].casefold()
+            if specialty not in text:
+                errors.append(
+                    f"The verified scheduled {item['specialty']} appointment was omitted."
+                )
+        appointment_missing_claims = (
+            "scheduled appointments are missing",
+            "scheduled appointments are unknown",
+            "scheduled appointments were not provided",
+            "current appointment schedule is missing",
+            "current appointment schedule is unknown",
+            "retrieve current scheduled appointments",
+            "retrieve the current appointment schedule",
+        )
+        if any(claim in text for claim in appointment_missing_claims):
+            errors.append("The draft says appointments are unavailable despite verified bookings.")
+
+    allergy_check = confirmed_context.get("medication_allergy_check")
+    if allergy_check is not None:
+        allergy_missing_claims = (
+            "recorded allergies are missing",
+            "allergy list is missing",
+            "allergy records are missing",
+            "recorded allergies were not provided",
+            "retrieve patient allergy list",
+            "retrieve patient allergy records",
+        )
+        if any(claim in text for claim in allergy_missing_claims):
+            errors.append("The draft says allergy data is unavailable despite a successful check.")
+
+    patient_summary = confirmed_context.get("patient_summary")
+    if patient_summary and patient_summary.get("medications"):
+        medication_missing_claims = (
+            "medication list is missing",
+            "medication list was not provided",
+            "current medication list is unknown",
+            "retrieve current medication list",
+            "retrieve the current medication list",
+        )
+        if any(claim in text for claim in medication_missing_claims):
+            errors.append(
+                "The draft says medications are unavailable despite a successful summary."
+            )
+    return errors
 
 
 def build_workflow(checkpointer, model_client: RoleModelClient):
@@ -242,9 +330,14 @@ def build_workflow(checkpointer, model_client: RoleModelClient):
             output_model=OperationsPlan,
             allowed_citations=allowed,
         )
-        return {"operations_plan": result.output, **_model_update(result)}
+        return {
+            "operations_plan": result.output,
+            "clinical_tool_results": tool_results,
+            **_model_update(result),
+        }
 
     def safety_node(state: WorkflowState) -> dict:
+        confirmed_context = confirmed_patient_context(state["clinical_tool_results"])
         result = model_client.generate(
             role="safety_reviewer",
             system_prompt=ROLE_PROMPTS["safety_reviewer"],
@@ -253,7 +346,12 @@ def build_workflow(checkpointer, model_client: RoleModelClient):
                     "approved_request": state["request"],
                     "approved_evidence": state["evidence_research"],
                     "approved_operations_plan": state["operations_plan"],
-                    "instruction": "Identify issues and required corrections only.",
+                    "confirmed_patient_context": confirmed_context,
+                    "instruction": (
+                        "Identify issues and required corrections only. Successful typed tool "
+                        "results in confirmed_patient_context are authoritative patient facts "
+                        "and override patient-data gaps claimed by policy-only evidence research."
+                    ),
                 },
                 indent=2,
             ),
@@ -263,22 +361,58 @@ def build_workflow(checkpointer, model_client: RoleModelClient):
 
     def final_node(state: WorkflowState) -> dict:
         allowed = set(state["evidence_research"]["allowed_citations"])
-        result = model_client.generate(
-            role="final_coordinator",
-            system_prompt=ROLE_PROMPTS["final_coordinator"],
-            user_prompt=json.dumps(
-                {
-                    "approved_request": state["request"],
-                    "approved_evidence": state["evidence_research"],
-                    "approved_operations_plan": state["operations_plan"],
-                    "approved_safety_review": state["safety_review"],
-                    "allowed_citations": sorted(allowed),
-                },
-                indent=2,
-            ),
-            output_model=FinalPlan,
-            allowed_citations=allowed,
-        )
+        confirmed_context = confirmed_patient_context(state["clinical_tool_results"])
+        result = None
+        total_prompt_tokens = 0
+        total_completion_tokens = 0
+        correction_errors: list[str] = []
+        for _attempt in range(2):
+            result = model_client.generate(
+                role="final_coordinator",
+                system_prompt=ROLE_PROMPTS["final_coordinator"],
+                user_prompt=json.dumps(
+                    {
+                        "approved_request": state["request"],
+                        "approved_evidence": state["evidence_research"],
+                        "approved_operations_plan": state["operations_plan"],
+                        "approved_safety_review": state["safety_review"],
+                        "confirmed_patient_context": confirmed_context,
+                        "correction_errors_from_prior_attempt": correction_errors,
+                        "instruction": (
+                            "Treat confirmed_patient_context as authoritative. Preserve every "
+                            "verified scheduled appointment and never describe successful tool "
+                            "data as missing."
+                        ),
+                        "allowed_citations": sorted(allowed),
+                    },
+                    indent=2,
+                ),
+                output_model=FinalPlan,
+                allowed_citations=allowed,
+            )
+            total_prompt_tokens += result.usage.prompt_tokens
+            total_completion_tokens += result.usage.completion_tokens
+            correction_errors = final_grounding_errors(result.output, confirmed_context)
+            if not correction_errors:
+                break
+        assert result is not None
+        if correction_errors:
+            raise WorkflowModelError(
+                "Final draft contradicted confirmed tool results after one controlled retry: "
+                + "; ".join(correction_errors)
+            )
+        if _attempt:
+            result = result.model_copy(
+                update={
+                    "usage": result.usage.model_copy(
+                        update={
+                            "prompt_tokens": total_prompt_tokens,
+                            "completion_tokens": total_completion_tokens,
+                            "total_tokens": total_prompt_tokens + total_completion_tokens,
+                        }
+                    )
+                }
+            )
         return {"final_plan": result.output, **_model_update(result)}
 
     def save_node(state: WorkflowState) -> dict:

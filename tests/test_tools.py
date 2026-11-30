@@ -147,6 +147,21 @@ class TestToolSuccess:
         assert serialized_start == starts_at
         assert cardiology["appointment_status"] == "booked"
 
+    def test_unmatched_booked_appointment_is_still_returned(self, patient, clinician_context):
+        starts_at = timezone.make_aware(datetime(2030, 1, 8, 13, 0))
+        appointment = Appointment.objects.create(
+            patient=patient,
+            specialty="Dermatology",
+            status="booked",
+            starts_at=starts_at,
+        )
+        result = list_required_followups({"patient_id": patient.id}, clinician_context)
+        dermatology = next(
+            item for item in result.data["followups"] if item["specialty"] == "Dermatology"
+        )
+        assert dermatology["status"] == "scheduled"
+        assert dermatology["appointment_id"] == appointment.id
+
     def test_find_available_appointments(self, patient, clinician_context):
         occupied = timezone.make_aware(datetime(2030, 1, 7, 9, 0))
         Appointment.objects.create(
