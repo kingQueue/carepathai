@@ -45,6 +45,9 @@ class WorkflowState(TypedDict, total=False):
     clinical_tool_results: dict
     mcp_discovery: dict
     mcp_call_history: Annotated[list[dict], operator.add]
+    tool_trace: Annotated[list[dict], operator.add]
+    retrieved_sources: list[str]
+    retrieved_passages: list[str]
     safety_review: dict
     final_plan: dict
     saved_plan_id: str
@@ -281,7 +284,16 @@ def build_workflow(
             allowed_citations=allowed,
         )
         output = {**result.output, "allowed_citations": sorted(allowed)}
-        return {"evidence_research": output, **_model_update(result)}
+        return {
+            "evidence_research": output,
+            "tool_trace": [{
+                "name": "search_policies", "arguments": {"query": query, "top_k": 5},
+                "ok": tool_result.ok,
+            }],
+            "retrieved_sources": sorted({match["document_id"] for match in matches}),
+            "retrieved_passages": [match["content"] for match in matches],
+            **_model_update(result),
+        }
 
     def operations_node(state: WorkflowState) -> dict:
         context = ToolContext(
@@ -292,10 +304,12 @@ def build_workflow(
         )
         discovery = mcp_client.discover(context)
         mcp_history: list[dict] = []
+        tool_trace: list[dict] = []
 
         def mcp_call(tool_name: str, arguments: dict) -> object:
             outcome = mcp_client.call(tool_name, arguments, context)
             mcp_history.append(outcome.telemetry.model_dump(mode="json"))
+            tool_trace.append({"name": tool_name, "arguments": arguments, "ok": outcome.result.ok})
             return outcome.result
 
         followup_result = mcp_call("list_required_followups", {"patient_id": state["patient_id"]})
@@ -353,6 +367,7 @@ def build_workflow(
             "clinical_tool_results": tool_results,
             "mcp_discovery": discovery.model_dump(mode="json"),
             "mcp_call_history": mcp_history,
+            "tool_trace": tool_trace,
             **_model_update(result),
         }
 
@@ -528,5 +543,8 @@ def initial_workflow_state(
         ).model_dump(mode="json"),
         token_usage_history=[],
         mcp_call_history=[],
+        tool_trace=[],
+        retrieved_sources=[],
+        retrieved_passages=[],
         errors=[],
     )

@@ -45,7 +45,10 @@ STOPWORDS = {
 
 def tokenize(text: str) -> list[str]:
     """Tokenize and filter text into lowercase alpha-numeric tokens."""
-    tokens = re.findall(r"\b[A-Za-z0-9\.\-\_]{2,}\b", text.lower())
+    # Model-authored queries often hyphenate phrases that policy prose writes with spaces.
+    # Normalize both forms so `heart-failure` and `heart failure` have identical recall.
+    normalized = re.sub(r"[-_]", " ", text.lower())
+    tokens = re.findall(r"\b[A-Za-z0-9\.]{2,}\b", normalized)
     return [t for t in tokens if t not in STOPWORDS]
 
 

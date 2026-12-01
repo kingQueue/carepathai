@@ -10,4 +10,5 @@ workflow_checkpoints.sqlite*
 .ruff_cache/
 htmlcov/
 .coverage
+reports/evaluations/*.json
 

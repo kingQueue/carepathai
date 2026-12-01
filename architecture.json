@@ -18,7 +18,9 @@
     "validation": "Pydantic GenerationOutput plus citation allow-list",
     "response": "Grounded JSON with human-review flag",
     "stage_8": "LangGraph multi-role workflow with persistent editable interrupts",
-    "stage_9": "MCP boundary for reusable patient, formulary, and scheduling integrations"
+    "stage_9": "MCP boundary for reusable patient, formulary, and scheduling integrations",
+    "stage_10": "Application-enforced RBAC, patient scope, audit, injection filtering, and write confirmation",
+    "stage_11": "Versioned deterministic-first evaluation with optional local-Gemma judging"
   },
   "interfaces": {
     "web_form": {
@@ -121,13 +123,20 @@
         "schemas.py": "Typed MCP envelopes, telemetry, discovery, and authentication metadata",
         "catalog.py": "Non-callable future hospital-tool roadmap entries"
       },
+      "evaluation": {
+        "schemas.py": "Versioned dataset, trace, metric, judge, and report contracts",
+        "metrics.py": "Deterministic metric formulas and aggregate scoring",
+        "runner.py": "Zero-cost baseline and no-write live LangGraph evaluator",
+        "judge.py": "Optional local-Gemma semantic source-faithfulness judge"
+      },
       "templates": {
         "carepath/generate_form.html": "Prefilled browser form and JSON result viewer",
         "carepath/workflow.html": "Stage 9 workflow and MCP telemetry interface",
         "carepath/mcp_tools.html": "Human-readable live MCP schema and disabled roadmap catalog"
       },
       "management": {
-        "commands/seed_synthetic.py": "Idempotent synthetic database seeding"
+        "commands/seed_synthetic.py": "Idempotent synthetic database seeding",
+        "commands/evaluate_stage11.py": "Versioned evaluation runner and JSON report command"
       },
       "migrations": "Django database schema history"
     },
@@ -146,7 +155,8 @@
       "index/policy_index.json": "Generated local BM25 index",
       "synthetic_fhir_patients.json": "Synthetic FHIR patient cohort",
       "malformed_patient_challenge.json": "FHIR validation challenge",
-      "malformed_bundle_challenge.json": "FHIR bundle validation challenge"
+      "malformed_bundle_challenge.json": "FHIR bundle validation challenge",
+      "evaluations/v1": "Versioned cases, labels, dataset notes, and reviewed judge sample"
     },
     "scripts": {
       "generate_hospital_documents.py": "Synthetic policy corpus generator",
@@ -163,7 +173,9 @@
           "test_retrieval.py": "BM25 ingestion and retrieval tests",
           "test_tools.py": "Stage 7 success, authorization, failure, retry, timeout, logging, and idempotency tests"
           ,"test_workflow.py": "Stage 8 pause, edit, resume, role isolation, token usage, safety, and API tests"
-          ,"test_mcp.py": "Stage 9 discovery, typing, authentication, timeout, error, trace, reconnect, and API tests"
+          ,"test_mcp.py": "Stage 9 discovery, typing, authentication, timeout, error, trace, reconnect, and API tests",
+          "test_security.py": "Stage 10 authorization, injection, redaction, escaping, and attack tests",
+          "test_evaluation.py": "Stage 11 metric, dataset, runner, report, cost, and retrieval regression tests"
     },
     "project_files": {
       "manage.py": "Django command entry point",
@@ -241,5 +253,27 @@
     "deployable_transport": "Streamable HTTP"
     ,"human_readable_schema_page": "/mcp/tools"
     ,"future_tool_cards_registered": false
+  },
+  "stage_10_guards": {
+    "server_issued_roles": ["coordinator", "clinician", "administrator"],
+    "patient_scope_propagated_through_mcp": true,
+    "workflow_patient_id_immutable": true,
+    "read_only_tools_by_default": true,
+    "state_changes_require_confirmation": true,
+    "prompt_injection_documents_quarantined": true,
+    "sensitive_logs_redacted": true,
+    "audit_events_persisted": true
+  },
+  "stage_11_evaluation": {
+    "dataset_version": "v1",
+    "dataset_hash_recorded": true,
+    "deterministic_metrics": 11,
+    "optional_judge_model": "ollama/gemma4:31b",
+    "judge_scope": "semantic source faithfulness and broader unsupported claims only",
+    "manual_judge_sample_reviewed": true,
+    "live_runner_stops_before_write_node": true,
+    "streaming_ttft_measured": true,
+    "local_model_cost_usd": 0,
+    "runtime_reports_git_ignored": true
   }
 }

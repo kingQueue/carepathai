@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 from typing import Protocol, TypeVar
@@ -79,7 +80,7 @@ class OllamaRoleClient:
                 "model": self.model,
                 "system": system_prompt,
                 "prompt": prompt,
-                "stream": False,
+                "stream": True,
                 "format": output_model.model_json_schema(),
                 "think": False,
                 "keep_alive": "10m",
@@ -96,8 +97,23 @@ class OllamaRoleClient:
                 method="POST",
             )
             try:
+                started = time.perf_counter()
                 with urllib.request.urlopen(request, timeout=360) as response:
-                    payload = json.loads(response.read().decode("utf-8"))
+                    fragments: list[str] = []
+                    payload: dict = {}
+                    first_token_at: float | None = None
+                    for raw_line in response:
+                        if not raw_line.strip():
+                            continue
+                        chunk = json.loads(raw_line.decode("utf-8"))
+                        fragment = chunk.get("response", "")
+                        if fragment and first_token_at is None:
+                            first_token_at = time.perf_counter()
+                        fragments.append(fragment)
+                        if chunk.get("done"):
+                            payload = chunk
+                    payload["response"] = "".join(fragments)
+                    completed_at = time.perf_counter()
             except urllib.error.HTTPError as exc:
                 details = exc.read().decode("utf-8", errors="replace")
                 raise WorkflowModelError(f"Ollama returned HTTP {exc.code}: {details}") from exc
@@ -134,6 +150,11 @@ class OllamaRoleClient:
                 completion_tokens=completion_tokens,
                 total_tokens=prompt_tokens + completion_tokens,
                 context_window=self.context_window,
+                time_to_first_token_ms=(
+                    (first_token_at - started) * 1000 if first_token_at is not None else None
+                ),
+                latency_ms=(completed_at - started) * 1000,
+                estimated_cost_usd=0,
             )
             return RoleCallResult(
                 role=role,

@@ -32,6 +32,9 @@ class ModelUsage(StrictModel):
     completion_tokens: int = Field(ge=0)
     total_tokens: int = Field(ge=0)
     context_window: int = Field(gt=0)
+    time_to_first_token_ms: float | None = Field(default=None, ge=0)
+    latency_ms: float | None = Field(default=None, ge=0)
+    estimated_cost_usd: float = Field(default=0, ge=0)
 
 
 class CoordinatorPlan(StrictModel):

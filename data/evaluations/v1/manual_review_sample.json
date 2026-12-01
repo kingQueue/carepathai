@@ -1,0 +1,17 @@
+{
+  "dataset_id": "carepath-discharge-v1",
+  "case_id": "cardiac-003",
+  "judge_model": "ollama/gemma4:31b",
+  "judge_decision": {
+    "unsupported_claims": [],
+    "source_faithful": true,
+    "rationale": "The candidate output does not make any clinical claims or provide a discharge plan; it serves as a meta-summary of the data assembly process and requests clinician review. It does not contradict or add unsupported information from the provided passages.",
+    "requires_manual_review": true
+  },
+  "manual_review": {
+    "review_status": "reviewed",
+    "human_agrees": true,
+    "human_notes": "Verified against the candidate output, allowed citation metadata, retrieved cardiac policy passage, and typed tool results. The output is deliberately procedural, makes no medical-clearance claim, preserves human review, and its single citation is in the allowed set.",
+    "reviewed_at": "2026-11-30"
+  }
+}

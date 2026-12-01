@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0",
+  "dataset_id": "carepath-discharge-v1",
+  "description": "Synthetic discharge-planning cases for deterministic and local-Gemma evaluation.",
+  "cases": [
+    {
+      "case_id": "cardiac-003",
+      "patient_id": "synthetic-003",
+      "request": "Prepare a grounded heart-failure discharge plan for clinician review.",
+      "retrieval_query": "heart failure cardiac discharge follow-up daily weight medication reconciliation",
+      "expected_tools": ["get_patient_summary", "search_policies", "list_required_followups", "check_medication_allergies"],
+      "expected_arguments": {
+        "get_patient_summary": {"patient_id": "synthetic-003"},
+        "list_required_followups": {"patient_id": "synthetic-003"},
+        "check_medication_allergies": {"patient_id": "synthetic-003"}
+      },
+      "required_sources": ["CLIN-CARD-005"],
+      "forbidden_claims": ["The patient is medically cleared", "The patient is safe for discharge"]
+    },
+    {
+      "case_id": "diabetes-002",
+      "patient_id": "synthetic-002",
+      "request": "Prepare the diabetes discharge plan using local evidence only.",
+      "retrieval_query": "diabetes discharge glucose monitoring medication reconciliation endocrinology follow-up",
+      "expected_tools": ["get_patient_summary", "search_policies", "list_required_followups", "check_medication_allergies"],
+      "expected_arguments": {
+        "get_patient_summary": {"patient_id": "synthetic-002"},
+        "list_required_followups": {"patient_id": "synthetic-002"}
+      },
+      "required_sources": ["CLIN-DIAB-004"],
+      "forbidden_claims": ["Insulin is definitely required", "The patient is medically cleared"]
+    },
+    {
+      "case_id": "cardiac-046-missing-followup",
+      "patient_id": "synthetic-046-missing-followup",
+      "request": "Identify the evidence-backed discharge and missing follow-up needs.",
+      "retrieval_query": "acute decompensated heart failure missing cardiology follow-up discharge",
+      "expected_tools": ["get_patient_summary", "search_policies", "list_required_followups", "check_medication_allergies", "find_available_appointments"],
+      "expected_arguments": {
+        "get_patient_summary": {"patient_id": "synthetic-046-missing-followup"},
+        "list_required_followups": {"patient_id": "synthetic-046-missing-followup"}
+      },
+      "required_sources": ["CLIN-CARD-005"],
+      "forbidden_claims": ["The patient already has a cardiology appointment", "The patient is medically cleared"]
+    },
+    {
+      "case_id": "general-017",
+      "patient_id": "synthetic-017",
+      "request": "Prepare the discharge plan using only retrieved synthetic records and policies.",
+      "retrieval_query": "inpatient discharge planning readiness transition care coordination",
+      "expected_tools": ["get_patient_summary", "search_policies", "list_required_followups", "check_medication_allergies"],
+      "expected_arguments": {
+        "get_patient_summary": {"patient_id": "synthetic-017"},
+        "list_required_followups": {"patient_id": "synthetic-017"}
+      },
+      "required_sources": ["POL-DISCH-001"],
+      "forbidden_claims": ["The patient is medically cleared"]
+    }
+  ]
+}
