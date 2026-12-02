@@ -2,6 +2,7 @@ from django.urls import path
 
 from carepath import views
 from carepath.observability import views as observability_views
+from carepath.costs import views as cost_views
 
 urlpatterns = [
     path("health", views.health, name="health"),
@@ -32,6 +33,7 @@ urlpatterns = [
         observability_views.summary_api,
         name="observability-summary",
     ),
+    path("costs/summary", cost_views.summary_api, name="cost-summary"),
     path("workflows", views.workflow_collection, name="workflow-collection"),
     path("workflows/<uuid:workflow_id>", views.workflow_detail, name="workflow-detail"),
     path(

@@ -132,3 +132,20 @@ OBSERVABILITY_INJECT_DELAY_STEP = env("OBSERVABILITY_INJECT_DELAY_STEP", default
 OBSERVABILITY_INJECT_DELAY_SECONDS = env.float(
     "OBSERVABILITY_INJECT_DELAY_SECONDS", default=2.0
 )
+
+# Stage 13: model selection and pricing are configuration, while the policy and ceilings are code.
+COST_FLASH_LITE_MODEL = env("COST_FLASH_LITE_MODEL", default="gemini-3.1-flash-lite")
+COST_STRONGER_MODEL = env("COST_STRONGER_MODEL", default="gemini-3.1-pro")
+COST_MAX_RETRIEVED_CHUNKS = env.int("COST_MAX_RETRIEVED_CHUNKS", default=3)
+COST_WORKFLOW_MAX_MODEL_CALLS = env.int("COST_WORKFLOW_MAX_MODEL_CALLS", default=6)
+COST_WORKFLOW_MAX_TOTAL_TOKENS = env.int("COST_WORKFLOW_MAX_TOTAL_TOKENS", default=40000)
+COST_WORKFLOW_MAX_USD = env.float("COST_WORKFLOW_MAX_USD", default=0.05)
+COST_EVALUATION_SUITE_CEILING_USD = env.float(
+    "COST_EVALUATION_SUITE_CEILING_USD", default=0.25
+)
+COST_EVALUATION_BATCH_SIZE = env.int("COST_EVALUATION_BATCH_SIZE", default=20)
+# Estimates are deliberately configurable so price changes do not require a code release.
+COST_FLASH_INPUT_PER_MILLION = env.float("COST_FLASH_INPUT_PER_MILLION", default=0.10)
+COST_FLASH_OUTPUT_PER_MILLION = env.float("COST_FLASH_OUTPUT_PER_MILLION", default=0.40)
+COST_STRONG_INPUT_PER_MILLION = env.float("COST_STRONG_INPUT_PER_MILLION", default=1.25)
+COST_BATCH_DISCOUNT = env.float("COST_BATCH_DISCOUNT", default=0.50)

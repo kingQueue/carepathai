@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CarePath AI — Stage 13 Cost Engineering</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#07111f;color:#e7eef7}body{margin:0}header,main{max-width:1180px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #24364c}.badge{background:#17395e;color:#8bd5ff;padding:7px 11px;border-radius:999px}.banner{background:#3b2f0a;color:#ffe08a;padding:10px 24px;text-align:center}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.card{background:#0e1c2c;border:1px solid #263c55;border-radius:13px;padding:18px;margin:14px 0}.metric{font-size:1.7rem;color:#75d7b5}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid #263c55;vertical-align:top}th{color:#8bd5ff}.active{color:#75d7b5}.flow{font-family:ui-monospace,monospace;white-space:pre-wrap;color:#c9d8ea;background:#081421;padding:16px;border-radius:9px}a{color:#8bd5ff}@media(max-width:700px){table{font-size:.84rem}header{align-items:flex-start;gap:12px;flex-direction:column}}
+</style></head><body>
+<div class="banner">SYNTHETIC DATA ONLY — cost estimates are configuration aids, not billing guarantees.</div>
+<header><div><h1>CarePath AI</h1><p>Stage 13 — Cost Engineering</p></div><span class="badge">Policy enforced</span></header>
+<main>
+<div class="grid">
+ <section class="card"><div>Workflow ceiling</div><div class="metric">$<span id="workflow-ceiling"></span></div></section>
+ <section class="card"><div>Evaluation estimate</div><div class="metric">$<span id="eval-estimate"></span></div></section>
+ <section class="card"><div>Prompt-cache hit rate</div><div class="metric"><span id="prompt-hit"></span>%</div></section>
+ <section class="card"><div>Embedding-cache hit rate</div><div class="metric"><span id="embedding-hit"></span>%</div></section>
+</div>
+<section class="card"><h2>Routing policy</h2><p>Spend is selected by task complexity. A stronger model is impossible unless the application supplies an explicit hard-case flag.</p><table><thead><tr><th>Task</th><th>Target</th><th>Model</th><th>Why</th></tr></thead><tbody id="routes"></tbody></table></section>
+<section class="card"><h2>Architecture change</h2><div class="flow">HTTP / LangGraph workflow
+  └── deterministic authorization + validation
+      └── cost routing policy
+          ├── identical prompt? → validated cache → no model call
+          ├── budget check fails? → controlled error, no model call
+          ├── normal bounded task → Flash-Lite policy route
+          ├── flagged hard case → stronger model
+          └── development fallback → local Ollama Gemma
+
+Retrieval → local embedding cache → BM25 → chunk cap → deduplication → compact prompt
+Evaluation → versioned dataset → batch planner → cost ceiling → batch execution</div><ul id="architecture"></ul></section>
+<section class="card"><h2>Active optimizations</h2><ul id="optimizations"></ul></section>
+<section class="card"><h2>Evaluation guardrail</h2><pre id="evaluation"></pre></section>
+<p><a href="/observability">Open Stage 12 traces</a> · <a href="/api/v1/costs/summary">View JSON summary</a></p>
+</main>
+{{ summary|json_script:"cost-data" }}
+<script>
+const data=JSON.parse(document.getElementById("cost-data").textContent);
+const text=(id,value)=>document.getElementById(id).textContent=value;
+text("workflow-ceiling",data.budgets.max_cost_per_workflow_usd.toFixed(4));
+text("eval-estimate",data.evaluation_cost_plan.estimated_cost_usd.toFixed(6));
+text("prompt-hit",(data.caches.stable_prompts.hit_rate*100).toFixed(1));
+text("embedding-hit",(data.caches.local_embeddings.hit_rate*100).toFixed(1));
+for(const route of data.routing_policy){const row=document.createElement("tr");for(const value of [route.task,route.target,route.model,route.reason]){const cell=document.createElement("td");cell.textContent=value;row.appendChild(cell)}document.getElementById("routes").appendChild(row)}
+for(const item of data.optimizations){const li=document.createElement("li");li.className="active";li.textContent=`✓ ${item.name}`;document.getElementById("optimizations").appendChild(li)}
+for(const item of data.architecture_changes){const li=document.createElement("li");li.textContent=item;document.getElementById("architecture").appendChild(li)}
+document.getElementById("evaluation").textContent=JSON.stringify(data.evaluation_cost_plan,null,2);
+</script></body></html>

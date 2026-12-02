@@ -14,14 +14,15 @@
     "api": "Django REST Framework",
     "retrieval": "Local BM25 policy index",
     "prompt": "Scoped instruction + synthetic patient summary + retrieved passages + JSON schema",
-    "model": "Local Ollama gemma4:31b",
+    "model": "Stage 13 cost policy with local Ollama development fallback",
     "validation": "Pydantic GenerationOutput plus citation allow-list",
     "response": "Grounded JSON with human-review flag",
     "stage_8": "LangGraph multi-role workflow with persistent editable interrupts",
     "stage_9": "MCP boundary for reusable patient, formulary, and scheduling integrations",
     "stage_10": "Application-enforced RBAC, patient scope, audit, injection filtering, and write confirmation",
     "stage_11": "Versioned deterministic-first evaluation with optional local-Gemma judging",
-    "stage_12": "Correlated local and LangSmith spans with metrics dashboard and trace diagnosis"
+    "stage_12": "Correlated local and LangSmith spans with metrics dashboard and trace diagnosis",
+    "stage_13": "Task-based routing, local caches, compact context, batch estimates, and hard budgets"
   },
   "interfaces": {
     "web_form": {
@@ -72,6 +73,10 @@
       "create": "POST /api/v1/workflows",
       "detail": "GET /api/v1/workflows/{workflow_id}",
       "resume": "POST /api/v1/workflows/{workflow_id}/resume"
+    },
+    "cost_engineering": {
+      "dashboard": "GET /cost-engineering",
+      "policy_and_metrics": "GET /api/v1/costs/summary"
     }
   },
   "source_tree": {
@@ -137,17 +142,28 @@
         "diagnostics.py": "Slow-leaf diagnosis from persisted trace structure",
         "views.py": "Dashboard and trace-detail JSON endpoints"
       },
+      "costs": {
+        "policy.py": "Deterministic routing policy and stronger-model hard-case gate",
+        "budget.py": "Pre-call model, token, and dollar ceiling enforcement",
+        "cache.py": "Bounded stable-prompt validated-result cache",
+        "optimization.py": "Evidence deduplication, prompt compaction, and local embedding cache",
+        "evaluation.py": "Batch evaluation cost planner and batching utility",
+        "metrics.py": "Stage 13 dashboard policy, cache, budget, and route summary",
+        "views.py": "Cost-engineering dashboard and JSON endpoint"
+      },
       "templates": {
         "carepath/generate_form.html": "Prefilled browser form and JSON result viewer",
         "carepath/workflow.html": "Stage 9 workflow and MCP telemetry interface",
         "carepath/mcp_tools.html": "Human-readable live MCP schema and disabled roadmap catalog"
+        ,"carepath/cost_engineering.html": "Human-readable Stage 13 policy and architecture dashboard"
       },
       "management": {
         "commands/seed_synthetic.py": "Idempotent synthetic database seeding",
         "commands/evaluate_stage11.py": "Versioned evaluation runner and JSON report command",
         "commands/verify_langsmith.py": "LangSmith nested-span write/read verification",
         "commands/diagnose_stage12.py": "Correlation trace latency diagnosis",
-        "commands/run_stage12_delay_demo.py": "Two-second retrieval-delay trace demonstration"
+        "commands/run_stage12_delay_demo.py": "Two-second retrieval-delay trace demonstration",
+        "commands/stage13_cost_report.py": "Batch evaluation estimate and ceiling command"
       },
       "migrations": "Django database schema history"
     },
@@ -187,7 +203,8 @@
           ,"test_mcp.py": "Stage 9 discovery, typing, authentication, timeout, error, trace, reconnect, and API tests",
           "test_security.py": "Stage 10 authorization, injection, redaction, escaping, and attack tests",
           "test_evaluation.py": "Stage 11 metric, dataset, runner, report, cost, and retrieval regression tests",
-          "test_observability.py": "Stage 12 hierarchy, correlation, dashboard, LangSmith, latency, and delay diagnosis tests"
+          "test_observability.py": "Stage 12 hierarchy, correlation, dashboard, LangSmith, latency, and delay diagnosis tests",
+          "test_costs.py": "Stage 13 routing, cache, compaction, budgets, dashboard, and evaluation ceiling tests"
     },
     "project_files": {
       "manage.py": "Django command entry point",
@@ -298,5 +315,26 @@
     "metrics_api": "/api/v1/observability/summary",
     "two_second_delay_diagnosed_by_trace": true,
     "patient_content_exported": false
+  },
+  "stage_13_cost_engineering": {
+    "routing_policy": {
+      "validation_arithmetic_permissions": "deterministic_code",
+      "development_embeddings": "local_embeddings",
+      "extraction_routing_drafting_review": "flash_lite",
+      "flagged_hard_case_only": "stronger_model",
+      "offline_evaluation": "batch_flash_lite",
+      "identical_validated_result": "no_model_call"
+    },
+    "development_backend": "ollama/gemma4:31b",
+    "retrieved_chunk_limit": 3,
+    "evidence_deduplicated": true,
+    "stable_prompts_cached": true,
+    "embeddings_cached": true,
+    "tool_output_compacted": true,
+    "unnecessary_reasoning_disabled": true,
+    "hard_workflow_budgets": ["model_calls", "tokens", "estimated_usd"],
+    "evaluation_cost_ceiling_test": true,
+    "dashboard": "/cost-engineering",
+    "metrics_api": "/api/v1/costs/summary"
   }
 }

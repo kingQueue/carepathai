@@ -6,8 +6,11 @@ import uuid
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+from django.conf import settings
 from langgraph.types import Command
 
+from carepath.costs.evaluation import batched, plan_evaluation_cost
+from carepath.costs.policy import CostLimitExceeded, RoutingPolicy
 from carepath.evaluation.judge import judge_trace
 from carepath.evaluation.metrics import evaluate_case, summarize_results
 from carepath.evaluation.schemas import (
@@ -236,30 +239,53 @@ def run_dataset(
     use_judge: bool = False,
     manual_review_rate: float = 0.2,
     case_ids: set[str] | None = None,
+    cost_ceiling_usd: float | None = None,
+    batch_size: int | None = None,
 ) -> EvaluationReport:
     dataset, digest = load_dataset(dataset_path)
+    selected_cases = [
+        case for case in dataset.cases if not case_ids or case.case_id in case_ids
+    ]
+    batch_size = batch_size or settings.COST_EVALUATION_BATCH_SIZE
+    ceiling = (
+        settings.COST_EVALUATION_SUITE_CEILING_USD
+        if cost_ceiling_usd is None else cost_ceiling_usd
+    )
+    cost_plan = plan_evaluation_cost(
+        case_count=len(selected_cases),
+        batch_size=batch_size,
+        ceiling_usd=ceiling,
+        input_per_million=settings.COST_FLASH_INPUT_PER_MILLION,
+        output_per_million=settings.COST_FLASH_OUTPUT_PER_MILLION,
+        batch_discount=settings.COST_BATCH_DISCOUNT,
+        policy=RoutingPolicy(flash_lite_model=settings.COST_FLASH_LITE_MODEL),
+    )
+    if not cost_plan.within_ceiling:
+        raise CostLimitExceeded(
+            f"Estimated evaluation cost ${cost_plan.estimated_cost_usd:.6f} exceeds "
+            f"the ${ceiling:.6f} ceiling."
+        )
     results: list[CaseResult] = []
     review_queue: list[dict] = []
-    for case in dataset.cases:
-        if case_ids and case.case_id not in case_ids:
-            continue
-        trace = run_live_case(case) if mode == "live" else run_deterministic_case(case)
-        result = evaluate_case(case, trace)
-        if use_judge:
-            decision = judge_trace(case, trace)
-            result = result.model_copy(update={"judge": decision})
-            bucket = int(hashlib.sha256(case.case_id.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
-            if bucket < manual_review_rate:
-                review_queue.append(
-                    {
-                        "case_id": case.case_id,
-                        "judge_decision": decision.model_dump(mode="json"),
-                        "human_agrees": None,
-                        "human_notes": "",
-                        "review_status": "pending",
-                    }
-                )
-        results.append(result)
+    for batch in batched(selected_cases, batch_size):
+        for case in batch:
+            trace = run_live_case(case) if mode == "live" else run_deterministic_case(case)
+            result = evaluate_case(case, trace)
+            if use_judge:
+                decision = judge_trace(case, trace)
+                result = result.model_copy(update={"judge": decision})
+                bucket = int(hashlib.sha256(case.case_id.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
+                if bucket < manual_review_rate:
+                    review_queue.append(
+                        {
+                            "case_id": case.case_id,
+                            "judge_decision": decision.model_dump(mode="json"),
+                            "human_agrees": None,
+                            "human_notes": "",
+                            "review_status": "pending",
+                        }
+                    )
+            results.append(result)
     return EvaluationReport(
         dataset_id=dataset.dataset_id,
         dataset_sha256=digest,
@@ -268,4 +294,5 @@ def run_dataset(
         aggregate=summarize_results(results),
         cases=results,
         manual_review_queue=review_queue,
+        cost_plan=cost_plan.as_dict(),
     )

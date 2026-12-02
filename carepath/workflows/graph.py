@@ -15,6 +15,14 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
+from carepath.costs.budget import WorkflowBudget, estimate_tokens
+from carepath.costs.cache import get_prompt_cache
+from carepath.costs.optimization import (
+    compact_tool_results,
+    deduplicate_evidence,
+    get_embedding_cache,
+)
+from carepath.costs.policy import ROLE_TASKS, RoutingPolicy
 from carepath.mcp.client import CarePathMCPClient, get_mcp_client
 from carepath.observability import current_correlation_id, span
 from carepath.tools import (
@@ -22,7 +30,11 @@ from carepath.tools import (
     save_draft_plan,
     search_policies,
 )
-from carepath.workflows.model import OllamaRoleClient, RoleModelClient, WorkflowModelError
+from carepath.workflows.model import (
+    RoleModelClient,
+    WorkflowModelError,
+    configured_role_client,
+)
 from carepath.workflows.prompts import ROLE_PROMPTS
 from carepath.workflows.schemas import (
     CoordinatorPlan,
@@ -243,10 +255,77 @@ def build_workflow(
     mcp_client: CarePathMCPClient | None = None,
 ):
     mcp_client = mcp_client or get_mcp_client()
+    routing_policy = RoutingPolicy(
+        flash_lite_model=settings.COST_FLASH_LITE_MODEL,
+        stronger_model=settings.COST_STRONGER_MODEL,
+    )
+    workflow_budget = WorkflowBudget(
+        max_model_calls=settings.COST_WORKFLOW_MAX_MODEL_CALLS,
+        max_total_tokens=settings.COST_WORKFLOW_MAX_TOTAL_TOKENS,
+        max_estimated_cost_usd=settings.COST_WORKFLOW_MAX_USD,
+    )
+    prompt_cache = get_prompt_cache()
 
-    def model_call(*, role: str, **kwargs):
-        with span("model call", run_type="llm", metadata={"role": role}) as model_span:
-            result = model_client.generate(role=role, **kwargs)
+    def model_call(*, state: WorkflowState, role: str, **kwargs):
+        output_model = kwargs["output_model"]
+        cache_key = prompt_cache.key(
+            role=f"{type(model_client).__name__}:{id(model_client)}:{role}",
+            system_prompt=kwargs["system_prompt"],
+            user_prompt=kwargs["user_prompt"],
+            schema=output_model.model_json_schema(),
+        )
+        cached = prompt_cache.get(cache_key)
+        decision = routing_policy.route(
+            ROLE_TASKS[role], identical_cache_hit=cached is not None
+        )
+        usages = state.get("token_usage_history", [])
+        estimated_input = estimate_tokens(kwargs["system_prompt"], kwargs["user_prompt"])
+        budget_estimate = workflow_budget.check(
+            prior_calls=sum(not item.get("cache_hit", False) for item in usages),
+            prior_tokens=sum(item.get("total_tokens", 0) for item in usages),
+            prior_cost_usd=sum(
+                max(
+                    item.get("estimated_cost_usd", 0),
+                    item.get("budget_estimate_usd", 0),
+                )
+                for item in usages
+            ),
+            estimated_input_tokens=estimated_input,
+            decision=decision,
+            flash_input_per_million=settings.COST_FLASH_INPUT_PER_MILLION,
+            strong_input_per_million=settings.COST_STRONG_INPUT_PER_MILLION,
+        )
+        with span(
+            "model call",
+            run_type="llm",
+            metadata={"role": role, **decision.as_dict()},
+        ) as model_span:
+            if cached is not None:
+                usage = cached.usage.model_copy(
+                    update={
+                        "model": "cache/identical-result",
+                        "prompt_tokens": 0,
+                        "completion_tokens": 0,
+                        "total_tokens": 0,
+                        "estimated_cost_usd": 0,
+                        "route_target": decision.target.value,
+                        "cache_hit": True,
+                        "budget_estimate_usd": 0,
+                    }
+                )
+                result = cached.model_copy(update={"model": usage.model, "usage": usage})
+            else:
+                result = model_client.generate(role=role, **kwargs)
+                usage = result.usage.model_copy(
+                    update={
+                        "route_target": decision.target.value,
+                        "cache_hit": False,
+                        "reasoning_enabled": False,
+                        "budget_estimate_usd": budget_estimate,
+                    }
+                )
+                result = result.model_copy(update={"usage": usage})
+                prompt_cache.put(cache_key, result)
             model_span.set(
                 role=role,
                 model=result.model,
@@ -255,11 +334,16 @@ def build_workflow(
                 total_tokens=result.usage.total_tokens,
                 estimated_cost_usd=result.usage.estimated_cost_usd,
                 time_to_first_token_ms=result.usage.time_to_first_token_ms,
+                route_target=decision.target.value,
+                cache_hit=result.usage.cache_hit,
+                budget_estimate_usd=result.usage.budget_estimate_usd,
+                reasoning_enabled=False,
             )
             return result
 
     def coordinator_node(state: WorkflowState) -> dict:
         result = model_call(
+            state=state,
             role="coordinator",
             system_prompt=ROLE_PROMPTS["coordinator"],
             user_prompt=json.dumps(
@@ -284,11 +368,19 @@ def build_workflow(
         )
         query = state["coordinator_plan"]["retrieval_query"]
         cache_hit = retrieval_cache_is_warm()
+        embedding_cache = get_embedding_cache()
+        prior_embedding_hits = embedding_cache.hits
+        embedding_cache.embed(query)
         with span(
             "retrieve", run_type="retriever", metadata={"cache_hit": cache_hit}
         ) as retrieval_span:
-            tool_result = search_policies({"query": query, "top_k": 5}, context)
-            matches = tool_result.data["matches"] if tool_result.ok else []
+            tool_result = search_policies(
+                {"query": query, "top_k": settings.COST_MAX_RETRIEVED_CHUNKS}, context
+            )
+            matches = deduplicate_evidence(
+                tool_result.data["matches"] if tool_result.ok else [],
+                limit=settings.COST_MAX_RETRIEVED_CHUNKS,
+            )
             document_versions = []
             for match in matches:
                 version_match = re.search(r"\d{4}\.\d+", match["citation_key"])
@@ -304,16 +396,27 @@ def build_workflow(
                 result_count=len(matches),
                 document_versions=document_versions,
                 top_score=max((item["score"] for item in matches), default=0),
+                embedding_cache_hit=embedding_cache.hits > prior_embedding_hits,
+                retrieved_chunk_limit=settings.COST_MAX_RETRIEVED_CHUNKS,
+                deduplicated=True,
             )
         allowed = {match["citation_key"] for match in matches}
         result = model_call(
+            state=state,
             role="evidence_researcher",
             system_prompt=ROLE_PROMPTS["evidence_researcher"],
             user_prompt=json.dumps(
                 {
                     "approved_request": state["request"],
                     "coordinator_plan": state["coordinator_plan"],
-                    "policy_tool_result": tool_result.model_dump(mode="json"),
+                    "policy_tool_result": {
+                        "ok": tool_result.ok,
+                        "matches": matches,
+                        "error": (
+                            tool_result.error.model_dump(mode="json")
+                            if tool_result.error else None
+                        ),
+                    },
                     "allowed_citations": sorted(allowed),
                 },
                 indent=2,
@@ -325,7 +428,9 @@ def build_workflow(
         return {
             "evidence_research": output,
             "tool_trace": [{
-                "name": "search_policies", "arguments": {"query": query, "top_k": 5},
+                "name": "search_policies", "arguments": {
+                    "query": query, "top_k": settings.COST_MAX_RETRIEVED_CHUNKS
+                },
                 "ok": tool_result.ok,
             }],
             "retrieved_sources": sorted({match["document_id"] for match in matches}),
@@ -398,13 +503,14 @@ def build_workflow(
         }
         allowed = set(state["evidence_research"]["allowed_citations"])
         result = model_call(
+            state=state,
             role="care_operations",
             system_prompt=ROLE_PROMPTS["care_operations"],
             user_prompt=json.dumps(
                 {
                     "approved_request": state["request"],
                     "approved_evidence": state["evidence_research"],
-                    "typed_tool_results": tool_results,
+                    "typed_tool_results": compact_tool_results(tool_results),
                     "allowed_citations": sorted(allowed),
                 },
                 indent=2,
@@ -425,6 +531,7 @@ def build_workflow(
         confirmed_context = confirmed_patient_context(state["clinical_tool_results"])
         with span("safety review", metadata={"role": "safety_reviewer"}):
             result = model_call(
+                state=state,
                 role="safety_reviewer",
                 system_prompt=ROLE_PROMPTS["safety_reviewer"],
                 user_prompt=json.dumps(
@@ -455,6 +562,7 @@ def build_workflow(
         correction_errors: list[str] = []
         for _attempt in range(2):
             result = model_call(
+                state=state,
                 role="final_coordinator",
                 system_prompt=ROLE_PROMPTS["final_coordinator"],
                 user_prompt=json.dumps(
@@ -574,7 +682,7 @@ def get_workflow_graph():
     connection = sqlite3.connect(checkpoint_path, check_same_thread=False)
     saver = SqliteSaver(connection)
     saver.setup()
-    return build_workflow(saver, OllamaRoleClient(), get_mcp_client())
+    return build_workflow(saver, configured_role_client(), get_mcp_client())
 
 
 def initial_workflow_state(

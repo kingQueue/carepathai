@@ -119,3 +119,4 @@ class EvaluationReport(StrictModel):
     aggregate: dict[str, float | int | None]
     cases: list[CaseResult]
     manual_review_queue: list[dict[str, Any]] = Field(default_factory=list)
+    cost_plan: dict[str, Any] = Field(default_factory=dict)

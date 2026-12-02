@@ -35,6 +35,10 @@ class ModelUsage(StrictModel):
     time_to_first_token_ms: float | None = Field(default=None, ge=0)
     latency_ms: float | None = Field(default=None, ge=0)
     estimated_cost_usd: float = Field(default=0, ge=0)
+    route_target: str = "unrouted"
+    cache_hit: bool = False
+    reasoning_enabled: bool = False
+    budget_estimate_usd: float = Field(default=0, ge=0)
 
 
 class CoordinatorPlan(StrictModel):

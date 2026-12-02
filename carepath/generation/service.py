@@ -30,8 +30,10 @@ import urllib.request
 import uuid
 from typing import Any
 
+from django.conf import settings
 from pydantic import ValidationError
 
+from carepath.costs.optimization import deduplicate_evidence, get_embedding_cache
 from carepath.generation.schemas import (
     GenerationOutput,
     GenerationRequest,
@@ -278,7 +280,11 @@ def run_grounded_generation(request: GenerationRequest) -> GenerationResponse:
 
     # 1. Retrieval
     engine = get_retrieval_engine()
-    results = engine.search(query=request.query, top_k=request.top_k)
+    get_embedding_cache().embed(request.query)
+    results = engine.search(
+        query=request.query,
+        top_k=min(request.top_k, settings.COST_MAX_RETRIEVED_CHUNKS),
+    )
 
     passages = [
         {
@@ -290,6 +296,9 @@ def run_grounded_generation(request: GenerationRequest) -> GenerationResponse:
         }
         for r in results
     ]
+    passages = deduplicate_evidence(
+        passages, limit=settings.COST_MAX_RETRIEVED_CHUNKS
+    )
     # Multiple chunks can share one section-level citation. Keep the public
     # allow-list stable and concise without discarding any retrieved passage.
     citation_keys = list(dict.fromkeys(p["citation_key"] for p in passages))

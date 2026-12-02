@@ -8,6 +8,7 @@ import urllib.request
 from typing import Protocol, TypeVar
 from urllib.parse import urlparse
 
+from django.conf import settings
 from pydantic import BaseModel, ValidationError
 
 from carepath.workflows.schemas import ModelUsage, RoleCallResult
@@ -166,3 +167,111 @@ class OllamaRoleClient:
         raise WorkflowModelError(
             f"{role} failed to return valid grounded JSON after 2 attempts: {last_error}"
         )
+
+
+class GeminiRoleClient:
+    """Low-cost production client for structured Flash-Lite workflow roles."""
+
+    def __init__(self, *, model: str | None = None, api_key: str | None = None):
+        self.model = model or settings.COST_FLASH_LITE_MODEL
+        self.api_key = api_key or os.environ.get("GEMINI_API_KEY", "").strip()
+        self.context_window = 1_000_000
+        if not self.api_key:
+            raise WorkflowModelError("GEMINI_API_KEY is required for the Gemini workflow route.")
+
+    def generate(
+        self,
+        *,
+        role: str,
+        system_prompt: str,
+        user_prompt: str,
+        output_model: type[OutputT],
+        allowed_citations: set[str] | None = None,
+    ) -> RoleCallResult:
+        prompt = user_prompt
+        last_error = ""
+        for _attempt in range(2):
+            body = {
+                "systemInstruction": {"parts": [{"text": system_prompt}]},
+                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": {
+                    "temperature": 0,
+                    "maxOutputTokens": 1800,
+                    "responseMimeType": "application/json",
+                    "responseJsonSchema": output_model.model_json_schema(),
+                    "thinkingConfig": {"thinkingBudget": 0},
+                },
+            }
+            url = (
+                "https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{self.model}:generateContent?key={self.api_key}"
+            )
+            request = urllib.request.Request(
+                url,
+                data=json.dumps(body).encode(),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            started = time.perf_counter()
+            try:
+                with urllib.request.urlopen(request, timeout=60) as response:
+                    payload = json.loads(response.read().decode())
+            except urllib.error.HTTPError as exc:
+                details = exc.read().decode(errors="replace")
+                raise WorkflowModelError(
+                    f"Gemini returned HTTP {exc.code}: {details}"
+                ) from exc
+            except (urllib.error.URLError, TimeoutError) as exc:
+                raise WorkflowModelError(f"Gemini workflow call failed: {exc}") from exc
+            completed = time.perf_counter()
+            try:
+                raw = payload["candidates"][0]["content"]["parts"][0]["text"]
+                parsed_output = output_model.model_validate_json(raw)
+            except (KeyError, IndexError, ValidationError) as exc:
+                last_error = f"Invalid structured output: {exc}"
+                prompt += "\nReturn only JSON matching the provided schema exactly."
+                continue
+            if allowed_citations is not None:
+                returned = set(_collect_citations(parsed_output.model_dump(mode="json")))
+                unknown = returned - allowed_citations
+                if unknown:
+                    last_error = f"Unknown citations: {sorted(unknown)}"
+                    prompt += f"\nUse only these citations: {sorted(allowed_citations)}"
+                    continue
+            metadata = payload.get("usageMetadata", {})
+            prompt_tokens = int(metadata.get("promptTokenCount", 0))
+            completion_tokens = int(metadata.get("candidatesTokenCount", 0))
+            estimated_cost = (
+                prompt_tokens / 1_000_000 * settings.COST_FLASH_INPUT_PER_MILLION
+                + completion_tokens / 1_000_000 * settings.COST_FLASH_OUTPUT_PER_MILLION
+            )
+            usage = ModelUsage(
+                role=role,
+                model=self.model,
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                total_tokens=prompt_tokens + completion_tokens,
+                context_window=self.context_window,
+                time_to_first_token_ms=None,
+                latency_ms=(completed - started) * 1000,
+                estimated_cost_usd=estimated_cost,
+                reasoning_enabled=False,
+            )
+            return RoleCallResult(
+                role=role,
+                model=self.model,
+                output=parsed_output.model_dump(mode="json"),
+                usage=usage,
+            )
+        raise WorkflowModelError(
+            f"{role} failed to return grounded JSON after 2 attempts: {last_error}"
+        )
+
+
+def configured_role_client() -> RoleModelClient:
+    provider = os.environ.get("MODEL_PROVIDER", "ollama").strip().lower()
+    if provider == "gemini":
+        return GeminiRoleClient()
+    if provider == "ollama":
+        return OllamaRoleClient()
+    raise WorkflowModelError("Workflow MODEL_PROVIDER must be 'ollama' or 'gemini'.")

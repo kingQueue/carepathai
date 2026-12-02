@@ -8,6 +8,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from carepath.costs.policy import CostLimitExceeded
 from carepath.fhir.importer import ingest_fhir_payload
 from carepath.fhir.validator import FHIRValidationError, FHIRValidator
 from carepath.generation.schemas import GenerationRequest
@@ -17,7 +18,10 @@ from carepath.mcp.client import MCPClientConnectionError, get_mcp_client
 from carepath.models import DischargePlan, Patient, WorkflowRun
 from carepath.security.audit import record_audit
 from carepath.security.authorization import (
-    AuthenticationError, AuthorizationError, authenticate_request, require_patient_access,
+    AuthenticationError,
+    AuthorizationError,
+    authenticate_request,
+    require_patient_access,
 )
 from carepath.security.prompt_injection import scan_untrusted_document
 from carepath.serializers import (
@@ -357,6 +361,17 @@ def workflow_resume(request, workflow_id):
                 }
             },
             status=status.HTTP_502_BAD_GATEWAY,
+        )
+    except CostLimitExceeded as exc:
+        return Response(
+            {
+                "error": {
+                    "status": 429,
+                    "code": "workflow_cost_budget_exceeded",
+                    "detail": str(exc),
+                }
+            },
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
         )
     return Response(serialize_workflow(run))
 
