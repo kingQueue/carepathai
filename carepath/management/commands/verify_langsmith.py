@@ -1,7 +1,9 @@
 import json
+import time
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
+from langsmith.utils import LangSmithNotFoundError
 
 from carepath.observability import correlation_context, span
 from carepath.observability.tracing import get_langsmith_client
@@ -24,7 +26,18 @@ class Command(BaseCommand):
         client = get_langsmith_client()
         assert client is not None
         client.flush()
-        remote = client.read_run(root.span_id, load_child_runs=True)
+        remote = None
+        for attempt in range(10):
+            try:
+                remote = client.read_run(root.span_id, load_child_runs=True)
+                break
+            except LangSmithNotFoundError:
+                if attempt == 9:
+                    raise CommandError(
+                        "LangSmith trace ingestion did not complete within 10 seconds."
+                    )
+                time.sleep(1)
+        assert remote is not None
         result = {
             "verified": str(remote.id) == str(root.span_id),
             "project": settings.LANGSMITH_PROJECT,
