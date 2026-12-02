@@ -27,6 +27,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "carepath.observability.middleware.CorrelationTracingMiddleware",
     "carepath.middleware.SyntheticDataBannerMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -120,3 +121,14 @@ LOGGING = {
         "carepath": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
+
+# Stage 12: traces are always retained locally for the dashboard. They are additionally sent to
+# LangSmith only when both LANGSMITH_TRACING=true and LANGSMITH_API_KEY are configured.
+LANGSMITH_TRACING = env.bool("LANGSMITH_TRACING", default=False)
+LANGSMITH_API_KEY = env("LANGSMITH_API_KEY", default="")
+LANGSMITH_PROJECT = env("LANGSMITH_PROJECT", default="carepath-stage12")
+LANGSMITH_ENDPOINT = env("LANGSMITH_ENDPOINT", default="https://api.smith.langchain.com")
+OBSERVABILITY_INJECT_DELAY_STEP = env("OBSERVABILITY_INJECT_DELAY_STEP", default="")
+OBSERVABILITY_INJECT_DELAY_SECONDS = env.float(
+    "OBSERVABILITY_INJECT_DELAY_SECONDS", default=2.0
+)

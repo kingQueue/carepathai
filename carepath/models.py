@@ -91,6 +91,7 @@ class WorkflowRun(models.Model):
         ERROR = "error", "Error"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    correlation_id = models.UUIDField(default=uuid.uuid4, db_index=True, editable=False)
     thread_id = models.CharField(max_length=128, unique=True)
     actor_id = models.CharField(max_length=150)
     patient_id = models.CharField(max_length=64)
@@ -126,3 +127,36 @@ class AuditEvent(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class ObservabilitySpan(models.Model):
+    class Status(models.TextChoices):
+        RUNNING = "running", "Running"
+        SUCCESS = "success", "Success"
+        ERROR = "error", "Error"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    correlation_id = models.UUIDField(db_index=True)
+    workflow_id = models.UUIDField(null=True, blank=True, db_index=True)
+    parent_span_id = models.UUIDField(null=True, blank=True, db_index=True)
+    name = models.CharField(max_length=100, db_index=True)
+    run_type = models.CharField(max_length=30, default="chain")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.RUNNING)
+    started_at = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True, blank=True)
+    duration_ms = models.FloatField(default=0)
+    metadata = models.JSONField(default=dict, blank=True)
+    error_type = models.CharField(max_length=150, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-started_at"]
+        indexes = [
+            models.Index(
+                fields=["name", "status"], name="carepath_ob_name_3e3203_idx"
+            ),
+            models.Index(
+                fields=["correlation_id", "started_at"],
+                name="carepath_ob_correla_a5bfa8_idx",
+            ),
+        ]

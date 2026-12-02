@@ -20,7 +20,8 @@
     "stage_8": "LangGraph multi-role workflow with persistent editable interrupts",
     "stage_9": "MCP boundary for reusable patient, formulary, and scheduling integrations",
     "stage_10": "Application-enforced RBAC, patient scope, audit, injection filtering, and write confirmation",
-    "stage_11": "Versioned deterministic-first evaluation with optional local-Gemma judging"
+    "stage_11": "Versioned deterministic-first evaluation with optional local-Gemma judging",
+    "stage_12": "Correlated local and LangSmith spans with metrics dashboard and trace diagnosis"
   },
   "interfaces": {
     "web_form": {
@@ -129,6 +130,13 @@
         "runner.py": "Zero-cost baseline and no-write live LangGraph evaluator",
         "judge.py": "Optional local-Gemma semantic source-faithfulness judge"
       },
+      "observability": {
+        "tracing.py": "Correlation context, local spans, and optional LangSmith mirroring",
+        "middleware.py": "HTTP correlation recovery and root request spans",
+        "metrics.py": "Dashboard aggregations for reliability, latency, tokens, cost, cache, retries, and retrieval quality",
+        "diagnostics.py": "Slow-leaf diagnosis from persisted trace structure",
+        "views.py": "Dashboard and trace-detail JSON endpoints"
+      },
       "templates": {
         "carepath/generate_form.html": "Prefilled browser form and JSON result viewer",
         "carepath/workflow.html": "Stage 9 workflow and MCP telemetry interface",
@@ -136,7 +144,10 @@
       },
       "management": {
         "commands/seed_synthetic.py": "Idempotent synthetic database seeding",
-        "commands/evaluate_stage11.py": "Versioned evaluation runner and JSON report command"
+        "commands/evaluate_stage11.py": "Versioned evaluation runner and JSON report command",
+        "commands/verify_langsmith.py": "LangSmith nested-span write/read verification",
+        "commands/diagnose_stage12.py": "Correlation trace latency diagnosis",
+        "commands/run_stage12_delay_demo.py": "Two-second retrieval-delay trace demonstration"
       },
       "migrations": "Django database schema history"
     },
@@ -175,7 +186,8 @@
           ,"test_workflow.py": "Stage 8 pause, edit, resume, role isolation, token usage, safety, and API tests"
           ,"test_mcp.py": "Stage 9 discovery, typing, authentication, timeout, error, trace, reconnect, and API tests",
           "test_security.py": "Stage 10 authorization, injection, redaction, escaping, and attack tests",
-          "test_evaluation.py": "Stage 11 metric, dataset, runner, report, cost, and retrieval regression tests"
+          "test_evaluation.py": "Stage 11 metric, dataset, runner, report, cost, and retrieval regression tests",
+          "test_observability.py": "Stage 12 hierarchy, correlation, dashboard, LangSmith, latency, and delay diagnosis tests"
     },
     "project_files": {
       "manage.py": "Django command entry point",
@@ -275,5 +287,16 @@
     "streaming_ttft_measured": true,
     "local_model_cost_usd": 0,
     "runtime_reports_git_ignored": true
+  },
+  "stage_12_observability": {
+    "correlation_header": "X-Correlation-ID",
+    "local_span_store": "carepath.ObservabilitySpan",
+    "langsmith_project": "carepath-stage12",
+    "langsmith_export_requires_api_key": true,
+    "named_spans": ["HTTP request", "workflow", "retrieve", "model call", "medication tool", "scheduling tool", "safety review", "persistence"],
+    "dashboard": "/observability",
+    "metrics_api": "/api/v1/observability/summary",
+    "two_second_delay_diagnosed_by_trace": true,
+    "patient_content_exported": false
   }
 }

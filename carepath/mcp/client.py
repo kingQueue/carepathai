@@ -65,6 +65,7 @@ class CarePathMCPClient:
             "carepath.request_id": context.request_id,
             "carepath.trace_id": trace_id,
             "carepath.authorized_patient_ids": sorted(context.authorized_patient_ids),
+            "carepath.correlation_id": context.correlation_id,
         }
 
     async def _with_reconnect(self, operation: Callable[[Client], Awaitable[Any]]):

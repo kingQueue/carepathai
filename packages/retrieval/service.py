@@ -5,6 +5,10 @@ from packages.retrieval.engine import BM25Engine
 _ENGINE_CACHE: BM25Engine | None = None
 
 
+def retrieval_cache_is_warm() -> bool:
+    return _ENGINE_CACHE is not None
+
+
 def get_retrieval_engine(index_path: Path | None = None, reload: bool = False) -> BM25Engine:
     """Returns a cached, in-memory BM25Engine instance for sub-millisecond search queries."""
     global _ENGINE_CACHE

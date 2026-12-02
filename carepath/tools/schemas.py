@@ -18,6 +18,7 @@ class ToolContext(StrictModel):
     request_id: str = Field(min_length=8, max_length=128)
     confirmed_actions: frozenset[str] = Field(default_factory=frozenset)
     authorized_patient_ids: frozenset[str] = Field(default_factory=frozenset)
+    correlation_id: str | None = Field(default=None, max_length=64)
 
 
 class ToolFailure(StrictModel):

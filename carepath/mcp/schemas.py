@@ -18,6 +18,7 @@ class MCPRequestMetadata(StrictModel):
     request_id: str = Field(min_length=8, max_length=128)
     trace_id: str = Field(min_length=8, max_length=128)
     authorized_patient_ids: list[str] = Field(default_factory=list)
+    correlation_id: str | None = Field(default=None, max_length=64)
 
 
 class MCPToolEnvelope[ResultT: BaseModel](BaseModel):

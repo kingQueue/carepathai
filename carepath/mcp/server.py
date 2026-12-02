@@ -35,7 +35,13 @@ AUTH_META = {
     "required": True,
     "scheme": "carepath-shared-token-demo",
     "production_replacement": "OAuth 2.1 bearer token verifier or workload identity",
-    "metadata_keys": ["carepath.auth_token", "carepath.actor_id", "carepath.roles", "carepath.authorized_patient_ids"],
+    "metadata_keys": [
+        "carepath.auth_token",
+        "carepath.actor_id",
+        "carepath.roles",
+        "carepath.authorized_patient_ids",
+        "carepath.correlation_id",
+    ],
 }
 TRACE_META = {"request_key": "carepath.trace_id", "response_key": "trace_id"}
 
@@ -60,6 +66,7 @@ def _metadata(ctx: Context) -> MCPRequestMetadata:
         "request_id": raw_meta.get("carepath.request_id", ""),
         "trace_id": raw_meta.get("carepath.trace_id", ""),
         "authorized_patient_ids": raw_meta.get("carepath.authorized_patient_ids", []),
+        "correlation_id": raw_meta.get("carepath.correlation_id"),
     }
     try:
         metadata = MCPRequestMetadata.model_validate(mapped)
@@ -99,6 +106,7 @@ async def _execute[ResultT: BaseModel](
         roles=frozenset(metadata.roles),
         request_id=metadata.request_id,
         authorized_patient_ids=frozenset(metadata.authorized_patient_ids),
+        correlation_id=metadata.correlation_id,
     )
     result = await sync_to_async(call_tool, thread_sensitive=True)(
         tool_name, payload, trusted_context
@@ -111,6 +119,7 @@ async def _execute[ResultT: BaseModel](
                 "trace_id": metadata.trace_id,
                 "request_id": metadata.request_id,
                 "actor_id": metadata.actor_id,
+                "correlation_id": metadata.correlation_id,
                 "ok": result.ok,
                 "duration_ms": round((time.perf_counter() - started) * 1000, 3),
                 "error_code": result.error.code if result.error else None,

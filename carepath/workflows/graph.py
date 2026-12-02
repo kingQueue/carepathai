@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import operator
 import os
+import re
 import sqlite3
 from datetime import date, timedelta
 from functools import lru_cache
@@ -15,6 +16,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from carepath.mcp.client import CarePathMCPClient, get_mcp_client
+from carepath.observability import current_correlation_id, span
 from carepath.tools import (
     ToolContext,
     save_draft_plan,
@@ -31,6 +33,7 @@ from carepath.workflows.schemas import (
     ReviewDecision,
     SafetyReview,
 )
+from packages.retrieval.service import retrieval_cache_is_warm
 
 
 class WorkflowState(TypedDict, total=False):
@@ -241,8 +244,22 @@ def build_workflow(
 ):
     mcp_client = mcp_client or get_mcp_client()
 
+    def model_call(*, role: str, **kwargs):
+        with span("model call", run_type="llm", metadata={"role": role}) as model_span:
+            result = model_client.generate(role=role, **kwargs)
+            model_span.set(
+                role=role,
+                model=result.model,
+                input_tokens=result.usage.prompt_tokens,
+                output_tokens=result.usage.completion_tokens,
+                total_tokens=result.usage.total_tokens,
+                estimated_cost_usd=result.usage.estimated_cost_usd,
+                time_to_first_token_ms=result.usage.time_to_first_token_ms,
+            )
+            return result
+
     def coordinator_node(state: WorkflowState) -> dict:
-        result = model_client.generate(
+        result = model_call(
             role="coordinator",
             system_prompt=ROLE_PROMPTS["coordinator"],
             user_prompt=json.dumps(
@@ -263,12 +280,33 @@ def build_workflow(
             roles=frozenset(state["actor_roles"]),
             request_id=state["workflow_id"],
             authorized_patient_ids=frozenset({state["patient_id"]}),
+            correlation_id=str(current_correlation_id()),
         )
         query = state["coordinator_plan"]["retrieval_query"]
-        tool_result = search_policies({"query": query, "top_k": 5}, context)
-        matches = tool_result.data["matches"] if tool_result.ok else []
+        cache_hit = retrieval_cache_is_warm()
+        with span(
+            "retrieve", run_type="retriever", metadata={"cache_hit": cache_hit}
+        ) as retrieval_span:
+            tool_result = search_policies({"query": query, "top_k": 5}, context)
+            matches = tool_result.data["matches"] if tool_result.ok else []
+            document_versions = []
+            for match in matches:
+                version_match = re.search(r"\d{4}\.\d+", match["citation_key"])
+                document_versions.append(
+                    {
+                        "document_id": match["document_id"],
+                        "version": version_match.group(0) if version_match else "unknown",
+                        "score": match["score"],
+                    }
+                )
+            retrieval_span.set(
+                ok=tool_result.ok,
+                result_count=len(matches),
+                document_versions=document_versions,
+                top_score=max((item["score"] for item in matches), default=0),
+            )
         allowed = {match["citation_key"] for match in matches}
-        result = model_client.generate(
+        result = model_call(
             role="evidence_researcher",
             system_prompt=ROLE_PROMPTS["evidence_researcher"],
             user_prompt=json.dumps(
@@ -301,13 +339,25 @@ def build_workflow(
             roles=frozenset(state["actor_roles"]),
             request_id=state["workflow_id"],
             authorized_patient_ids=frozenset({state["patient_id"]}),
+            correlation_id=str(current_correlation_id()),
         )
         discovery = mcp_client.discover(context)
         mcp_history: list[dict] = []
         tool_trace: list[dict] = []
 
         def mcp_call(tool_name: str, arguments: dict) -> object:
-            outcome = mcp_client.call(tool_name, arguments, context)
+            span_name = {
+                "check_medication_allergies": "medication tool",
+                "list_required_followups": "scheduling tool",
+                "find_available_appointments": "scheduling tool",
+            }.get(tool_name, "patient tool")
+            with span(span_name, run_type="tool", metadata={"tool_name": tool_name}) as tool_span:
+                outcome = mcp_client.call(tool_name, arguments, context)
+                tool_span.set(
+                    ok=outcome.result.ok,
+                    retry_count=max(outcome.result.attempts - 1, 0),
+                    transport=outcome.telemetry.transport,
+                )
             mcp_history.append(outcome.telemetry.model_dump(mode="json"))
             tool_trace.append({"name": tool_name, "arguments": arguments, "ok": outcome.result.ok})
             return outcome.result
@@ -347,7 +397,7 @@ def build_workflow(
             "appointment_availability": availability_results,
         }
         allowed = set(state["evidence_research"]["allowed_citations"])
-        result = model_client.generate(
+        result = model_call(
             role="care_operations",
             system_prompt=ROLE_PROMPTS["care_operations"],
             user_prompt=json.dumps(
@@ -373,25 +423,27 @@ def build_workflow(
 
     def safety_node(state: WorkflowState) -> dict:
         confirmed_context = confirmed_patient_context(state["clinical_tool_results"])
-        result = model_client.generate(
-            role="safety_reviewer",
-            system_prompt=ROLE_PROMPTS["safety_reviewer"],
-            user_prompt=json.dumps(
-                {
-                    "approved_request": state["request"],
-                    "approved_evidence": state["evidence_research"],
-                    "approved_operations_plan": state["operations_plan"],
-                    "confirmed_patient_context": confirmed_context,
-                    "instruction": (
-                        "Identify issues and required corrections only. Successful typed tool "
-                        "results in confirmed_patient_context are authoritative patient facts "
-                        "and override patient-data gaps claimed by policy-only evidence research."
-                    ),
-                },
-                indent=2,
-            ),
-            output_model=SafetyReview,
-        )
+        with span("safety review", metadata={"role": "safety_reviewer"}):
+            result = model_call(
+                role="safety_reviewer",
+                system_prompt=ROLE_PROMPTS["safety_reviewer"],
+                user_prompt=json.dumps(
+                    {
+                        "approved_request": state["request"],
+                        "approved_evidence": state["evidence_research"],
+                        "approved_operations_plan": state["operations_plan"],
+                        "confirmed_patient_context": confirmed_context,
+                        "instruction": (
+                            "Identify issues and required corrections only. Successful typed "
+                            "tool results in confirmed_patient_context are authoritative patient "
+                            "facts and override patient-data gaps claimed by policy-only evidence "
+                            "research."
+                        ),
+                    },
+                    indent=2,
+                ),
+                output_model=SafetyReview,
+            )
         return {"safety_review": result.output, **_model_update(result)}
 
     def final_node(state: WorkflowState) -> dict:
@@ -402,7 +454,7 @@ def build_workflow(
         total_completion_tokens = 0
         correction_errors: list[str] = []
         for _attempt in range(2):
-            result = model_client.generate(
+            result = model_call(
                 role="final_coordinator",
                 system_prompt=ROLE_PROMPTS["final_coordinator"],
                 user_prompt=json.dumps(
@@ -457,18 +509,23 @@ def build_workflow(
             request_id=state["workflow_id"],
             confirmed_actions=frozenset({"save_draft_plan"}),
             authorized_patient_ids=frozenset({state["patient_id"]}),
+            correlation_id=str(current_correlation_id()),
         )
-        result = save_draft_plan(
-            {
-                "patient_id": state["patient_id"],
-                "idempotency_key": f"workflow:{state['workflow_id']}:final-draft",
-                "plan": {
-                    "request_text": state["request"],
-                    **state["final_plan"],
+        with span(
+            "persistence", metadata={"operation": "save_draft_plan"}
+        ) as persistence_span:
+            result = save_draft_plan(
+                {
+                    "patient_id": state["patient_id"],
+                    "idempotency_key": f"workflow:{state['workflow_id']}:final-draft",
+                    "plan": {
+                        "request_text": state["request"],
+                        **state["final_plan"],
+                    },
                 },
-            },
-            context,
-        )
+                context,
+            )
+            persistence_span.set(ok=result.ok)
         if not result.ok:
             return {
                 "status": "error",

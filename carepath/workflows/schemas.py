@@ -105,6 +105,7 @@ class RoleCallResult(StrictModel):
 
 class WorkflowResponse(StrictModel):
     id: str
+    correlation_id: str
     status: str
     patient_id: str
     request: str

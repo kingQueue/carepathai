@@ -1,6 +1,7 @@
 from django.urls import path
 
 from carepath import views
+from carepath.observability import views as observability_views
 
 urlpatterns = [
     path("health", views.health, name="health"),
@@ -26,6 +27,11 @@ urlpatterns = [
     path("search", views.search_view, name="search"),
     path("generate", views.generate_view, name="generate"),
     path("security/documents/inspect", views.document_security_inspect, name="document-security-inspect"),
+    path(
+        "observability/summary",
+        observability_views.summary_api,
+        name="observability-summary",
+    ),
     path("workflows", views.workflow_collection, name="workflow-collection"),
     path("workflows/<uuid:workflow_id>", views.workflow_detail, name="workflow-detail"),
     path(

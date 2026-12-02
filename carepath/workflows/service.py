@@ -3,7 +3,8 @@ from __future__ import annotations
 from django.db import transaction
 from langgraph.types import Command
 
-from carepath.models import AuditEvent, Patient, WorkflowRun
+from carepath.models import AuditEvent, WorkflowRun
+from carepath.observability import current_correlation_id, span, workflow_context
 from carepath.security.audit import record_audit
 from carepath.workflows.graph import (
     get_workflow_graph,
@@ -45,29 +46,41 @@ def _project_graph_result(run: WorkflowRun, result: dict) -> WorkflowRun:
     else:
         run.status = state.get("status", WorkflowRun.Status.COMPLETED)
     run.error_message = "\n".join(state.get("errors", []))
-    run.save()
+    with span("persistence", metadata={"operation": "workflow_projection"}):
+        run.save()
     return run
 
 
-def create_workflow(*, patient_id: str, request: str, actor_id: str, actor_roles=frozenset({"clinician"})) -> WorkflowRun:
-    run = WorkflowRun.objects.create(
-        thread_id="pending",
-        actor_id=actor_id,
-        patient_id=patient_id,
-        request_text=request,
-        status=WorkflowRun.Status.RUNNING,
-    )
-    run.thread_id = str(run.id)
-    run.save(update_fields=["thread_id", "updated_at"])
-    state = initial_workflow_state(
-        workflow_id=str(run.id),
-        actor_id=actor_id,
-        patient_id=patient_id,
-        request=request,
-        actor_roles=frozenset(actor_roles),
-    )
-    result = get_workflow_graph().invoke(state, config=_config(run))
-    return _project_graph_result(run, result)
+def create_workflow(
+    *,
+    patient_id: str,
+    request: str,
+    actor_id: str,
+    actor_roles=frozenset({"clinician"}),
+) -> WorkflowRun:
+    with span("workflow", metadata={"operation": "create", "patient_id": patient_id}) as root:
+        with span("persistence", metadata={"operation": "workflow_create"}):
+            run = WorkflowRun.objects.create(
+                thread_id="pending",
+                correlation_id=current_correlation_id(),
+                actor_id=actor_id,
+                patient_id=patient_id,
+                request_text=request,
+                status=WorkflowRun.Status.RUNNING,
+            )
+            run.thread_id = str(run.id)
+            run.save(update_fields=["thread_id", "updated_at"])
+        root.set(workflow_id=str(run.id))
+        with workflow_context(run.id):
+            state = initial_workflow_state(
+                workflow_id=str(run.id),
+                actor_id=actor_id,
+                patient_id=patient_id,
+                request=request,
+                actor_roles=frozenset(actor_roles),
+            )
+            result = get_workflow_graph().invoke(state, config=_config(run))
+            return _project_graph_result(run, result)
 
 
 def resume_workflow(
@@ -75,6 +88,18 @@ def resume_workflow(
 ) -> WorkflowRun:
     if action != "continue":
         raise ValueError("Only the 'continue' action is supported.")
+
+    with workflow_context(run.id):
+        with span("workflow", metadata={"operation": "resume", "workflow_id": str(run.id)}):
+            return _resume_workflow(
+                run=run,
+                edited_value=edited_value,
+                action=action,
+                confirm_write=confirm_write,
+            )
+
+
+def _resume_workflow(*, run, edited_value, action, confirm_write):
 
     with transaction.atomic():
         locked = WorkflowRun.objects.select_for_update().get(pk=run.pk)
@@ -88,7 +113,9 @@ def resume_workflow(
             record_audit(event_type="workflow.patient_id_mutation", actor_id=locked.actor_id,
                          patient_id=locked.patient_id, outcome="denied", trace_id=str(locked.id),
                          reason="Patient identity is immutable after authorization.")
-            raise ValueError("Patient ID is immutable. Start a new authorized workflow to switch patients.")
+            raise ValueError(
+                "Patient ID is immutable. Start a new authorized workflow to switch patients."
+            )
         if checkpoint == "final_plan" and not confirm_write:
             record_audit(event_type="workflow.write_confirmation", actor_id=locked.actor_id,
                          patient_id=locked.patient_id, outcome="denied", trace_id=str(locked.id),
@@ -124,6 +151,7 @@ def serialize_workflow(run: WorkflowRun) -> dict:
     audit_events = AuditEvent.objects.filter(trace_id=str(run.id))[:20]
     return WorkflowResponse(
         id=str(run.id),
+        correlation_id=str(run.correlation_id),
         status=run.status,
         patient_id=run.patient_id,
         request=run.request_text,

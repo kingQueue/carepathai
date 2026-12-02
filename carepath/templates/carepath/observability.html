@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CarePath AI — Stage 12 Observability</title>
+  <style>
+    :root { --bg:#0d1117; --panel:#161b22; --line:#30363d; --text:#e6edf3;
+      --muted:#8b949e; --blue:#58a6ff; --green:#3fb950; --red:#f85149; --yellow:#d29922; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--text); background:var(--bg); font:14px/1.5 system-ui,sans-serif; }
+    header { padding:17px 28px; display:flex; align-items:center; gap:10px;
+      border-bottom:1px solid var(--line); background:var(--panel); }
+    h1,h2,h3 { margin:0; } h1 { font-size:18px; color:var(--blue); }
+    header a { margin-left:auto; color:var(--blue); text-decoration:none; }
+    .badge { border:1px solid var(--line); border-radius:99px; padding:3px 9px; color:var(--muted); }
+    .banner { background:#4d3900; border-bottom:1px solid #8a6700; padding:9px 28px; font-weight:700; }
+    main { max-width:1250px; margin:24px auto; padding:0 20px; display:grid; gap:18px; }
+    .metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px; }
+    .metric small { color:var(--muted); display:block; } .metric strong { font-size:24px; }
+    .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+    table { width:100%; border-collapse:collapse; margin-top:10px; }
+    th,td { padding:8px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+    th { color:var(--muted); } .ok { color:var(--green); } .error { color:var(--red); }
+    button { background:#238636; color:white; border:0; padding:6px 10px; border-radius:6px; cursor:pointer; }
+    pre { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--bg); border:1px solid var(--line);
+      padding:12px; border-radius:7px; max-height:450px; overflow:auto; }
+    .muted { color:var(--muted); }
+    @media(max-width:850px){ .metrics,.grid { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<header><h1>CarePath AI</h1><span class="badge">Stage 12</span>
+  <span class="badge">Local spans + LangSmith</span><a href="/workflow">Workflow →</a></header>
+<div class="banner">SYNTHETIC DATA ONLY — observability metadata is redacted before storage or export.</div>
+<main>
+  <section class="metrics">
+    <div class="card metric"><small>Successful workflows</small><strong id="successes">—</strong></div>
+    <div class="card metric"><small>Tokens / workflow</small><strong id="tokens">—</strong></div>
+    <div class="card metric"><small>Cost / success</small><strong id="cost">—</strong></div>
+    <div class="card metric"><small>Retrieval cache hit rate</small><strong id="cache">—</strong></div>
+  </section>
+  <section class="card"><h2>LangSmith export</h2><p id="langsmith" class="muted"></p>
+    <a id="langsmith-link" href="https://smith.langchain.com/" target="_blank" rel="noreferrer">Open LangSmith ↗</a></section>
+  <div class="grid">
+    <section class="card"><h2>Failure rate by step</h2><table><thead><tr><th>Step</th><th>Runs</th><th>Failures</th><th>Rate</th></tr></thead><tbody id="failures"></tbody></table></section>
+    <section class="card"><h2>P50 / P95 latency</h2><table><thead><tr><th>Step</th><th>P50</th><th>P95</th></tr></thead><tbody id="latency"></tbody></table></section>
+  </div>
+  <div class="grid">
+    <section class="card"><h2>Tool retries</h2><strong id="retries">—</strong><p class="muted">Medication and scheduling retries.</p></section>
+    <section class="card"><h2>Retrieval quality by document version</h2><table><thead><tr><th>Document</th><th>Version</th><th>Uses</th><th>Avg score</th></tr></thead><tbody id="retrieval"></tbody></table></section>
+  </div>
+  <section class="card"><h2>Recent correlation traces</h2><table><thead><tr><th>Correlation ID</th><th>Status</th><th>Spans</th><th>Slowest</th><th></th></tr></thead><tbody id="traces"></tbody></table></section>
+  <section class="card" id="detail-card" hidden><h2>Trace spans</h2><pre id="trace-detail"></pre></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const cell = (row, value, className="") => { const td=document.createElement("td");
+  td.textContent=String(value); td.className=className; row.appendChild(td); };
+const ms = value => value == null ? "—" : `${Number(value).toFixed(1)} ms`;
+async function loadTrace(id) { const response=await fetch(`/api/v1/observability/summary?correlation_id=${encodeURIComponent(id)}`);
+  const data=await response.json(); $("detail-card").hidden=false;
+  $("trace-detail").textContent=JSON.stringify(data,null,2); $("detail-card").scrollIntoView({behavior:"smooth"}); }
+async function load() {
+  const response=await fetch("/api/v1/observability/summary"); const data=await response.json();
+  $("successes").textContent=data.successful_workflows; $("tokens").textContent=Number(data.tokens_per_workflow.average).toFixed(0);
+  $("cost").textContent=`$${Number(data.cost_per_successful_workflow_usd).toFixed(4)}`;
+  $("cache").textContent=`${(100*data.cache_hit_rate).toFixed(1)}%`; $("retries").textContent=data.tool_retries;
+  $("langsmith").textContent=data.langsmith.enabled ? `Exporting to project ${data.langsmith.project}` :
+    `Local spans active. Set LANGSMITH_TRACING=true and LANGSMITH_API_KEY to export project ${data.langsmith.project}.`;
+  for (const item of data.failure_rate_by_step) { const row=document.createElement("tr"); cell(row,item.step);
+    cell(row,item.runs); cell(row,item.failures,item.failures?"error":"ok"); cell(row,`${(100*item.failure_rate).toFixed(1)}%`); $("failures").appendChild(row); }
+  for (const item of data.latency_by_step) { const row=document.createElement("tr"); cell(row,item.step); cell(row,ms(item.p50_ms)); cell(row,ms(item.p95_ms)); $("latency").appendChild(row); }
+  for (const item of data.retrieval_quality_by_document_version) { const row=document.createElement("tr");
+    cell(row,item.document_id); cell(row,item.version); cell(row,item.retrievals); cell(row,Number(item.average_score).toFixed(3)); $("retrieval").appendChild(row); }
+  for (const item of data.recent_traces) { const row=document.createElement("tr"); cell(row,item.correlation_id);
+    cell(row,item.status,item.status==="error"?"error":"ok"); cell(row,item.span_count); cell(row,`${item.slowest_step} · ${ms(item.slowest_ms)}`);
+    const td=document.createElement("td"), button=document.createElement("button"); button.textContent="Inspect";
+    button.addEventListener("click",()=>loadTrace(item.correlation_id)); td.appendChild(button); row.appendChild(td); $("traces").appendChild(row); }
+}
+load().catch(error => { $("langsmith").textContent=`Dashboard error: ${error}`; });
+</script>
+</body></html>

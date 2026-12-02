@@ -8,7 +8,14 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 from rest_framework.test import APIClient
 
-from carepath.models import Appointment, DischargePlan, Medication, Patient, WorkflowRun
+from carepath.models import (
+    Appointment,
+    DischargePlan,
+    Medication,
+    ObservabilitySpan,
+    Patient,
+    WorkflowRun,
+)
 from carepath.workflows.graph import (
     build_workflow,
     final_grounding_errors,
@@ -232,6 +239,15 @@ def test_full_workflow_pauses_after_every_reviewable_artifact(patient, workflow_
     plan = DischargePlan.objects.get(pk=snapshot["saved_plan_id"])
     assert plan.requires_human_review is True
     assert plan.status == DischargePlan.Status.DRAFT
+    span_names = set(ObservabilitySpan.objects.values_list("name", flat=True))
+    assert {
+        "retrieve",
+        "model call",
+        "medication tool",
+        "scheduling tool",
+        "safety review",
+        "persistence",
+    } <= span_names
 
 
 def test_json_checkpoint_can_be_edited(patient, workflow_graph):

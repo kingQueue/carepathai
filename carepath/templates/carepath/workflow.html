@@ -52,7 +52,7 @@
   <h1>CarePath AI</h1><span class="badge">Stage 10</span>
   <span class="badge">Human-in-the-loop</span><span class="badge">Local Gemma</span>
   <span class="badge">MCP tools</span>
-  <a href="/mcp/tools">Open MCP catalog →</a>
+  <a href="/observability">Observability dashboard →</a>
 </header>
 <main>
   <section id="start-card" class="card">
@@ -72,6 +72,7 @@
       <div class="metric"><small>Server-issued roles</small><strong id="security-roles"></strong></div>
       <div class="metric"><small>Patient authorization</small><strong id="security-patient"></strong></div>
       <div class="metric"><small>Write policy</small><strong id="security-write"></strong></div>
+      <div class="metric"><small>Correlation ID</small><strong id="correlation-id"></strong></div>
     </div>
     <details><summary>Recent audit events</summary><pre id="security-audit"></pre></details>
   </section>
@@ -185,6 +186,7 @@ function render(data) {
   byId("security-roles").textContent = (data.security?.roles || []).join(", ");
   byId("security-patient").textContent = data.security?.patient_access_verified ? "✓ verified; ID locked" : "pending";
   byId("security-write").textContent = data.security?.final_write_requires_confirmation ? "read-only default; confirmation required" : "pending";
+  byId("correlation-id").textContent = data.correlation_id || "pending";
   byId("security-audit").textContent = JSON.stringify(data.audit_events || [], null, 2);
   renderHistory(data.token_usage_history);
   renderMcp(data.checkpoint?.mcp_discovery || data.state?.mcp_discovery,
