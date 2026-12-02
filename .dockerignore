@@ -1,0 +1,14 @@
+.git
+.venv
+.uv-cache
+__pycache__
+*.pyc
+.env
+db.sqlite3
+workflow_checkpoints.sqlite*
+reports
+server*.log
+.pytest_cache
+.ruff_cache
+deploy/terraform/**/.terraform
+deploy/terraform/**/*.tfstate*

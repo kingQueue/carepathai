@@ -1,0 +1,72 @@
+param(
+  [Parameter(Mandatory = $true)][ValidateSet("cheap", "full")][string]$Pass,
+  [Parameter(Mandatory = $true)][string]$ProjectId,
+  [Parameter(Mandatory = $true)][string]$BillingAccount,
+  [string]$Region = "us-central1",
+  [string]$BudgetEmail = "",
+  [switch]$EnableDatabase
+)
+
+$ErrorActionPreference = "Stop"
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$bootstrap = Join-Path $repoRoot "deploy\terraform\bootstrap"
+$stack = Join-Path $repoRoot "deploy\terraform\$Pass"
+
+foreach ($command in @("gcloud", "terraform")) {
+  if (-not (Get-Command $command -ErrorAction SilentlyContinue)) {
+    throw "$command is required. Install it before running this script."
+  }
+}
+
+if (-not (gcloud auth application-default print-access-token 2>$null)) {
+  throw "Application Default Credentials are missing. Run: gcloud auth application-default login"
+}
+
+gcloud projects describe $ProjectId --format="value(projectId)" 2>$null | Out-Null
+if ($LASTEXITCODE -ne 0) {
+  gcloud projects create $ProjectId --name="CarePath AI"
+}
+$billingId = $BillingAccount -replace "^billingAccounts/", ""
+gcloud billing projects link $ProjectId --billing-account=$billingId | Out-Null
+gcloud config set project $ProjectId | Out-Null
+gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com `
+  --project=$ProjectId | Out-Null
+
+terraform "-chdir=$bootstrap" init -backend=false -input=false
+terraform "-chdir=$bootstrap" apply -input=false -auto-approve `
+  -var="project_id=$ProjectId" -var="region=$Region"
+$stateBucket = terraform "-chdir=$bootstrap" output -raw state_bucket
+terraform "-chdir=$bootstrap" init -input=false -migrate-state -force-copy `
+  -backend-config="bucket=$stateBucket" `
+  -backend-config="prefix=carepath/bootstrap"
+
+terraform "-chdir=$stack" init -input=false -reconfigure `
+  -backend-config="bucket=$stateBucket" `
+  -backend-config="prefix=carepath/$Pass"
+terraform "-chdir=$stack" fmt -check
+terraform "-chdir=$stack" validate
+
+$commonVars = @(
+  "-var=project_id=$ProjectId",
+  "-var=region=$Region",
+  "-var=billing_account=billingAccounts/$billingId"
+)
+if ($Pass -eq "full") {
+  $commonVars += "-var=budget_notification_email=$BudgetEmail"
+  $commonVars += "-var=enable_database=$($EnableDatabase.IsPresent.ToString().ToLowerInvariant())"
+}
+
+# Create only the API and image-repository foundation before the application image exists.
+terraform "-chdir=$stack" apply -input=false -auto-approve @commonVars `
+  -target=google_project_service.apis `
+  -target=google_artifact_registry_repository.containers
+
+$image = "$Region-docker.pkg.dev/$ProjectId/carepath/app:$((git -C $repoRoot rev-parse --short HEAD).Trim())"
+gcloud builds submit $repoRoot --tag $image --project $ProjectId
+terraform "-chdir=$stack" apply -input=false -auto-approve @commonVars -var="container_image=$image"
+
+if ($Pass -eq "full" -and $EnableDatabase) {
+  gcloud run jobs execute carepath-migrate --region=$Region --project=$ProjectId --wait
+}
+
+& (Join-Path $PSScriptRoot "verify-deployment.ps1") -Pass $Pass -StackPath $stack

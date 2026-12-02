@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CarePath AI — Stage 14 Deployment</title><style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#07111f;color:#e8eff7}body{margin:0}.banner{background:#3b2f0a;color:#ffe08a;padding:10px;text-align:center}header,main{max-width:1180px;margin:auto;padding:24px}header{border-bottom:1px solid #263c55;display:flex;justify-content:space-between}.badge{background:#153d5a;color:#8de1ff;padding:7px 12px;border-radius:999px;height:max-content}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}.card{background:#0d1b2b;border:1px solid #263c55;border-radius:14px;padding:18px;margin:16px 0}.good{color:#7bdfb9}.flow{white-space:pre-wrap;background:#06101d;border-radius:10px;padding:16px;font-family:ui-monospace,monospace;line-height:1.5}li{margin:7px 0}code{color:#8de1ff}a{color:#8de1ff}@media(max-width:650px){header{display:block}.grid{grid-template-columns:1fr}}
+</style></head><body><div class="banner">SYNTHETIC DATA ONLY — do not deploy real patient data in this portfolio environment.</div>
+<header><div><h1>CarePath AI</h1><p>Stage 14 — Google Cloud deployment</p></div><span class="badge">Scale to zero</span></header><main>
+<div class="grid"><section class="card"><h2>Pass 1: cheap</h2><p id="cheap-purpose"></p><p class="good">Minimum instances: <strong id="cheap-min"></strong></p><ul id="cheap-components"></ul></section>
+<section class="card"><h2>Pass 2: reference</h2><p id="full-purpose"></p><p class="good">Minimum instances: <strong id="full-min"></strong></p><ul id="full-components"></ul></section></div>
+<section class="card"><h2>Architecture</h2><div class="flow">Cloud Run frontend ──→ Cloud Run API ──→ Vertex AI Flash-Lite
+                                │
+                                ├──→ private MCP service
+                                ├──→ Cloud SQL PostgreSQL + pgvector (opt-in)
+                                └──→ Secret Manager
+
+Cloud Storage ──OBJECT_FINALIZE──→ Pub/Sub ──OIDC push──→ ingestion worker
+                                                        └──→ dead-letter topic
+
+All services ──→ Cloud Logging / Trace / Monitoring
+Terraform ──→ versioned GCS remote state
+Billing export ──→ budget thresholds</div></section>
+<section class="card"><h2>Clean deployment sequence</h2><ol id="flow"></ol></section>
+<section class="card"><h2>Cost-safe defaults</h2><ul id="defaults"></ul></section>
+<section class="card"><h2>Commands</h2><div id="commands"></div></section>
+<p><a href="/cost-engineering">Stage 13 cost policy</a> · <a href="/api/v1/deployment/summary">Deployment JSON</a></p>
+</main>{{ summary|json_script:"deployment-data" }}<script>
+const d=JSON.parse(document.getElementById("deployment-data").textContent);const list=(id,items)=>{const root=document.getElementById(id);for(const value of items){const li=document.createElement("li");li.textContent=value;root.appendChild(li)}};
+document.getElementById("cheap-purpose").textContent=d.cheap_pass.purpose;document.getElementById("cheap-min").textContent=d.cheap_pass.minimum_instances;list("cheap-components",d.cheap_pass.components);
+document.getElementById("full-purpose").textContent=d.reference_pass.purpose;document.getElementById("full-min").textContent=d.reference_pass.minimum_instances;list("full-components",d.reference_pass.components);list("flow",d.deployment_flow);
+list("defaults",Object.entries(d.safety_defaults).map(([k,v])=>`${k}: ${v}`));for(const [name,command] of Object.entries(d.commands)){const p=document.createElement("p"),code=document.createElement("code");code.textContent=`${name}: ${command}`;p.appendChild(code);document.getElementById("commands").appendChild(p)}
+</script></body></html>

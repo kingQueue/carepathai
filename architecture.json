@@ -22,7 +22,8 @@
     "stage_10": "Application-enforced RBAC, patient scope, audit, injection filtering, and write confirmation",
     "stage_11": "Versioned deterministic-first evaluation with optional local-Gemma judging",
     "stage_12": "Correlated local and LangSmith spans with metrics dashboard and trace diagnosis",
-    "stage_13": "Task-based routing, local caches, compact context, batch estimates, and hard budgets"
+    "stage_13": "Task-based routing, local caches, compact context, batch estimates, and hard budgets",
+    "stage_14": "Two-pass Google Cloud Terraform deployment with scale-to-zero and opt-in durable infrastructure"
   },
   "interfaces": {
     "web_form": {
@@ -77,6 +78,11 @@
     "cost_engineering": {
       "dashboard": "GET /cost-engineering",
       "policy_and_metrics": "GET /api/v1/costs/summary"
+    },
+    "deployment": {
+      "dashboard": "GET /deployment",
+      "inventory": "GET /api/v1/deployment/summary",
+      "ingestion_push": "POST /api/v1/ingestion/jobs"
     }
   },
   "source_tree": {
@@ -151,11 +157,19 @@
         "metrics.py": "Stage 13 dashboard policy, cache, budget, and route summary",
         "views.py": "Cost-engineering dashboard and JSON endpoint"
       },
+      "deployment": {
+        "metrics.py": "Cheap and reference Google Cloud architecture inventory",
+        "views.py": "Stage 14 human and machine-readable deployment endpoints"
+      },
+      "ingestion": {
+        "cloud.py": "Typed Pub/Sub storage-event decoding and document safety scan"
+      },
       "templates": {
         "carepath/generate_form.html": "Prefilled browser form and JSON result viewer",
         "carepath/workflow.html": "Stage 9 workflow and MCP telemetry interface",
         "carepath/mcp_tools.html": "Human-readable live MCP schema and disabled roadmap catalog"
-        ,"carepath/cost_engineering.html": "Human-readable Stage 13 policy and architecture dashboard"
+        ,"carepath/cost_engineering.html": "Human-readable Stage 13 policy and architecture dashboard",
+        "carepath/deployment.html": "Two-pass Google Cloud deployment architecture dashboard"
       },
       "management": {
         "commands/seed_synthetic.py": "Idempotent synthetic database seeding",
@@ -204,7 +218,8 @@
           "test_security.py": "Stage 10 authorization, injection, redaction, escaping, and attack tests",
           "test_evaluation.py": "Stage 11 metric, dataset, runner, report, cost, and retrieval regression tests",
           "test_observability.py": "Stage 12 hierarchy, correlation, dashboard, LangSmith, latency, and delay diagnosis tests",
-          "test_costs.py": "Stage 13 routing, cache, compaction, budgets, dashboard, and evaluation ceiling tests"
+          "test_costs.py": "Stage 13 routing, cache, compaction, budgets, dashboard, and evaluation ceiling tests",
+          "test_deployment.py": "Stage 14 Terraform inventory, cost defaults, ingestion, Vertex, and UI tests"
     },
     "project_files": {
       "manage.py": "Django command entry point",
@@ -214,6 +229,15 @@
       ".env.example": "Ollama and optional Gemini configuration",
           "README.md": "Setup, endpoints, and Stage 6/7 instructions",
       "discovery_brief.md": "Customer problem and success criteria"
+    },
+    "deployment": {
+      "Dockerfile": "Non-root Cloud Run application image",
+      "terraform/bootstrap": "Versioned GCS remote-state bootstrap",
+      "terraform/modules/cloud_run_service": "Reusable scale-to-zero Cloud Run v2 service",
+      "terraform/cheap": "One-service portfolio architecture",
+      "terraform/full": "Frontend, API, ingestion, MCP, optional PostgreSQL/pgvector, Storage, and Pub/Sub",
+      "scripts/deploy.ps1": "Fresh-project, build, apply, migrate, and verify orchestration",
+      "scripts/destroy-stack.ps1": "Explicit stack teardown"
     }
   },
   "model_providers": {
@@ -336,5 +360,33 @@
     "evaluation_cost_ceiling_test": true,
     "dashboard": "/cost-engineering",
     "metrics_api": "/api/v1/costs/summary"
+  },
+  "stage_14_google_cloud": {
+    "cheap_pass": {
+      "cloud_run_services": 1,
+      "minimum_instances": 0,
+      "model": "Vertex AI Flash-Lite",
+      "secrets": "Secret Manager",
+      "database": "ephemeral SQLite demonstration only",
+      "budget_alerts": true
+    },
+    "reference_pass": {
+      "cloud_run_services": ["frontend", "api", "ingestion", "mcp"],
+      "minimum_instances": 0,
+      "vertex_ai": true,
+      "cloud_sql_postgresql": "opt-in to avoid always-on portfolio cost",
+      "pgvector_migration": true,
+      "cloud_storage": true,
+      "pubsub_ingestion": true,
+      "secret_manager": true,
+      "cloud_trace_monitoring": true,
+      "dedicated_service_accounts": true,
+      "remote_state": "versioned private GCS bucket",
+      "budget_alerts": true
+    },
+    "fresh_project_script": "deploy/scripts/deploy.ps1",
+    "manual_console_configuration": false,
+    "dashboard": "/deployment",
+    "inventory_api": "/api/v1/deployment/summary"
   }
 }

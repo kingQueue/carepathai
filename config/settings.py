@@ -27,6 +27,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+] + ([] if DEBUG else ["whitenoise.middleware.WhiteNoiseMiddleware"]) + [
     "carepath.observability.middleware.CorrelationTracingMiddleware",
     "carepath.middleware.SyntheticDataBannerMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -56,10 +57,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
 DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-    }
+    "default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}")
 }
 
 AUTH_PASSWORD_VALIDATORS = []
@@ -68,6 +66,11 @@ TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
@@ -149,3 +152,10 @@ COST_FLASH_INPUT_PER_MILLION = env.float("COST_FLASH_INPUT_PER_MILLION", default
 COST_FLASH_OUTPUT_PER_MILLION = env.float("COST_FLASH_OUTPUT_PER_MILLION", default=0.40)
 COST_STRONG_INPUT_PER_MILLION = env.float("COST_STRONG_INPUT_PER_MILLION", default=1.25)
 COST_BATCH_DISCOUNT = env.float("COST_BATCH_DISCOUNT", default=0.50)
+
+# Stage 14: Vertex AI uses Cloud Run's service-account identity (ADC), never an API key.
+GCP_PROJECT_ID = env("GCP_PROJECT_ID", default="")
+GCP_REGION = env("GCP_REGION", default="us-central1")
+VERTEX_MODEL = env("VERTEX_MODEL", default=COST_FLASH_LITE_MODEL)
+CAREPATH_SERVICE_ROLE = env("CAREPATH_SERVICE_ROLE", default="local")
+SOURCE_DOCUMENT_BUCKET = env("SOURCE_DOCUMENT_BUCKET", default="")

@@ -179,6 +179,15 @@ class GeminiRoleClient:
         if not self.api_key:
             raise WorkflowModelError("GEMINI_API_KEY is required for the Gemini workflow route.")
 
+    def request_url(self) -> str:
+        return (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{self.model}:generateContent?key={self.api_key}"
+        )
+
+    def request_headers(self) -> dict[str, str]:
+        return {"Content-Type": "application/json"}
+
     def generate(
         self,
         *,
@@ -202,14 +211,10 @@ class GeminiRoleClient:
                     "thinkingConfig": {"thinkingBudget": 0},
                 },
             }
-            url = (
-                "https://generativelanguage.googleapis.com/v1beta/models/"
-                f"{self.model}:generateContent?key={self.api_key}"
-            )
             request = urllib.request.Request(
-                url,
+                self.request_url(),
                 data=json.dumps(body).encode(),
-                headers={"Content-Type": "application/json"},
+                headers=self.request_headers(),
                 method="POST",
             )
             started = time.perf_counter()
@@ -268,10 +273,57 @@ class GeminiRoleClient:
         )
 
 
+def _vertex_access_token() -> str:
+    try:
+        import google.auth
+        from google.auth.transport.requests import Request
+    except ImportError as exc:
+        raise WorkflowModelError("google-auth is required for the Vertex AI route.") from exc
+    credentials, _project = google.auth.default(
+        scopes=["https://www.googleapis.com/auth/cloud-platform"]
+    )
+    credentials.refresh(Request())
+    return credentials.token
+
+
+class VertexRoleClient(GeminiRoleClient):
+    """Vertex AI Flash-Lite client authenticated by the Cloud Run service account."""
+
+    def __init__(
+        self,
+        *,
+        model: str | None = None,
+        project_id: str | None = None,
+        region: str | None = None,
+    ):
+        self.model = model or settings.VERTEX_MODEL
+        self.project_id = project_id or settings.GCP_PROJECT_ID
+        self.region = region or settings.GCP_REGION
+        self.api_key = ""
+        self.context_window = 1_000_000
+        if not self.project_id:
+            raise WorkflowModelError("GCP_PROJECT_ID is required for the Vertex AI route.")
+
+    def request_url(self) -> str:
+        return (
+            f"https://{self.region}-aiplatform.googleapis.com/v1/projects/"
+            f"{self.project_id}/locations/{self.region}/publishers/google/models/"
+            f"{self.model}:generateContent"
+        )
+
+    def request_headers(self) -> dict[str, str]:
+        return {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {_vertex_access_token()}",
+        }
+
+
 def configured_role_client() -> RoleModelClient:
     provider = os.environ.get("MODEL_PROVIDER", "ollama").strip().lower()
     if provider == "gemini":
         return GeminiRoleClient()
+    if provider == "vertex":
+        return VertexRoleClient()
     if provider == "ollama":
         return OllamaRoleClient()
-    raise WorkflowModelError("Workflow MODEL_PROVIDER must be 'ollama' or 'gemini'.")
+    raise WorkflowModelError("Workflow MODEL_PROVIDER must be 'ollama', 'gemini', or 'vertex'.")

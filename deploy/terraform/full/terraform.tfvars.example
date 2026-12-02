@@ -1,0 +1,9 @@
+project_id                = "carepath-reference-unique-id"
+region                    = "us-central1"
+billing_account           = "billingAccounts/000000-000000-000000"
+monthly_budget_usd        = 25
+budget_notification_email = "you@example.com"
+
+# Leave false for a portfolio deployment. Enable only while demonstrating the durable architecture.
+enable_database = false
+database_tier   = "db-f1-micro"

@@ -11,4 +11,11 @@ workflow_checkpoints.sqlite*
 htmlcov/
 .coverage
 reports/evaluations/*.json
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+.tools/
+staticfiles/
 

@@ -30,6 +30,26 @@ My process for iterating development of agentic systems:
 
 Overall I find this is the best way to maintain architecture state for me.
 
+## MCP server in the future
+As I was building I realized that while having an MCP server would be great for this application. It makes sense to add more tools to the MCP server for other similar agentic flows that pull from the same RAG sources or internal documents can use them.
+
+So this repo contains a small MCP server for now, but expanding it's set of tools is always possible.
+
+If the tools were expanded, his MCP server would likely need to be placed on a load balancer for reliability if we connect many custom workflows.
+
+## A future of authenticated agent interaction for check in and check out
+since an MCP can direct agentic flows to authenticate, then users can use personal AI agents to auth into a check-in or check-out tool call which calls the underlying hospital system, prefilling necessary information.
+
+Note: for security reasons patient MCP servers and provider MCP servers should be on separate subnets with appropriate auth respectively
+
+## MCP authentication
+The local demonstration uses a shared secret. The metadata explicitly identifies OAuth 2.1 or workload identity as the production replacement.
+
+## app security testing
+current security tests: this doc will be removed in PROD
+
+http://127.0.0.1:8000/api/v1/security/documents/inspect
+
 ## Run locally (PowerShell)
 
 ```powershell
@@ -313,6 +333,107 @@ pytest tests/test_mcp.py -q
 The workflow browser displays MCP server/protocol information, discovered schemas, authentication
 requirements, per-call trace verification, latency, transport, connection attempts, and reconnects
 beside the Stage 8 model/token feedback.
+
+## Cost Saving
+
+Stage 13 treats model selection as an application policy instead of sending every task to the
+largest available model. The policy is designed to use the least expensive reliable execution
+path, keep security decisions deterministic, and reserve stronger models for explicitly approved
+hard cases.
+
+```text
+Can deterministic code do it?
+  ├── Yes → run code
+  └── No
+       ├── Identical validated result cached? → return cache
+       ├── Budget available? → continue
+       ├── Routine language task? → Flash-Lite
+       └── Explicit hard-case flag? → stronger model
+```
+
+The current controls and their value are:
+
+| Cost control | Use case | Value |
+| --- | --- | --- |
+| Deterministic validation | JSON schemas, citation checks, arithmetic, permissions, and patient access | Faster, repeatable, effectively free, and safer than model judgment |
+| Task-based routing | Select an execution path for each bounded task | Prevents every request from defaulting to the largest model |
+| Flash-Lite default | Extraction, routing, drafting, and review | Handles routine language work with lower latency and cost |
+| Stronger-model gate | An ambiguous hard case explicitly flagged by trusted application logic | Makes expensive escalation exceptional and auditable |
+| Local Gemma fallback | Development, demonstrations, and offline testing | Avoids API charges and keeps synthetic inputs on the developer machine |
+| Local embeddings | Development retrieval and similarity work | Avoids embedding API charges and external data transfer |
+| Embedding cache | Repeated policies, queries, or stable text | Avoids recomputing identical vectors |
+| Stable-prompt cache | An identical prompt already has a schema-valid result | Returns the validated result with no model call, tokens, or model latency |
+| Patient summaries | The model needs conditions, medications, allergies, and follow-ups but not the complete FHIR record | Reduces tokens, irrelevant context, and sensitive-field exposure |
+| Retrieved-chunk limit | Only the highest-ranked policy evidence should reach the prompt | Bounds input tokens and keeps the model focused |
+| Evidence deduplication | Retrieval returns repeated sections or content | Stops the application from paying repeatedly for the same evidence |
+| Compact tool output | MCP results contain transport telemetry or verbose fields the model does not need | Preserves useful facts while reducing prompt size |
+| Disabled reasoning | A bounded structured task does not need extended reasoning | Reduces output tokens and response time |
+| Batch evaluation | Run the versioned evaluation suite offline | Groups evaluation work into fewer lower-cost jobs |
+| Model-call ceiling | A retry loop attempts too many calls | Prevents runaway call counts |
+| Token ceiling | Accumulated workflow context becomes too large | Stops oversized prompts before invocation |
+| Dollar ceiling | The next call would exceed the workflow estimate | Fails closed before spending beyond the configured budget |
+| Evaluation-suite ceiling | A dataset, prompt, or pricing change raises projected evaluation cost | Causes CI to fail instead of silently increasing recurring spend |
+| Cost-aware spans | Diagnose route, tokens, cache status, and estimated cost in LangSmith | Makes cost regressions attributable to a workflow step |
+
+Before a model call, the application also reduces the information sent:
+
+```text
+Synthetic patient record
+  → bounded patient summary
+  → limited retrieval
+  → deduplicated evidence
+  → compact tool results
+  → routed model call
+```
+
+Open the live policy and architecture dashboard at
+`http://127.0.0.1:8000/cost-engineering`. Run the evaluation cost gate with:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py stage13_cost_report
+```
+
+## Stage 14: Google Cloud deployment
+
+The deployment is split into a scale-to-zero portfolio pass and a production-shaped reference
+pass. Both are Terraform-managed and expose their architecture at:
+
+```text
+http://127.0.0.1:8000/deployment
+GET /api/v1/deployment/summary
+```
+
+The inexpensive pass creates one Cloud Run service with minimum instances set to zero, Vertex AI
+Flash-Lite, Secret Manager, Cloud Logging/Monitoring, remote Terraform state, and budget alerts.
+It uses ephemeral SQLite and is intended only for synthetic demonstrations:
+
+```powershell
+.\deploy\scripts\deploy-cheap.ps1 `
+  -ProjectId carepath-demo-unique-id `
+  -BillingAccount 000000-000000-000000
+```
+
+The complete reference pass adds separate frontend, API, ingestion, and MCP Cloud Run services;
+Cloud Storage; Pub/Sub; dedicated IAM identities; Cloud Trace; and optional Cloud SQL PostgreSQL
+with pgvector. Cloud SQL is disabled by default so the portfolio deployment has no deliberately
+always-on compute:
+
+```powershell
+.\deploy\scripts\deploy-full.ps1 `
+  -ProjectId carepath-reference-unique-id `
+  -BillingAccount 000000-000000-000000
+
+# Explicitly opt into the billable, always-on database:
+.\deploy\scripts\deploy-full.ps1 `
+  -ProjectId carepath-reference-unique-id `
+  -BillingAccount 000000-000000-000000 `
+  -EnableDatabase
+```
+
+The script creates or selects the fresh project, links billing, bootstraps GCS remote state, runs
+Terraform formatting and validation, builds with Cloud Build, applies the application revision,
+runs the optional migration job, and verifies health. No Google Cloud Console configuration is
+required. See `docs/stage14-google-cloud.md` before deploying or incurring charges.
 
 ## Safety boundary
 

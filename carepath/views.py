@@ -1,5 +1,6 @@
 import json
 
+from django.conf import settings
 from django.db import transaction
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
@@ -13,6 +14,7 @@ from carepath.fhir.importer import ingest_fhir_payload
 from carepath.fhir.validator import FHIRValidationError, FHIRValidator
 from carepath.generation.schemas import GenerationRequest
 from carepath.generation.service import run_grounded_generation
+from carepath.ingestion.cloud import process_storage_event
 from carepath.mcp.catalog import FUTURE_TOOL_CANDIDATES
 from carepath.mcp.client import MCPClientConnectionError, get_mcp_client
 from carepath.models import DischargePlan, Patient, WorkflowRun
@@ -69,6 +71,30 @@ _OUTPUT_SCHEMA_PREFILL = json.dumps(
 @api_view(["GET"])
 def health(request):
     return Response({"status": "ok", "service": "carepath-api"})
+
+
+@api_view(["POST"])
+def ingestion_job(request):
+    """Receive an IAM-authenticated Pub/Sub push message in the ingestion service."""
+    if settings.CAREPATH_SERVICE_ROLE not in {"ingestion", "local"}:
+        return Response(
+            {"error": {"code": "wrong_service_role", "detail": "Ingestion is isolated."}},
+            status=403,
+        )
+    try:
+        result = process_storage_event(request.data)
+    except (ValueError, PydanticValidationError) as exc:
+        return Response(
+            {"error": {"code": "invalid_ingestion_job", "detail": str(exc)}}, status=400
+        )
+    record_audit(
+        event_type="ingestion.document",
+        actor_id="pubsub-ingestion-worker",
+        outcome="allowed" if result["accepted"] else "denied",
+        reason=result["reason"],
+        metadata={key: value for key, value in result.items() if key != "content_hash"},
+    )
+    return Response(result, status=200 if result["accepted"] else 422)
 
 
 @api_view(["GET"])
