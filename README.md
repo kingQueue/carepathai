@@ -5,42 +5,29 @@ synthetic patients and creates deterministic discharge-plan shells that require 
 
 ## features and quirks
 
-Designed to run locally (such as during a network outtage) or in the cloud (this example will use GCP)
+Designed to run locally (such as during a network outtage) or in the cloud on local RAG (this example will use GCP and gemini and the local version will run gemma4:31b
 
-Uses human in the loop interrupts at each step in the workflow before the next instance of inference, this way we can confirm that the proper query is present, additionally if the output is wrong we can rerun with custom feedback.
+Uses human in the loop interrupts at each step in the workflow before the next instance of inference, so we can confirm that the proper query is present, additionally if the output is wrong we can rerun with custom feedback.
 
 The project uses LangGraph's persistence layer each time we cause an interrupt between inferences to save the graph state.
+
 Though not essential, if needed the interrupt step at the end of the final output would be a great place to clear uneccessary context from the context window which is especially important on a local environment running smaller models if we had some next step beyond simply making the discharge paperwork and we wanted to do some sort of agentic handoff.
 
-## testing viability of the agentic flow
+## running locally
 
 -- test the flow locally: http://127.0.0.1:8000/workflow with patient ID synthetic-001 (patient missing required details)
 
 the agentic flow will show you what's missing or not present within the patient records
 
-## My development process
-
-My process for iterating development of agentic systems:
-
--- take a large concept and ask an agent to break it down into a series of steps
--- ask the agent to design an architecture map of the flow, including steps and their labels
--- sequentially follow the steps, after each implementation, ensure the agent checks to verify alignment with the original architecture
--- after each step, have the agent show in code where the key features that implement the architecture live
--- add the code changes from the steps visually or via reference ID to the original architecture map
-
-Overall I find this is the best way to maintain architecture state for me.
-
 ## MCP server in the future
-As I was building I realized that while having an MCP server would be great for this application. It makes sense to add more tools to the MCP server for other similar agentic flows that pull from the same RAG sources or internal documents can use them.
+As I was building I realized that extrapolating tools into an MCP server would be great for this application (and others) since RAG sources or internal documents will be the same, the usecases will however need unique tools that can be added to the MCP server over time.
 
 So this repo contains a small MCP server for now, but expanding it's set of tools is always possible.
 
-If the tools were expanded, his MCP server would likely need to be placed on a load balancer for reliability if we connect many custom workflows.
+If the tools were expanded, his MCP server would likely need to be placed on a load balancer for reliability.
 
 ## A future of authenticated agent interaction for check in and check out
-since an MCP can direct agentic flows to authenticate, then users can use personal AI agents to auth into a check-in or check-out tool call which calls the underlying hospital system, prefilling necessary information.
-
-Note: for security reasons patient MCP servers and provider MCP servers should be on separate subnets with appropriate auth respectively
+since an MCP can direct agentic flows to authenticate, then users can use a check-in or check-out tool call which calls the underlying hospital system, prefilling necessary information.
 
 ## MCP authentication
 The local demonstration uses a shared secret. The metadata explicitly identifies OAuth 2.1 or workload identity as the production replacement.
@@ -64,7 +51,7 @@ python manage.py runserver
 
 Open `http://127.0.0.1:8000/api/v1/health`.
 
-## Try the API
+## Try the Django API
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/patients/synthetic-001
@@ -154,13 +141,17 @@ python manage.py check
 
 To ingest hospital policies and build the indexed knowledge base for RAG citation search:
 
+-- first put your relevant policies in data/policies (local example only, batch requests may be needed for larger datasets)
+
+then:
+
 ```powershell
 python -m packages.retrieval.ingest --source data/policies
 ```
 
 This parses markdown documents in `data/policies/` into semantic sections, extracts policy citation keys (e.g. `[HVHS-DISCH-2025.1 §3.2]`), and builds an indexed Okapi BM25 index at `data/index/policy_index.json`.
 
-## Stage 6: Grounded generation
+## Grounded generation
 
 The interactive form is available at:
 
@@ -208,9 +199,9 @@ The endpoint validates model JSON with Pydantic, rejects missing or unknown cita
 requires human review, returns a no-evidence result when retrieval is empty, and retries
 invalid model JSON once before returning a controlled `422 generation_failed` response.
 
-## Stage 7: Narrow tool calling
+## Narrowing tool calling
 
-Stage 7 lives in `carepath/tools/`. The allow-listed public functions are:
+if you look in `carepath/tools/`. The allow-listed public functions are:
 
 ```text
 get_patient_summary(patient_id)
@@ -233,13 +224,13 @@ Run all six tools against the local synthetic database:
 python scripts/run_stage7_demo.py
 ```
 
-Run the Stage 7 tests:
+tests for the same:
 
 ```powershell
 pytest tests/test_tools.py -q
 ```
 
-## Stage 8: Resumable multi-role workflow
+## Resumable multi-role workflow
 
 Open the browser workflow at:
 
@@ -247,7 +238,7 @@ Open the browser workflow at:
 http://127.0.0.1:8000/workflow
 ```
 
-The workflow uses the same local `gemma4:31b` model for five isolated logical roles:
+The workflow uses the same local `gemma4:31b` model for five isolated logical roles (this should be changed based on context consumption and task complexity, check the context window % use in the UI when running with your data to find a happy middle, for this case even gemma4:31b is much larger than needed):
 
 1. Coordinator
 2. Evidence researcher
@@ -281,7 +272,7 @@ Run the Stage 8 tests without invoking Ollama:
 pytest tests/test_workflow.py -q
 ```
 
-## Stage 9: MCP enterprise tool boundary
+## MCP enterprise tool boundary
 
 Patient, formulary, and scheduling reads now cross a real Model Context Protocol boundary:
 
@@ -332,11 +323,11 @@ pytest tests/test_mcp.py -q
 
 The workflow browser displays MCP server/protocol information, discovered schemas, authentication
 requirements, per-call trace verification, latency, transport, connection attempts, and reconnects
-beside the Stage 8 model/token feedback.
+beside the model/token feedback.
 
 ## Cost Saving
 
-Stage 13 treats model selection as an application policy instead of sending every task to the
+this implementation treats model selection as an application policy instead of sending every task to the
 largest available model. The policy is designed to use the least expensive reliable execution
 path, keep security decisions deterministic, and reserve stronger models for explicitly approved
 hard cases.
@@ -351,40 +342,7 @@ Can deterministic code do it?
        └── Explicit hard-case flag? → stronger model
 ```
 
-The current controls and their value are:
-
-| Cost control | Use case | Value |
-| --- | --- | --- |
-| Deterministic validation | JSON schemas, citation checks, arithmetic, permissions, and patient access | Faster, repeatable, effectively free, and safer than model judgment |
-| Task-based routing | Select an execution path for each bounded task | Prevents every request from defaulting to the largest model |
-| Flash-Lite default | Extraction, routing, drafting, and review | Handles routine language work with lower latency and cost |
-| Stronger-model gate | An ambiguous hard case explicitly flagged by trusted application logic | Makes expensive escalation exceptional and auditable |
-| Local Gemma fallback | Development, demonstrations, and offline testing | Avoids API charges and keeps synthetic inputs on the developer machine |
-| Local embeddings | Development retrieval and similarity work | Avoids embedding API charges and external data transfer |
-| Embedding cache | Repeated policies, queries, or stable text | Avoids recomputing identical vectors |
-| Stable-prompt cache | An identical prompt already has a schema-valid result | Returns the validated result with no model call, tokens, or model latency |
-| Patient summaries | The model needs conditions, medications, allergies, and follow-ups but not the complete FHIR record | Reduces tokens, irrelevant context, and sensitive-field exposure |
-| Retrieved-chunk limit | Only the highest-ranked policy evidence should reach the prompt | Bounds input tokens and keeps the model focused |
-| Evidence deduplication | Retrieval returns repeated sections or content | Stops the application from paying repeatedly for the same evidence |
-| Compact tool output | MCP results contain transport telemetry or verbose fields the model does not need | Preserves useful facts while reducing prompt size |
-| Disabled reasoning | A bounded structured task does not need extended reasoning | Reduces output tokens and response time |
-| Batch evaluation | Run the versioned evaluation suite offline | Groups evaluation work into fewer lower-cost jobs |
-| Model-call ceiling | A retry loop attempts too many calls | Prevents runaway call counts |
-| Token ceiling | Accumulated workflow context becomes too large | Stops oversized prompts before invocation |
-| Dollar ceiling | The next call would exceed the workflow estimate | Fails closed before spending beyond the configured budget |
-| Evaluation-suite ceiling | A dataset, prompt, or pricing change raises projected evaluation cost | Causes CI to fail instead of silently increasing recurring spend |
-| Cost-aware spans | Diagnose route, tokens, cache status, and estimated cost in LangSmith | Makes cost regressions attributable to a workflow step |
-
-Before a model call, the application also reduces the information sent:
-
-```text
-Synthetic patient record
-  → bounded patient summary
-  → limited retrieval
-  → deduplicated evidence
-  → compact tool results
-  → routed model call
-```
+Before a model call, the application also reduces the information sent as needed per operation
 
 Open the live policy and architecture dashboard at
 `http://127.0.0.1:8000/cost-engineering`. Run the evaluation cost gate with:
@@ -393,7 +351,7 @@ Open the live policy and architecture dashboard at
 .\.venv\Scripts\python.exe manage.py stage13_cost_report
 ```
 
-## Stage 14: Google Cloud deployment
+## Google Cloud deployment
 
 The deployment is split into a scale-to-zero portfolio pass and a production-shaped reference
 pass. Both are Terraform-managed and expose their architecture at:
@@ -402,42 +360,4 @@ pass. Both are Terraform-managed and expose their architecture at:
 http://127.0.0.1:8000/deployment
 GET /api/v1/deployment/summary
 ```
-
-The inexpensive pass creates one Cloud Run service with minimum instances set to zero, Vertex AI
-Flash-Lite, Secret Manager, Cloud Logging/Monitoring, remote Terraform state, and budget alerts.
-It uses ephemeral SQLite and is intended only for synthetic demonstrations:
-
-```powershell
-.\deploy\scripts\deploy-cheap.ps1 `
-  -ProjectId carepath-demo-unique-id `
-  -BillingAccount 000000-000000-000000
-```
-
-The complete reference pass adds separate frontend, API, ingestion, and MCP Cloud Run services;
-Cloud Storage; Pub/Sub; dedicated IAM identities; Cloud Trace; and optional Cloud SQL PostgreSQL
-with pgvector. Cloud SQL is disabled by default so the portfolio deployment has no deliberately
-always-on compute:
-
-```powershell
-.\deploy\scripts\deploy-full.ps1 `
-  -ProjectId carepath-reference-unique-id `
-  -BillingAccount 000000-000000-000000
-
-# Explicitly opt into the billable, always-on database:
-.\deploy\scripts\deploy-full.ps1 `
-  -ProjectId carepath-reference-unique-id `
-  -BillingAccount 000000-000000-000000 `
-  -EnableDatabase
-```
-
-The script creates or selects the fresh project, links billing, bootstraps GCS remote state, runs
-Terraform formatting and validation, builds with Cloud Build, applies the application revision,
-runs the optional migration job, and verifies health. No Google Cloud Console configuration is
-required. See `docs/stage14-google-cloud.md` before deploying or incurring charges.
-
-## Safety boundary
-
-This training project is not a medical device and does not provide medical advice. Do not add
-real patient data. Authentication and production authorization are intentionally deferred to the
-next milestone; do not deploy this version publicly.
 
