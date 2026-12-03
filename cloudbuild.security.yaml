@@ -1,0 +1,36 @@
+steps:
+  - name: gcr.io/google.com/cloudsdktool/google-cloud-cli:slim
+    id: vulnerability-gate
+    entrypoint: bash
+    args:
+      - -euo
+      - pipefail
+      - -c
+      - |
+        apt-get update -qq
+        apt-get install -y -qq --no-install-recommends google-cloud-cli-local-extract
+        scan_name="$$(gcloud artifacts docker images scan '${_IMAGE}' \
+          --remote \
+          --location=us \
+          --format='value(response.scan)' \
+          --quiet)"
+
+        gcloud artifacts docker images list-vulnerabilities "$${scan_name}" \
+          --format='table(vulnerability.effectiveSeverity,noteName.basename(),vulnerability.packageIssue[0].affectedPackage)'
+
+        blocked="$$(gcloud artifacts docker images list-vulnerabilities "$${scan_name}" \
+          --format='csv[no-heading](vulnerability.effectiveSeverity,noteName.basename())' \
+          | grep -E '^(CRITICAL|HIGH),' || true)"
+        if [[ -n "$${blocked}" ]]; then
+          echo "Deployment blocked: Critical or High vulnerabilities were found."
+          echo "$${blocked}"
+          exit 1
+        fi
+
+substitutions:
+  _IMAGE: required-image-uri
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+timeout: 1200s

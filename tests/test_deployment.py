@@ -95,10 +95,41 @@ def test_deployment_script_performs_fresh_project_validation_build_apply_and_hea
 def test_container_is_non_root_and_does_not_copy_local_secrets():
     dockerfile = read("Dockerfile")
     dockerignore = read(".dockerignore")
-    assert "USER carepath" in dockerfile
-    assert "gunicorn" in dockerfile
+    assert "cgr.dev/chainguard/python:latest" in dockerfile
+    assert "USER 65532" in dockerfile
+    assert "gunicorn" in dockerfile.lower()
+    assert "CAREPATH_RUNTIME_DIR=/tmp" in dockerfile
+    assert "from langgraph.checkpoint.sqlite import SqliteSaver" in dockerfile
+    assert 'CMD ["-m", "carepath.container_entrypoint"]' in dockerfile
+    runtime = dockerfile.rsplit("FROM cgr.dev/chainguard/python:latest", maxsplit=1)[1]
+    assert "apt-get" not in runtime
+    assert "apk" not in runtime
+    assert 'CMD ["sh"' not in runtime
     assert ".env" in dockerignore
     assert "*.tfstate*" in dockerignore
+
+
+def test_container_entrypoint_migrates_before_gunicorn():
+    entrypoint = read("carepath/container_entrypoint.py")
+    assert 'call_command("migrate"' in entrypoint
+    assert "os.execv(" in entrypoint
+    assert '"-m",\n            "gunicorn"' in entrypoint
+
+
+def test_container_disposable_state_uses_configured_writable_directory():
+    settings_source = read("config/settings.py")
+    graph_source = read("carepath/workflows/graph.py")
+    assert 'env("CAREPATH_RUNTIME_DIR"' in settings_source
+    assert "CAREPATH_RUNTIME_DIR / 'db.sqlite3'" in settings_source
+    assert "settings.CAREPATH_RUNTIME_DIR" in graph_source
+
+
+def test_cloud_build_security_gate_blocks_high_findings():
+    gate = read("cloudbuild.security.yaml")
+    assert "artifacts docker images scan" in gate
+    assert "list-vulnerabilities" in gate
+    assert "CRITICAL|HIGH" in gate
+    assert "exit 1" in gate
 
 
 def test_pgvector_is_enabled_by_automated_database_migration():

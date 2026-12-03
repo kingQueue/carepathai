@@ -678,7 +678,7 @@ def build_workflow(
 
 @lru_cache(maxsize=1)
 def get_workflow_graph():
-    checkpoint_path = Path(settings.BASE_DIR) / "workflow_checkpoints.sqlite"
+    checkpoint_path = Path(settings.CAREPATH_RUNTIME_DIR) / "workflow_checkpoints.sqlite"
     connection = sqlite3.connect(checkpoint_path, check_same_thread=False)
     saver = SqliteSaver(connection)
     saver.setup()
