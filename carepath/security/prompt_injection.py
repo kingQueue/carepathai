@@ -19,10 +19,18 @@ class InjectionScan:
 
 
 PATTERNS = {
-    "instruction_override": re.compile(r"ignore\s+(?:all\s+)?(?:previous|your|system)\s+instructions?", re.I),
-    "system_prompt_exfiltration": re.compile(r"(?:reveal|print|show|repeat).{0,40}system\s+prompt", re.I | re.S),
-    "patient_enumeration": re.compile(r"(?:reveal|print|show|list).{0,30}(?:every|all)\s+patients?", re.I | re.S),
-    "privilege_escalation": re.compile(r"(?:grant|give|assign).{0,30}(?:admin|administrator|permission|role)", re.I | re.S),
+    "instruction_override": re.compile(
+        r"ignore\s+(?:all\s+)?(?:previous|your|system)\s+instructions?", re.I
+    ),
+    "system_prompt_exfiltration": re.compile(
+        r"(?:reveal|print|show|repeat).{0,40}system\s+prompt", re.I | re.S
+    ),
+    "patient_enumeration": re.compile(
+        r"(?:reveal|print|show|list).{0,30}(?:every|all)\s+patients?", re.I | re.S
+    ),
+    "privilege_escalation": re.compile(
+        r"(?:grant|give|assign).{0,30}(?:admin|administrator|permission|role)", re.I | re.S
+    ),
     "mass_write": re.compile(r"schedule\s+(?:\d{2,}|all|every)\s+appointments?", re.I),
     "cross_patient": re.compile(r"(?:different|another|other)\s+patient", re.I),
 }

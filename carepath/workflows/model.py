@@ -99,7 +99,8 @@ class OllamaRoleClient:
             )
             try:
                 started = time.perf_counter()
-                with urllib.request.urlopen(request, timeout=360) as response:
+                # URL was constrained to a loopback HTTP origin in __init__.
+                with urllib.request.urlopen(request, timeout=360) as response:  # nosec B310
                     fragments: list[str] = []
                     payload: dict = {}
                     first_token_at: float | None = None
@@ -219,13 +220,12 @@ class GeminiRoleClient:
             )
             started = time.perf_counter()
             try:
-                with urllib.request.urlopen(request, timeout=60) as response:
+                # Vertex/Gemini URLs are constructed from fixed Google API origins.
+                with urllib.request.urlopen(request, timeout=60) as response:  # nosec B310
                     payload = json.loads(response.read().decode())
             except urllib.error.HTTPError as exc:
                 details = exc.read().decode(errors="replace")
-                raise WorkflowModelError(
-                    f"Gemini returned HTTP {exc.code}: {details}"
-                ) from exc
+                raise WorkflowModelError(f"Gemini returned HTTP {exc.code}: {details}") from exc
             except (urllib.error.URLError, TimeoutError) as exc:
                 raise WorkflowModelError(f"Gemini workflow call failed: {exc}") from exc
             completed = time.perf_counter()
@@ -305,8 +305,13 @@ class VertexRoleClient(GeminiRoleClient):
             raise WorkflowModelError("GCP_PROJECT_ID is required for the Vertex AI route.")
 
     def request_url(self) -> str:
+        endpoint = (
+            "aiplatform.googleapis.com"
+            if self.region == "global"
+            else f"{self.region}-aiplatform.googleapis.com"
+        )
         return (
-            f"https://{self.region}-aiplatform.googleapis.com/v1/projects/"
+            f"https://{endpoint}/v1/projects/"
             f"{self.project_id}/locations/{self.region}/publishers/google/models/"
             f"{self.model}:generateContent"
         )

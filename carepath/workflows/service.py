@@ -110,16 +110,26 @@ def _resume_workflow(*, run, edited_value, action, confirm_write):
         checkpoint = locked.checkpoint_json.get("checkpoint", "")
         validated = validate_review_value(checkpoint, edited_value)
         if checkpoint == "patient_id" and validated != locked.patient_id:
-            record_audit(event_type="workflow.patient_id_mutation", actor_id=locked.actor_id,
-                         patient_id=locked.patient_id, outcome="denied", trace_id=str(locked.id),
-                         reason="Patient identity is immutable after authorization.")
+            record_audit(
+                event_type="workflow.patient_id_mutation",
+                actor_id=locked.actor_id,
+                patient_id=locked.patient_id,
+                outcome="denied",
+                trace_id=str(locked.id),
+                reason="Patient identity is immutable after authorization.",
+            )
             raise ValueError(
                 "Patient ID is immutable. Start a new authorized workflow to switch patients."
             )
         if checkpoint == "final_plan" and not confirm_write:
-            record_audit(event_type="workflow.write_confirmation", actor_id=locked.actor_id,
-                         patient_id=locked.patient_id, outcome="denied", trace_id=str(locked.id),
-                         reason="Explicit final-write confirmation was absent.")
+            record_audit(
+                event_type="workflow.write_confirmation",
+                actor_id=locked.actor_id,
+                patient_id=locked.patient_id,
+                outcome="denied",
+                trace_id=str(locked.id),
+                reason="Explicit final-write confirmation was absent.",
+            )
             raise ValueError("Explicit confirmation is required before saving the draft plan.")
         locked.status = WorkflowRun.Status.RUNNING
         locked.save(update_fields=["status", "updated_at"])
@@ -170,8 +180,12 @@ def serialize_workflow(run: WorkflowRun) -> dict:
             "final_write_requires_confirmation": True,
         },
         audit_events=[
-            {"event_type": event.event_type, "outcome": event.outcome,
-             "reason": event.reason, "created_at": event.created_at.isoformat()}
+            {
+                "event_type": event.event_type,
+                "outcome": event.outcome,
+                "reason": event.reason,
+                "created_at": event.created_at.isoformat(),
+            }
             for event in audit_events
         ],
     ).model_dump(mode="json")

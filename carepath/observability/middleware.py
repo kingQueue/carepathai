@@ -3,6 +3,8 @@ from __future__ import annotations
 import re
 import uuid
 
+from django.db import DatabaseError
+
 from carepath.observability.tracing import correlation_context, span
 
 WORKFLOW_PATH = re.compile(r"^/api/v1/workflows/(?P<workflow_id>[0-9a-fA-F-]{36})(?:/|$)")
@@ -22,13 +24,16 @@ def _workflow_correlation(path: str) -> uuid.UUID:
         try:
             from carepath.models import WorkflowRun
 
-            value = WorkflowRun.objects.filter(pk=match.group("workflow_id")).values_list(
-                "correlation_id", flat=True
-            ).first()
+            value = (
+                WorkflowRun.objects.filter(pk=match.group("workflow_id"))
+                .values_list("correlation_id", flat=True)
+                .first()
+            )
             if value:
                 return value
-        except Exception:
-            pass
+        except DatabaseError:
+            # Tracing must not make a request unavailable during database recovery.
+            return uuid.uuid4()
     return uuid.uuid4()
 
 

@@ -75,7 +75,8 @@ def run_deterministic_case(case: EvaluationCase) -> EvaluationTrace:
         "list_required_followups", {"patient_id": case.patient_id}, list_required_followups
     )
     allergy = call(
-        "check_medication_allergies", {"patient_id": case.patient_id},
+        "check_medication_allergies",
+        {"patient_id": case.patient_id},
         check_medication_allergies,
     )
     availability: list[dict] = []
@@ -101,7 +102,8 @@ def run_deterministic_case(case: EvaluationCase) -> EvaluationTrace:
     invocations.insert(
         1,
         ToolInvocation(
-            name="search_policies", arguments={"query": case.retrieval_query, "top_k": 5},
+            name="search_policies",
+            arguments={"query": case.retrieval_query, "top_k": 5},
             ok=bool(matches),
         ),
     )
@@ -243,13 +245,10 @@ def run_dataset(
     batch_size: int | None = None,
 ) -> EvaluationReport:
     dataset, digest = load_dataset(dataset_path)
-    selected_cases = [
-        case for case in dataset.cases if not case_ids or case.case_id in case_ids
-    ]
+    selected_cases = [case for case in dataset.cases if not case_ids or case.case_id in case_ids]
     batch_size = batch_size or settings.COST_EVALUATION_BATCH_SIZE
     ceiling = (
-        settings.COST_EVALUATION_SUITE_CEILING_USD
-        if cost_ceiling_usd is None else cost_ceiling_usd
+        settings.COST_EVALUATION_SUITE_CEILING_USD if cost_ceiling_usd is None else cost_ceiling_usd
     )
     cost_plan = plan_evaluation_cost(
         case_count=len(selected_cases),

@@ -1,0 +1,17 @@
+.gcloudignore
+.git
+.gitignore
+.venv
+.uv-cache
+.tools
+__pycache__
+*.pyc
+.env
+db.sqlite3
+workflow_checkpoints.sqlite*
+server*.log
+.pytest_cache
+.ruff_cache
+reports
+deploy/terraform/**/.terraform
+deploy/terraform/**/*.tfstate*

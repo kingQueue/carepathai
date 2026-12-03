@@ -2,3 +2,5 @@ project_id         = "carepath-demo-unique-id"
 region             = "us-central1"
 billing_account    = "billingAccounts/000000-000000-000000"
 monthly_budget_usd = 10
+container_image     = "us-central1-docker.pkg.dev/carepath-demo-unique-id/carepath/carepath-app:latest"
+mcp_container_image = "us-central1-docker.pkg.dev/carepath-demo-unique-id/carepath/healthcare-ops-mcp:latest"

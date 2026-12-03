@@ -32,7 +32,5 @@ def diagnose_correlation(correlation_id, *, slow_threshold_ms: float = 1000) -> 
             if culprit
             else None
         ),
-        "slow_spans": [
-            {"name": item.name, "duration_ms": item.duration_ms} for item in candidates
-        ],
+        "slow_spans": [{"name": item.name, "duration_ms": item.duration_ms} for item in candidates],
     }

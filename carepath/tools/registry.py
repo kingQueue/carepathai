@@ -54,9 +54,13 @@ class ToolDefinition:
     requires_confirmation: bool = False
 
 
-CLINICAL_READ = frozenset({"clinician", "coordinator", "administrator", "care_coordinator", "admin"})
+CLINICAL_READ = frozenset(
+    {"clinician", "coordinator", "administrator", "care_coordinator", "admin"}
+)
 MEDICATION_READ = frozenset({"clinician", "administrator", "pharmacist", "admin"})
-POLICY_READ = frozenset({"clinician", "coordinator", "administrator", "pharmacist", "care_coordinator", "admin"})
+POLICY_READ = frozenset(
+    {"clinician", "coordinator", "administrator", "pharmacist", "care_coordinator", "admin"}
+)
 
 TOOL_REGISTRY = {
     "get_patient_summary": ToolDefinition(

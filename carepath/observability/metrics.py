@@ -106,9 +106,7 @@ def dashboard_summary() -> dict:
         "cost_per_successful_workflow_usd": (
             total_cost / len(completed_correlations) if completed_correlations else 0
         ),
-        "cache_hit_rate": (
-            sum(cache_values) / len(cache_values) if cache_values else 0
-        ),
+        "cache_hit_rate": (sum(cache_values) / len(cache_values) if cache_values else 0),
         "tool_retries": retries,
         "retrieval_quality_by_document_version": [
             {

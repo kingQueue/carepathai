@@ -24,6 +24,7 @@ def deduplicate_evidence(matches: list[dict], *, limit: int) -> list[dict]:
 
 def compact_tool_results(results: dict) -> dict:
     """Remove transport telemetry and truncate verbose strings before prompting."""
+
     def compact(value):
         if isinstance(value, dict):
             return {
@@ -36,6 +37,7 @@ def compact_tool_results(results: dict) -> dict:
         if isinstance(value, str) and len(value) > 1200:
             return value[:1200] + "…"
         return value
+
     return compact(results)
 
 
@@ -72,7 +74,9 @@ class LocalEmbeddingCache:
     def stats(self) -> dict:
         total = self.hits + self.misses
         return {
-            "entries": len(self._items), "hits": self.hits, "misses": self.misses,
+            "entries": len(self._items),
+            "hits": self.hits,
+            "misses": self.misses,
             "hit_rate": self.hits / total if total else 0,
             "model": "local/hash-embedding-v1",
         }

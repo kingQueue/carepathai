@@ -152,9 +152,7 @@ class ObservabilitySpan(models.Model):
     class Meta:
         ordering = ["-started_at"]
         indexes = [
-            models.Index(
-                fields=["name", "status"], name="carepath_ob_name_3e3203_idx"
-            ),
+            models.Index(fields=["name", "status"], name="carepath_ob_name_3e3203_idx"),
             models.Index(
                 fields=["correlation_id", "started_at"],
                 name="carepath_ob_correla_a5bfa8_idx",

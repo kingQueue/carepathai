@@ -6,8 +6,17 @@ import re
 from typing import Any
 
 SENSITIVE_KEYS = {
-    "authorization", "auth_token", "token", "secret", "password", "api_key",
-    "birth_date", "contact_phone", "phone", "ssn", "email",
+    "authorization",
+    "auth_token",
+    "token",
+    "secret",
+    "password",
+    "api_key",
+    "birth_date",
+    "contact_phone",
+    "phone",
+    "ssn",
+    "email",
 }
 
 

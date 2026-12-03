@@ -126,7 +126,11 @@ def call_tool(
         )
 
     patient_id = getattr(tool_input, "patient_id", None)
-    if patient_id and "*" not in context.authorized_patient_ids and patient_id not in context.authorized_patient_ids:
+    if (
+        patient_id
+        and "*" not in context.authorized_patient_ids
+        and patient_id not in context.authorized_patient_ids
+    ):
         return _failure_result(
             tool_name=tool_name,
             call_id=call_id,
@@ -150,7 +154,9 @@ def call_tool(
             started_at=started_at,
             error=ToolFailure(
                 code="confirmation_required",
-                message="A trusted application confirmation is required for this state-changing tool.",
+                message=(
+                    "A trusted application confirmation is required for this state-changing tool."
+                ),
                 retryable=False,
             ),
             idempotent=False,
@@ -211,7 +217,12 @@ def call_tool(
             break
         time.sleep(policy.backoff_seconds * attempt)
 
-    assert last_error is not None
+    if last_error is None:
+        last_error = ToolFailure(
+            code="internal_tool_error",
+            message="The tool stopped without a classified result.",
+            retryable=False,
+        )
     return _failure_result(
         tool_name=tool_name,
         call_id=call_id,

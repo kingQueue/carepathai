@@ -17,10 +17,10 @@ locals {
   service_names = toset(["frontend", "api", "ingestion", "mcp", "migration", "pubsub-push"])
   common_environment = {
     DJANGO_DEBUG         = "false"
-    DJANGO_ALLOWED_HOSTS = "*"
+    DJANGO_ALLOWED_HOSTS = ".run.app"
     MODEL_PROVIDER       = "vertex"
     GCP_PROJECT_ID       = var.project_id
-    GCP_REGION           = var.region
+    GCP_REGION           = "global"
     VERTEX_MODEL         = "gemini-3.1-flash-lite"
   }
   cloud_sql_instances = var.enable_database ? [google_sql_database_instance.postgres[0].connection_name] : []
@@ -101,13 +101,32 @@ resource "random_password" "mcp" {
   length  = 48
   special = false
 }
+resource "random_password" "clinician" {
+  length  = 48
+  special = false
+}
+resource "random_password" "coordinator" {
+  length  = 48
+  special = false
+}
+resource "random_password" "administrator" {
+  length  = 48
+  special = false
+}
 resource "random_password" "database" {
   length  = 32
   special = false
 }
 
 resource "google_secret_manager_secret" "runtime" {
-  for_each  = toset(["django-secret-key", "mcp-shared-secret", "database-url"])
+  for_each = toset([
+    "django-secret-key",
+    "mcp-internal-secret",
+    "clinician-token",
+    "coordinator-token",
+    "administrator-token",
+    "database-url",
+  ])
   project   = var.project_id
   secret_id = "carepath-${each.value}"
   replication {
@@ -120,8 +139,20 @@ resource "google_secret_manager_secret_version" "django" {
   secret_data = random_password.django.result
 }
 resource "google_secret_manager_secret_version" "mcp" {
-  secret      = google_secret_manager_secret.runtime["mcp-shared-secret"].id
+  secret      = google_secret_manager_secret.runtime["mcp-internal-secret"].id
   secret_data = random_password.mcp.result
+}
+resource "google_secret_manager_secret_version" "clinician" {
+  secret      = google_secret_manager_secret.runtime["clinician-token"].id
+  secret_data = random_password.clinician.result
+}
+resource "google_secret_manager_secret_version" "coordinator" {
+  secret      = google_secret_manager_secret.runtime["coordinator-token"].id
+  secret_data = random_password.coordinator.result
+}
+resource "google_secret_manager_secret_version" "administrator" {
+  secret      = google_secret_manager_secret.runtime["administrator-token"].id
+  secret_data = random_password.administrator.result
 }
 
 resource "google_sql_database_instance" "postgres" {
@@ -257,12 +288,16 @@ module "api" {
   memory          = "1Gi"
   environment = merge(local.common_environment, {
     CAREPATH_SERVICE_ROLE = "api"
-    MCP_TRANSPORT         = "http"
     MCP_SERVER_URL        = "${module.mcp.uri}/mcp"
+    MCP_AUDIENCE          = module.mcp.uri
+    MCP_AUTH_MODE         = "google_oidc"
   })
   secret_environment = merge(local.database_secret_environment, {
     DJANGO_SECRET_KEY = { secret = google_secret_manager_secret.runtime["django-secret-key"].secret_id }
-    MCP_SHARED_SECRET = { secret = google_secret_manager_secret.runtime["mcp-shared-secret"].secret_id }
+    MCP_INTERNAL_SECRET = { secret = google_secret_manager_secret.runtime["mcp-internal-secret"].secret_id }
+    CLINICIAN_DEMO_TOKEN = { secret = google_secret_manager_secret.runtime["clinician-token"].secret_id }
+    COORDINATOR_DEMO_TOKEN = { secret = google_secret_manager_secret.runtime["coordinator-token"].secret_id }
+    ADMINISTRATOR_DEMO_TOKEN = { secret = google_secret_manager_secret.runtime["administrator-token"].secret_id }
   })
   cloud_sql_instances = local.cloud_sql_instances
   depends_on = [
@@ -270,7 +305,11 @@ module "api" {
     google_project_iam_member.common_telemetry,
     google_secret_manager_secret_version.django,
     google_secret_manager_secret_version.mcp,
+    google_secret_manager_secret_version.clinician,
+    google_secret_manager_secret_version.coordinator,
+    google_secret_manager_secret_version.administrator,
     google_secret_manager_secret_version.database,
+    google_cloud_run_v2_service_iam_member.api_invokes_mcp,
   ]
 }
 
@@ -305,28 +344,29 @@ module "mcp" {
   project_id      = var.project_id
   region          = var.region
   name            = "carepath-mcp"
-  image           = var.container_image
+  image           = var.mcp_container_image
   service_account = google_service_account.services["mcp"].email
   public          = false
+  ingress         = "INGRESS_TRAFFIC_ALL"
   min_instances   = 0
   max_instances   = 3
-  command         = ["python", "-m", "carepath.mcp.server"]
-  environment = merge(local.common_environment, {
-    CAREPATH_SERVICE_ROLE = "mcp"
-    MCP_TRANSPORT         = "http"
-    MCP_SERVER_HOST       = "0.0.0.0"
-    MCP_SERVER_PORT       = "8080"
-  })
-  secret_environment = merge(local.database_secret_environment, {
-    MCP_SHARED_SECRET = { secret = google_secret_manager_secret.runtime["mcp-shared-secret"].secret_id }
-  })
-  cloud_sql_instances = local.cloud_sql_instances
+  environment = { MCP_SERVER_HOST = "0.0.0.0" }
+  secret_environment = {
+    MCP_INTERNAL_SECRET = { secret = google_secret_manager_secret.runtime["mcp-internal-secret"].secret_id }
+  }
   depends_on = [
     google_project_service.apis,
     google_project_iam_member.common_telemetry,
     google_secret_manager_secret_version.mcp,
-    google_secret_manager_secret_version.database,
   ]
+}
+
+resource "google_cloud_run_v2_service_iam_member" "api_invokes_mcp" {
+  project  = var.project_id
+  location = var.region
+  name     = module.mcp.name
+  role     = "roles/run.invoker"
+  member   = "serviceAccount:${google_service_account.services["api"].email}"
 }
 
 resource "google_cloud_run_v2_service_iam_member" "pubsub_worker_invoker" {

@@ -4,11 +4,18 @@ param(
   [Parameter(Mandatory = $true)][string]$BillingAccount,
   [string]$Region = "us-central1",
   [string]$BudgetEmail = "",
-  [switch]$EnableDatabase
+  [switch]$EnableDatabase,
+  [string]$McpRepoRoot = ""
 )
 
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+if (-not $McpRepoRoot) {
+  $McpRepoRoot = Join-Path (Split-Path $repoRoot -Parent) "healthcare_ops_mcp"
+}
+if (-not (Test-Path (Join-Path $McpRepoRoot "Dockerfile"))) {
+  throw "Standalone MCP repository not found at $McpRepoRoot. Pass -McpRepoRoot explicitly."
+}
 $bootstrap = Join-Path $repoRoot "deploy\terraform\bootstrap"
 $stack = Join-Path $repoRoot "deploy\terraform\$Pass"
 
@@ -62,8 +69,11 @@ terraform "-chdir=$stack" apply -input=false -auto-approve @commonVars `
   -target=google_artifact_registry_repository.containers
 
 $image = "$Region-docker.pkg.dev/$ProjectId/carepath/app:$((git -C $repoRoot rev-parse --short HEAD).Trim())"
+$mcpImage = "$Region-docker.pkg.dev/$ProjectId/carepath/healthcare-ops-mcp:$((git -C $McpRepoRoot rev-parse --short HEAD).Trim())"
 gcloud builds submit $repoRoot --tag $image --project $ProjectId
-terraform "-chdir=$stack" apply -input=false -auto-approve @commonVars -var="container_image=$image"
+gcloud builds submit $McpRepoRoot --tag $mcpImage --project $ProjectId
+terraform "-chdir=$stack" apply -input=false -auto-approve @commonVars `
+  -var="container_image=$image" -var="mcp_container_image=$mcpImage"
 
 if ($Pass -eq "full" -and $EnableDatabase) {
   gcloud run jobs execute carepath-migrate --region=$Region --project=$ProjectId --wait

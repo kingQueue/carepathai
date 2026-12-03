@@ -16,7 +16,10 @@ def main() -> None:
     call_command("migrate", interactive=False, verbosity=1)
 
     port = os.environ.get("PORT", "8080")
-    os.execv(
+    if not port.isdecimal() or not 1 <= int(port) <= 65535:
+        raise RuntimeError("PORT must be an integer from 1 through 65535.")
+    # Static executable and arguments; execv avoids a shell and its interpolation surface.
+    os.execv(  # nosec B606
         sys.executable,
         [
             sys.executable,

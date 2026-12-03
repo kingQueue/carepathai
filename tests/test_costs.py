@@ -35,8 +35,7 @@ def test_routing_policy_uses_code_local_flash_batch_cache_and_flagged_strong_mod
     assert policy.route(TaskKind.DRAFTING).target == RouteTarget.FLASH_LITE
     assert policy.route(TaskKind.DRAFTING, hard_case=True).target == RouteTarget.STRONGER_MODEL
     assert (
-        policy.route(TaskKind.EVALUATION, offline_batch=True).target
-        == RouteTarget.BATCH_FLASH_LITE
+        policy.route(TaskKind.EVALUATION, offline_batch=True).target == RouteTarget.BATCH_FLASH_LITE
     )
     cached = policy.route(TaskKind.REVIEW, identical_cache_hit=True)
     assert cached.target == RouteTarget.CACHE
@@ -52,8 +51,12 @@ def test_stable_prompt_cache_avoids_a_second_model_result_lookup():
         model="flash-lite",
         output={"summary": "validated"},
         usage=ModelUsage(
-            role="draft", model="flash-lite", prompt_tokens=10,
-            completion_tokens=2, total_tokens=12, context_window=1000,
+            role="draft",
+            model="flash-lite",
+            prompt_tokens=10,
+            completion_tokens=2,
+            total_tokens=12,
+            context_window=1000,
         ),
     )
     cache.put(key, result)
@@ -77,7 +80,8 @@ def test_evidence_is_limited_deduplicated_and_tool_output_is_compact():
         {"citation_key": "policy#2", "content": "different", "score": 0.5},
     ]
     assert [item["citation_key"] for item in deduplicate_evidence(matches, limit=2)] == [
-        "policy#1", "policy#2"
+        "policy#1",
+        "policy#2",
     ]
     compact = compact_tool_results({"request_id": "drop", "data": {"raw": "drop", "safe": "keep"}})
     assert compact == {"data": {"safe": "keep"}}
@@ -88,23 +92,39 @@ def test_workflow_budget_fails_closed_before_an_over_budget_call():
     decision = RoutingPolicy().route(TaskKind.DRAFTING)
     with pytest.raises(CostLimitExceeded, match="model-call budget"):
         budget.check(
-            prior_calls=1, prior_tokens=0, prior_cost_usd=0,
-            estimated_input_tokens=10, decision=decision,
-            flash_input_per_million=0.1, strong_input_per_million=1.25,
+            prior_calls=1,
+            prior_tokens=0,
+            prior_cost_usd=0,
+            estimated_input_tokens=10,
+            decision=decision,
+            flash_input_per_million=0.1,
+            strong_input_per_million=1.25,
         )
 
 
 def test_flash_lite_client_disables_reasoning_and_reports_estimated_cost(monkeypatch):
     captured = {}
     response_body = {
-        "candidates": [{
-            "content": {"parts": [{"text": json.dumps({
-                "summary": "Synthetic discharge plan requires clinician review.",
-                "recommended_actions": [],
-                "uncertainties": [],
-                "requires_human_review": True,
-            })}]}
-        }],
+        "candidates": [
+            {
+                "content": {
+                    "parts": [
+                        {
+                            "text": json.dumps(
+                                {
+                                    "summary": (
+                                        "Synthetic discharge plan requires clinician review."
+                                    ),
+                                    "recommended_actions": [],
+                                    "uncertainties": [],
+                                    "requires_human_review": True,
+                                }
+                            )
+                        }
+                    ]
+                }
+            }
+        ],
         "usageMetadata": {"promptTokenCount": 1000, "candidatesTokenCount": 100},
     }
 
@@ -163,10 +183,6 @@ def test_evaluation_runner_refuses_to_start_above_ceiling():
 @pytest.mark.django_db
 def test_cost_dashboard_and_json_api_are_human_readable(client):
     page = client.get("/cost-engineering")
-    assert page.status_code == 200
-    assert b"Stage 13" in page.content
+    assert page.status_code == 404
     response = client.get("/api/v1/costs/summary")
-    assert response.status_code == 200
-    body = response.json()
-    assert body["evaluation_cost_plan"]["within_ceiling"] is True
-    assert len(body["architecture_changes"]) >= 3
+    assert response.status_code == 404

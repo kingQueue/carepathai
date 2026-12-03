@@ -40,9 +40,7 @@ def cost_summary() -> dict:
         batch_discount=settings.COST_BATCH_DISCOUNT,
         policy=policy,
     )
-    recent_spans = ObservabilitySpan.objects.filter(name="model call").order_by(
-        "-started_at"
-    )[:20]
+    recent_spans = ObservabilitySpan.objects.filter(name="model call").order_by("-started_at")[:20]
     return {
         "routing_policy": [decision.as_dict() for decision in routes],
         "runtime": {

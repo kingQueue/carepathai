@@ -24,20 +24,22 @@ class Command(BaseCommand):
                     with span("retrieve", run_type="retriever", metadata={"smoke_test": True}):
                         pass
         client = get_langsmith_client()
-        assert client is not None
+        if client is None:
+            raise CommandError("LangSmith client initialization failed.")
         client.flush()
         remote = None
         for attempt in range(10):
             try:
                 remote = client.read_run(root.span_id, load_child_runs=True)
                 break
-            except LangSmithNotFoundError:
+            except LangSmithNotFoundError as exc:
                 if attempt == 9:
                     raise CommandError(
                         "LangSmith trace ingestion did not complete within 10 seconds."
-                    )
+                    ) from exc
                 time.sleep(1)
-        assert remote is not None
+        if remote is None:
+            raise CommandError("LangSmith trace read-back returned no run.")
         result = {
             "verified": str(remote.id) == str(root.span_id),
             "project": settings.LANGSMITH_PROJECT,

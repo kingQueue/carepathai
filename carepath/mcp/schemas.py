@@ -12,7 +12,7 @@ class StrictModel(BaseModel):
 
 
 class MCPRequestMetadata(StrictModel):
-    auth_token: str = Field(min_length=8)
+    internal_secret: str = Field(min_length=16)
     actor_id: str = Field(min_length=2, max_length=150)
     roles: list[str] = Field(min_length=1)
     request_id: str = Field(min_length=8, max_length=128)

@@ -5,12 +5,15 @@ import json
 import time
 import uuid
 from collections.abc import Awaitable, Callable
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from typing import Any
+from urllib.parse import urlparse
 
+import httpx2
 from django.conf import settings
 from mcp.client import Client
-from mcp.server import MCPServer
+from mcp.client.streamable_http import streamable_http_client
 from mcp.types import Implementation
 
 from carepath.mcp.schemas import MCPCallOutcome, MCPCallTelemetry, MCPDiscoveryResult
@@ -38,28 +41,72 @@ class CarePathMCPClient:
 
     def __init__(
         self,
-        endpoint: MCPServer | str | None = None,
+        endpoint: str | Any | None = None,
         *,
-        auth_token: str | None = None,
+        internal_secret: str | None = None,
+        auth_mode: str | None = None,
+        audience: str | None = None,
+        id_token_provider: Callable[[str], str] | None = None,
         timeout_seconds: float | None = None,
         max_connection_attempts: int = 2,
     ):
         if endpoint is None:
-            if settings.MCP_TRANSPORT == "http":
-                endpoint = settings.MCP_SERVER_URL
-            else:
-                from carepath.mcp.server import server
-
-                endpoint = server
+            endpoint = settings.MCP_SERVER_URL
         self.endpoint = endpoint
-        self.auth_token = auth_token or settings.MCP_SHARED_SECRET
+        self.internal_secret = internal_secret or settings.MCP_INTERNAL_SECRET
+        self.auth_mode = (auth_mode or settings.MCP_AUTH_MODE).strip().lower()
+        self.audience = audience or settings.MCP_AUDIENCE
+        self.id_token_provider = id_token_provider or self._google_id_token
         self.timeout_seconds = timeout_seconds or settings.MCP_CLIENT_TIMEOUT_SECONDS
         self.max_connection_attempts = max_connection_attempts
-        self.transport = "streamable-http" if isinstance(endpoint, str) else "in-process"
+        self.transport = "streamable-http" if isinstance(endpoint, str) else "test-in-process"
+        if isinstance(endpoint, str):
+            parsed = urlparse(endpoint)
+            loopback = parsed.hostname in {"127.0.0.1", "localhost", "::1"}
+            allowed_schemes = {"http", "https"} if loopback else {"https"}
+            if parsed.scheme not in allowed_schemes:
+                raise ValueError("MCP_SERVER_URL must use HTTPS unless it is a loopback URL.")
+        if self.auth_mode not in {"internal", "google_oidc"}:
+            raise ValueError("MCP_AUTH_MODE must be 'internal' or 'google_oidc'.")
+        if self.auth_mode == "google_oidc" and not self.audience:
+            raise ValueError("MCP_AUDIENCE is required for Google OIDC authentication.")
+
+    @staticmethod
+    def _google_id_token(audience: str) -> str:
+        from google.auth.transport.requests import Request
+        from google.oauth2.id_token import fetch_id_token
+
+        return fetch_id_token(Request(), audience)
+
+    async def _authorization_headers(self) -> dict[str, str]:
+        if self.auth_mode != "google_oidc":
+            return {}
+        token = await asyncio.to_thread(self.id_token_provider, self.audience)
+        return {"Authorization": f"Bearer {token}"}
+
+    @asynccontextmanager
+    async def _connected_client(self):
+        if not isinstance(self.endpoint, str):
+            async with Client(
+                self.endpoint,
+                read_timeout_seconds=self.timeout_seconds,
+                client_info=Implementation(name="carepath-django", version="1.0.0"),
+            ) as client:
+                yield client
+            return
+        headers = await self._authorization_headers()
+        async with httpx2.AsyncClient(headers=headers, follow_redirects=False) as http_client:
+            transport = streamable_http_client(self.endpoint, http_client=http_client)
+            async with Client(
+                transport,
+                read_timeout_seconds=self.timeout_seconds,
+                client_info=Implementation(name="carepath-django", version="1.0.0"),
+            ) as client:
+                yield client
 
     def _meta(self, context: ToolContext, trace_id: str) -> dict[str, Any]:
         return {
-            "carepath.auth_token": self.auth_token,
+            "carepath.internal_secret": self.internal_secret,
             "carepath.actor_id": context.actor_id,
             "carepath.roles": sorted(context.roles),
             "carepath.request_id": context.request_id,
@@ -72,11 +119,7 @@ class CarePathMCPClient:
         last_error: Exception | None = None
         for attempt in range(1, self.max_connection_attempts + 1):
             try:
-                async with Client(
-                    self.endpoint,
-                    read_timeout_seconds=self.timeout_seconds,
-                    client_info=Implementation(name="carepath-django", version="1.0.0"),
-                ) as client:
+                async with self._connected_client() as client:
                     result = await operation(client)
                     connection_info = {
                         "server_name": client.server_info.name if client.server_info else None,

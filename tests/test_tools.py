@@ -200,6 +200,20 @@ class TestToolSuccess:
         assert first.data["plan_id"] == second.data["plan_id"]
         assert DischargePlan.objects.filter(idempotency_key="stage7-draft-001").count() == 1
 
+    def test_save_draft_plan_creates_only_a_minimal_synthetic_reference(
+        self, coordinator_context
+    ):
+        payload = draft_payload("synthetic-remote-001", "remote-patient-draft-001")
+
+        result = save_draft_plan(payload, coordinator_context)
+
+        assert result.ok is True
+        patient = Patient.objects.get(pk="synthetic-remote-001")
+        assert patient.conditions == []
+        assert patient.allergies == []
+        assert patient.metadata == {"source": "authorized-mcp-reference"}
+        assert not Patient.objects.filter(pk="real-patient-001").exists()
+
 
 class TestGracefulToolFailures:
     def test_get_patient_summary_missing_patient(self, clinician_context):

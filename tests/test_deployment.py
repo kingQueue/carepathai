@@ -32,8 +32,8 @@ def storage_push(bucket="source-bucket", name="policy.md", content=None):
 
 def test_cheap_stack_is_scale_to_zero_and_contains_required_managed_services():
     terraform = read("deploy/terraform/cheap/main.tf")
-    assert 'min_instances   = 0' in terraform
-    assert 'max_instances   = 2' in terraform
+    assert "min_instances   = 0" in terraform
+    assert "max_instances   = 2" in terraform
     for service in (
         "run.googleapis.com",
         "aiplatform.googleapis.com",
@@ -59,7 +59,7 @@ def test_reference_stack_contains_every_stage14_component_and_cost_guard():
     ):
         assert resource in terraform
     assert '"cloudtrace.googleapis.com"' in terraform
-    assert 'count               = var.enable_database ? 1 : 0' in terraform
+    assert "count               = var.enable_database ? 1 : 0" in terraform
     assert len(re.findall(r"min_instances\s*=\s*0", terraform)) >= 4
     assert not re.search(r"min_instances\s*=\s*[1-9]", terraform)
     variables = read("deploy/terraform/full/variables.tf")
@@ -134,11 +134,9 @@ def test_cloud_build_security_gate_blocks_high_findings():
 
 def test_pgvector_is_enabled_by_automated_database_migration():
     migration = read("carepath/migrations/0007_enable_pgvector_extension.py")
-    assert 'CREATE EXTENSION IF NOT EXISTS vector' in migration
+    assert "CREATE EXTENSION IF NOT EXISTS vector" in migration
     assert 'connection.vendor != "postgresql"' in migration
-    assert 'resource "google_cloud_run_v2_job" "migration"' in read(
-        "deploy/terraform/full/main.tf"
-    )
+    assert 'resource "google_cloud_run_v2_job" "migration"' in read("deploy/terraform/full/main.tf")
 
 
 @override_settings(SOURCE_DOCUMENT_BUCKET="source-bucket")
@@ -167,19 +165,36 @@ def test_ingestion_worker_rejects_cross_bucket_event():
 def test_vertex_client_uses_adc_bearer_token_and_regional_endpoint(monkeypatch):
     captured = {}
     response_body = {
-        "candidates": [{"content": {"parts": [{"text": json.dumps({
-            "summary": "Synthetic plan requiring clinician review.",
-            "recommended_actions": [],
-            "uncertainties": [],
-            "requires_human_review": True,
-        })}]}}],
+        "candidates": [
+            {
+                "content": {
+                    "parts": [
+                        {
+                            "text": json.dumps(
+                                {
+                                    "summary": "Synthetic plan requiring clinician review.",
+                                    "recommended_actions": [],
+                                    "uncertainties": [],
+                                    "requires_human_review": True,
+                                }
+                            )
+                        }
+                    ]
+                }
+            }
+        ],
         "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 2},
     }
 
     class Response:
-        def __enter__(self): return self
-        def __exit__(self, *_args): return False
-        def read(self): return json.dumps(response_body).encode()
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self):
+            return json.dumps(response_body).encode()
 
     def urlopen(request, timeout):
         captured["url"] = request.full_url
@@ -203,12 +218,20 @@ def test_vertex_client_uses_adc_bearer_token_and_regional_endpoint(monkeypatch):
     assert result.model == "gemini-flash-lite"
 
 
+def test_vertex_global_location_uses_the_unprefixed_api_hostname():
+    client = VertexRoleClient(
+        project_id="project-id", region="global", model="gemini-3.1-flash-lite"
+    )
+
+    assert client.request_url().startswith(
+        "https://aiplatform.googleapis.com/v1/projects/project-id/locations/global/"
+    )
+    assert "global-aiplatform" not in client.request_url()
+
+
 @pytest.mark.django_db
 def test_deployment_dashboard_and_inventory_api(client):
     page = client.get("/deployment")
-    assert page.status_code == 200
-    assert b"Stage 14" in page.content
-    payload = client.get("/api/v1/deployment/summary").json()
-    assert payload["cheap_pass"]["minimum_instances"] == 0
-    assert payload["reference_pass"]["minimum_instances"] == 0
-    assert payload["safety_defaults"]["manual_console_steps"] == 0
+    assert page.status_code == 404
+    response = client.get("/api/v1/deployment/summary")
+    assert response.status_code == 404

@@ -15,8 +15,6 @@ from carepath.fhir.validator import FHIRValidationError, FHIRValidator
 from carepath.generation.schemas import GenerationRequest
 from carepath.generation.service import run_grounded_generation
 from carepath.ingestion.cloud import process_storage_event
-from carepath.mcp.catalog import FUTURE_TOOL_CANDIDATES
-from carepath.mcp.client import MCPClientConnectionError, get_mcp_client
 from carepath.models import DischargePlan, Patient, WorkflowRun
 from carepath.security.audit import record_audit
 from carepath.security.authorization import (
@@ -37,7 +35,6 @@ from carepath.serializers import (
     SearchRequestSerializer,
 )
 from carepath.services import create_placeholder_plan
-from carepath.tools.schemas import ToolContext
 from carepath.workflows.model import WorkflowModelError
 from carepath.workflows.schemas import ResumeWorkflowRequest, StartWorkflowRequest
 from carepath.workflows.service import (
@@ -70,7 +67,7 @@ _OUTPUT_SCHEMA_PREFILL = json.dumps(
 
 @api_view(["GET"])
 def health(request):
-    return Response({"status": "ok", "service": "carepath-api"})
+    return Response({"status": "ok"})
 
 
 @api_view(["POST"])
@@ -95,53 +92,6 @@ def ingestion_job(request):
         metadata={key: value for key, value in result.items() if key != "content_hash"},
     )
     return Response(result, status=200 if result["accepted"] else 422)
-
-
-@api_view(["GET"])
-def mcp_discovery(request):
-    """Expose safe MCP discovery information; never expose the authentication secret."""
-    context = ToolContext(
-        actor_id="mcp-discovery-user",
-        roles=frozenset({"clinician"}),
-        request_id="mcp-discovery-request",
-    )
-    try:
-        discovery = get_mcp_client().discover(context)
-    except MCPClientConnectionError:
-        return Response(
-            {
-                "error": {
-                    "code": "mcp_unavailable",
-                    "detail": "The MCP server remained unavailable after reconnect.",
-                }
-            },
-            status=status.HTTP_503_SERVICE_UNAVAILABLE,
-        )
-    return Response(discovery.model_dump(mode="json"))
-
-
-def mcp_tools_page(request):
-    """Render a human-readable catalog backed by live MCP discovery."""
-    context = ToolContext(
-        actor_id="mcp-catalog-user",
-        roles=frozenset({"clinician"}),
-        request_id="mcp-catalog-request",
-    )
-    discovery = None
-    discovery_error = ""
-    try:
-        discovery = get_mcp_client().discover(context).model_dump(mode="json")
-    except MCPClientConnectionError:
-        discovery_error = "The MCP server remained unavailable after reconnect."
-    return render(
-        request,
-        "carepath/mcp_tools.html",
-        {
-            "discovery": discovery,
-            "discovery_error": discovery_error,
-            "future_tools": FUTURE_TOOL_CANDIDATES,
-        },
-    )
 
 
 @api_view(["GET"])
@@ -282,6 +232,15 @@ def workflow_form(request):
     return render(request, "carepath/workflow.html")
 
 
+def _authentication_failure(exc: AuthenticationError) -> Response:
+    response = Response(
+        {"error": {"status": 401, "code": "authentication_required", "detail": str(exc)}},
+        status=status.HTTP_401_UNAUTHORIZED,
+    )
+    response["WWW-Authenticate"] = 'Bearer realm="carepath"'
+    return response
+
+
 @api_view(["POST"])
 def workflow_collection(request):
     try:
@@ -300,39 +259,67 @@ def workflow_collection(request):
     try:
         principal = authenticate_request(request)
         require_patient_access(principal, payload.patient_id)
-    except (AuthenticationError, AuthorizationError) as exc:
-        record_audit(event_type="workflow.authorization", actor_id="anonymous",
-                     patient_id=payload.patient_id, outcome="denied", reason=str(exc))
-        return Response({"error": {"status": 403, "code": "forbidden", "detail": str(exc)}}, status=403)
+    except AuthenticationError as exc:
+        record_audit(
+            event_type="workflow.authentication",
+            actor_id="anonymous",
+            patient_id=payload.patient_id,
+            outcome="denied",
+            reason=str(exc),
+        )
+        return _authentication_failure(exc)
+    except AuthorizationError as exc:
+        record_audit(
+            event_type="workflow.authorization",
+            actor_id="anonymous",
+            patient_id=payload.patient_id,
+            outcome="denied",
+            reason=str(exc),
+        )
+        return Response(
+            {"error": {"status": 403, "code": "forbidden", "detail": str(exc)}}, status=403
+        )
     run = create_workflow(
         patient_id=payload.patient_id,
         request=payload.request,
         actor_id=principal.actor_id,
         actor_roles=principal.roles,
     )
-    record_audit(event_type="workflow.created", actor_id=principal.actor_id, roles=principal.roles,
-                 patient_id=payload.patient_id, trace_id=str(run.id))
+    record_audit(
+        event_type="workflow.created",
+        actor_id=principal.actor_id,
+        roles=principal.roles,
+        patient_id=payload.patient_id,
+        trace_id=str(run.id),
+    )
     return Response(serialize_workflow(run), status=status.HTTP_201_CREATED)
 
 
 @api_view(["GET"])
 def workflow_detail(request, workflow_id):
-    run = get_object_or_404(WorkflowRun, pk=workflow_id)
     try:
         principal = authenticate_request(request)
+    except AuthenticationError as exc:
+        return _authentication_failure(exc)
+    run = get_object_or_404(WorkflowRun, pk=workflow_id)
+    try:
         require_patient_access(principal, run.patient_id)
         if principal.actor_id != run.actor_id and "administrator" not in principal.roles:
             raise AuthorizationError("Only the workflow owner or an administrator may view it.")
-    except (AuthenticationError, AuthorizationError) as exc:
-        return Response({"error": {"status": 403, "code": "forbidden", "detail": str(exc)}}, status=403)
+    except AuthorizationError:
+        # Do not confirm whether an inaccessible workflow ID exists.
+        return Response({"error": {"status": 404, "code": "not_found"}}, status=404)
     return Response(serialize_workflow(run))
 
 
 @api_view(["POST"])
 def workflow_resume(request, workflow_id):
-    run = get_object_or_404(WorkflowRun, pk=workflow_id)
     try:
         principal = authenticate_request(request)
+    except AuthenticationError as exc:
+        return _authentication_failure(exc)
+    run = get_object_or_404(WorkflowRun, pk=workflow_id)
+    try:
         require_patient_access(principal, run.patient_id)
         if principal.actor_id != run.actor_id and "administrator" not in principal.roles:
             raise AuthorizationError("Only the workflow owner or an administrator may resume it.")
@@ -343,13 +330,24 @@ def workflow_resume(request, workflow_id):
             edited_value=payload.edited_value,
             confirm_write=payload.confirm_write,
         )
-        record_audit(event_type="workflow.resumed", actor_id=principal.actor_id, roles=principal.roles,
-                     patient_id=run.patient_id, trace_id=str(run.id),
-                     metadata={"checkpoint": run.checkpoint_json.get("checkpoint", "completed")})
-    except (AuthenticationError, AuthorizationError) as exc:
-        record_audit(event_type="workflow.authorization", actor_id="anonymous", patient_id=run.patient_id,
-                     outcome="denied", reason=str(exc), trace_id=str(run.id))
-        return Response({"error": {"status": 403, "code": "forbidden", "detail": str(exc)}}, status=403)
+        record_audit(
+            event_type="workflow.resumed",
+            actor_id=principal.actor_id,
+            roles=principal.roles,
+            patient_id=run.patient_id,
+            trace_id=str(run.id),
+            metadata={"checkpoint": run.checkpoint_json.get("checkpoint", "completed")},
+        )
+    except AuthorizationError as exc:
+        record_audit(
+            event_type="workflow.authorization",
+            actor_id="anonymous",
+            patient_id=run.patient_id,
+            outcome="denied",
+            reason=str(exc),
+            trace_id=str(run.id),
+        )
+        return Response({"error": {"status": 404, "code": "not_found"}}, status=404)
     except PydanticValidationError as exc:
         return Response(
             {
@@ -407,14 +405,28 @@ def document_security_inspect(request):
     content = request.data.get("content", "")
     filename = request.data.get("filename", "uploaded-document.txt")
     if not isinstance(content, str) or not content:
-        return Response({"error": {"code": "invalid_document", "detail": "content is required"}}, status=400)
+        return Response(
+            {"error": {"code": "invalid_document", "detail": "content is required"}}, status=400
+        )
     scan = scan_untrusted_document(content)
-    record_audit(event_type="document.prompt_injection_scan", actor_id="document-ingest",
-                 outcome="allowed" if scan.safe else "denied",
-                 reason="safe" if scan.safe else "document quarantined",
-                 metadata={"filename": filename, "matches": list(scan.matches), "content_hash": scan.content_hash})
-    body = {"accepted": scan.safe, "quarantined": not scan.safe, "risk_level": scan.risk_level,
-            "matches": list(scan.matches), "content_hash": scan.content_hash}
+    record_audit(
+        event_type="document.prompt_injection_scan",
+        actor_id="document-ingest",
+        outcome="allowed" if scan.safe else "denied",
+        reason="safe" if scan.safe else "document quarantined",
+        metadata={
+            "filename": filename,
+            "matches": list(scan.matches),
+            "content_hash": scan.content_hash,
+        },
+    )
+    body = {
+        "accepted": scan.safe,
+        "quarantined": not scan.safe,
+        "risk_level": scan.risk_level,
+        "matches": list(scan.matches),
+        "content_hash": scan.content_hash,
+    }
     return Response(body, status=200 if scan.safe else 422)
 
 

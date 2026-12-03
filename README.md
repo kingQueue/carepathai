@@ -3,39 +3,29 @@
 This is the non-AI foundation for the CarePath healthcare operations copilot. It uses only
 synthetic patients and creates deterministic discharge-plan shells that require human approval.
 
-## features and quirks
+## Release architecture
 
-Designed to run locally (such as during a network outtage) or in the cloud on local RAG (this example will use GCP and gemini and the local version will run gemma4:31b
+CarePath runs locally with Ollama/Gemma and on Google Cloud with Vertex AI Gemini 3.1
+Flash-Lite. LangGraph persists every human-review checkpoint so the patient ID, request, evidence,
+operations plan, safety review, and final draft can each be approved or edited before continuing.
 
-Uses human in the loop interrupts at each step in the workflow before the next instance of inference, so we can confirm that the proper query is present, additionally if the output is wrong we can rerun with custom feedback.
+Patient, formulary, and scheduling reads are **not hosted in this Django application**. They live
+in the separate `healthcare_ops_mcp` repository and deploy as a separate container. In Google
+Cloud the MCP service has no public invoker: only CarePath's service account receives
+`roles/run.invoker`. CarePath also sends a Google-signed service-to-service ID token and a
+Secret Manager-backed internal credential.
 
-The project uses LangGraph's persistence layer each time we cause an interrupt between inferences to save the graph state.
+The public release surface is intentionally small:
 
-Though not essential, if needed the interrupt step at the end of the final output would be a great place to clear uneccessary context from the context window which is especially important on a local environment running smaller models if we had some next step beyond simply making the discharge paperwork and we wanted to do some sort of agentic handoff.
+- `GET /` and `GET /workflow` — the human-review interface
+- `GET /api/v1/health` — minimal liveness only
+- `POST /api/v1/workflows` — start an authorized workflow
+- `GET /api/v1/workflows/{workflow_id}` — load an owned workflow
+- `POST /api/v1/workflows/{workflow_id}/resume` — approve or edit one checkpoint
 
-## running locally
-
--- test the flow locally: http://127.0.0.1:8000/workflow with patient ID synthetic-001 (patient missing required details)
-
-the agentic flow will show you what's missing or not present within the patient records
-
-## MCP server in the future
-As I was building I realized that extrapolating tools into an MCP server would be great for this application (and others) since RAG sources or internal documents will be the same, the usecases will however need unique tools that can be added to the MCP server over time.
-
-So this repo contains a small MCP server for now, but expanding it's set of tools is always possible.
-
-If the tools were expanded, his MCP server would likely need to be placed on a load balancer for reliability.
-
-## A future of authenticated agent interaction for check in and check out
-since an MCP can direct agentic flows to authenticate, then users can use a check-in or check-out tool call which calls the underlying hospital system, prefilling necessary information.
-
-## MCP authentication
-The local demonstration uses a shared secret. The metadata explicitly identifies OAuth 2.1 or workload identity as the production replacement.
-
-## app security testing
-current security tests: this doc will be removed in PROD
-
-http://127.0.0.1:8000/api/v1/security/documents/inspect
+Admin, raw patient records, FHIR ingestion, direct retrieval/generation, MCP discovery,
+observability, cost, deployment, ingestion, and plan-management routes are not exposed by the
+release URL configuration.
 
 ## Run locally (PowerShell)
 
@@ -49,44 +39,9 @@ python manage.py seed_synthetic
 python manage.py runserver
 ```
 
-Open `http://127.0.0.1:8000/api/v1/health`.
-
-## Try the Django API
-
-```powershell
-Invoke-RestMethod http://127.0.0.1:8000/api/v1/patients/synthetic-001
-
-$body = @{
-  patient_id = "synthetic-001"
-  request_text = "Prepare a safe discharge-plan draft for clinician review."
-} | ConvertTo-Json
-
-$plan = Invoke-RestMethod `
-  -Method Post `
-  -Uri http://127.0.0.1:8000/api/v1/plans `
-  -ContentType "application/json" `
-  -Body $body
-
-$approval = @{ approved_by = "Demo Clinician" } | ConvertTo-Json
-Invoke-RestMethod `
-  -Method Post `
-  -Uri "http://127.0.0.1:8000/api/v1/plans/$($plan.id)/approve" `
-  -ContentType "application/json" `
-  -Body $approval
-```
-
-## Endpoints
-
-- `GET /api/v1/health`
-- `GET /api/v1/patients/{patient_id}`
-- `GET /api/v1/patients/{patient_id}/medications`
-- `GET /api/v1/patients/{patient_id}/appointments`
-- `GET /api/v1/patients/{patient_id}/observations`
-- `POST /api/v1/fhir/validate`
-- `POST /api/v1/fhir/ingest`
-- `POST /api/v1/plans`
-- `GET /api/v1/plans/{plan_id}`
-- `POST /api/v1/plans/{plan_id}/approve`
+Start the standalone MCP repository first on port 8001, then open
+`http://127.0.0.1:8000/workflow`. Paste the clinician bearer token from your ignored local `.env`;
+the browser keeps it only in memory and never writes it to storage.
 
 ## Synthetic FHIR Ingestion & Anti-Corruption Layer
 
@@ -153,29 +108,10 @@ This parses markdown documents in `data/policies/` into semantic sections, extra
 
 ## Grounded generation
 
-The interactive form is available at:
-
-```text
-http://127.0.0.1:8000/generate/form
-```
-
-The JSON API is:
-
-```text
-POST http://127.0.0.1:8000/api/v1/generate
-Content-Type: application/json
-```
-
-Example body:
-
-```json
-{
-  "instruction": "Generate a discharge action plan using retrieved policies only.",
-  "patient_summary": "Synthetic patient with heart failure, Furosemide 40mg daily, Penicillin allergy, and no scheduled follow-up.",
-  "query": "cardiac discharge follow-up heart failure",
-  "top_k": 5
-}
-```
+Grounded generation runs only inside the authenticated, human-reviewed workflow. It is not
+exposed as a standalone public form or generation endpoint. Start a workflow with
+`POST /api/v1/workflows`, then approve or edit each checkpoint through
+`POST /api/v1/workflows/{workflow_id}/resume`.
 
 Local Ollama is the default provider. Start it and ensure the model is installed:
 
@@ -195,9 +131,9 @@ Run the exact prefilled form example without starting the web server:
 python scripts/run_stage6_demo.py
 ```
 
-The endpoint validates model JSON with Pydantic, rejects missing or unknown citations,
-requires human review, returns a no-evidence result when retrieval is empty, and retries
-invalid model JSON once before returning a controlled `422 generation_failed` response.
+The workflow validates model JSON with Pydantic, rejects missing or unknown citations,
+requires human review, returns a no-evidence result when retrieval is empty, and converts
+invalid model output into a controlled workflow error instead of an unhandled 500.
 
 ## Narrowing tool calling
 
@@ -283,41 +219,27 @@ list_required_followups
 find_available_appointments
 ```
 
-The LangGraph workflow discovers these tools and calls them through a reconnecting MCP client.
-Discovery exposes typed input/output JSON schemas plus safe authentication requirements, timeout,
-domain, and role metadata. Authentication credentials, actor roles, request IDs, and trace IDs are
-in MCP request metadata rather than model-editable arguments. Every response echoes the server's
-trace ID so the client can verify propagation.
+The LangGraph workflow discovers these tools through a reconnecting Streamable HTTP client.
+Discovery exposes typed input/output schemas plus authentication, timeout, domain, and role
+metadata. Actor roles, patient scope, request IDs, and trace IDs are trusted application metadata,
+not model-editable arguments. Every response echoes the trace ID for verification.
 
-The default `MCP_TRANSPORT=inprocess` still speaks the MCP protocol while keeping the local demo to
-one Django process. To run the identical server as a reusable Streamable HTTP integration:
+Clone and run the standalone repository in a second terminal:
 
 ```powershell
-$env:MCP_TRANSPORT = "http"
-python -m carepath.mcp.server       # terminal 1, http://127.0.0.1:8001/mcp
-python manage.py runserver          # terminal 2
+cd F:\healthcare_ops_mcp
+$env:MCP_INTERNAL_SECRET = "your-local-secret-at-least-16-characters"
+python -m healthcare_ops_mcp.server
 ```
 
-Safe discovery endpoint:
+Set the same value in CarePath's ignored `.env` as `MCP_INTERNAL_SECRET`, leave
+`MCP_SERVER_URL=http://127.0.0.1:8001/mcp`, and run Django. The standalone service owns its own
+human-readable schema page at `/`; gray future-tool entries are presentation-only and cannot be
+discovered or called.
 
-```text
-GET /api/v1/mcp/discovery
-```
-
-Human-readable schema and roadmap catalog:
-
-```text
-GET /mcp/tools
-```
-
-The catalog renders live tool descriptions, domains, timeouts, authorized roles, argument tables,
-constraints, and full output schemas. Gray future-tool cards are deliberately presentation-only:
-they are not registered with the MCP server and cannot be discovered or called.
-
-Run discovery and all four MCP calls without a model:
+Run the MCP client security and reconnect tests with:
 
 ```powershell
-python scripts/run_stage9_demo.py
 pytest tests/test_mcp.py -q
 ```
 
@@ -344,8 +266,7 @@ Can deterministic code do it?
 
 Before a model call, the application also reduces the information sent as needed per operation
 
-Open the live policy and architecture dashboard at
-`http://127.0.0.1:8000/cost-engineering`. Run the evaluation cost gate with:
+Run the evaluation cost gate locally with:
 
 ```powershell
 .\.venv\Scripts\python.exe manage.py stage13_cost_report
@@ -354,10 +275,6 @@ Open the live policy and architecture dashboard at
 ## Google Cloud deployment
 
 The deployment is split into a scale-to-zero portfolio pass and a production-shaped reference
-pass. Both are Terraform-managed and expose their architecture at:
-
-```text
-http://127.0.0.1:8000/deployment
-GET /api/v1/deployment/summary
-```
+pass. Both are Terraform-managed; architecture details stay in repository documentation rather
+than being exposed as public runtime endpoints.
 

@@ -299,7 +299,6 @@ def _saved_plan_result(plan: DischargePlan, *, created: bool) -> SaveDraftPlanRe
 def handle_save_draft_plan(
     tool_input: SaveDraftPlanInput, context: ToolContext
 ) -> SaveDraftPlanResult:
-    patient = _patient_or_error(tool_input.patient_id)
     fingerprint = _plan_fingerprint(tool_input)
     existing = DischargePlan.objects.filter(idempotency_key=tool_input.idempotency_key).first()
     if existing:
@@ -313,6 +312,27 @@ def handle_save_draft_plan(
     payload = tool_input.plan
     try:
         with transaction.atomic():
+            # Read-side clinical records live behind the standalone MCP boundary. The app keeps
+            # only a non-clinical synthetic reference row so its local draft FK remains valid.
+            # Authorization and explicit confirmation were already enforced by ToolExecutor.
+            patient = Patient.objects.filter(
+                pk=tool_input.patient_id, is_synthetic=True
+            ).first()
+            if patient is None:
+                if not tool_input.patient_id.startswith("synthetic-"):
+                    raise ToolNotFoundError(
+                        "Only synthetic patient references may be persisted.",
+                        details={"patient_id": tool_input.patient_id},
+                    )
+                patient, _created = Patient.objects.get_or_create(
+                    pk=tool_input.patient_id,
+                    defaults={
+                        "given_name": "Synthetic",
+                        "family_name": "Reference",
+                        "is_synthetic": True,
+                        "metadata": {"source": "authorized-mcp-reference"},
+                    },
+                )
             plan = DischargePlan.objects.create(
                 patient=patient,
                 request_text=payload.request_text,

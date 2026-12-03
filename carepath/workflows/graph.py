@@ -275,9 +275,7 @@ def build_workflow(
             schema=output_model.model_json_schema(),
         )
         cached = prompt_cache.get(cache_key)
-        decision = routing_policy.route(
-            ROLE_TASKS[role], identical_cache_hit=cached is not None
-        )
+        decision = routing_policy.route(ROLE_TASKS[role], identical_cache_hit=cached is not None)
         usages = state.get("token_usage_history", [])
         estimated_input = estimate_tokens(kwargs["system_prompt"], kwargs["user_prompt"])
         budget_estimate = workflow_budget.check(
@@ -413,8 +411,7 @@ def build_workflow(
                         "ok": tool_result.ok,
                         "matches": matches,
                         "error": (
-                            tool_result.error.model_dump(mode="json")
-                            if tool_result.error else None
+                            tool_result.error.model_dump(mode="json") if tool_result.error else None
                         ),
                     },
                     "allowed_citations": sorted(allowed),
@@ -427,12 +424,13 @@ def build_workflow(
         output = {**result.output, "allowed_citations": sorted(allowed)}
         return {
             "evidence_research": output,
-            "tool_trace": [{
-                "name": "search_policies", "arguments": {
-                    "query": query, "top_k": settings.COST_MAX_RETRIEVED_CHUNKS
-                },
-                "ok": tool_result.ok,
-            }],
+            "tool_trace": [
+                {
+                    "name": "search_policies",
+                    "arguments": {"query": query, "top_k": settings.COST_MAX_RETRIEVED_CHUNKS},
+                    "ok": tool_result.ok,
+                }
+            ],
             "retrieved_sources": sorted({match["document_id"] for match in matches}),
             "retrieved_passages": [match["content"] for match in matches],
             **_model_update(result),
@@ -590,7 +588,8 @@ def build_workflow(
             correction_errors = final_grounding_errors(result.output, confirmed_context)
             if not correction_errors:
                 break
-        assert result is not None
+        if result is None:
+            raise WorkflowModelError("Final coordinator returned no result.")
         if correction_errors:
             raise WorkflowModelError(
                 "Final draft contradicted confirmed tool results after one controlled retry: "
@@ -619,9 +618,7 @@ def build_workflow(
             authorized_patient_ids=frozenset({state["patient_id"]}),
             correlation_id=str(current_correlation_id()),
         )
-        with span(
-            "persistence", metadata={"operation": "save_draft_plan"}
-        ) as persistence_span:
+        with span("persistence", metadata={"operation": "save_draft_plan"}) as persistence_span:
             result = save_draft_plan(
                 {
                     "patient_id": state["patient_id"],
@@ -686,8 +683,12 @@ def get_workflow_graph():
 
 
 def initial_workflow_state(
-    *, workflow_id: str, actor_id: str, patient_id: str, request: str,
-    actor_roles: frozenset[str] = frozenset({"clinician"})
+    *,
+    workflow_id: str,
+    actor_id: str,
+    patient_id: str,
+    request: str,
+    actor_roles: frozenset[str] = frozenset({"clinician"}),
 ) -> WorkflowState:
     return WorkflowState(
         workflow_id=workflow_id,

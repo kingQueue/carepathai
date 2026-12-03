@@ -29,6 +29,7 @@ import urllib.error
 import urllib.request
 import uuid
 from typing import Any
+from urllib.parse import urlparse
 
 from django.conf import settings
 from pydantic import ValidationError
@@ -142,7 +143,8 @@ def _call_gemini(prompt: str, api_key: str) -> str:
     )
 
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        # The request URL is constructed from the fixed Google Gemini API origin.
+        with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310
             payload = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         body_text = exc.read().decode("utf-8", errors="replace")
@@ -158,6 +160,13 @@ def _call_gemini(prompt: str, api_key: str) -> str:
 
 def _call_ollama(prompt: str, model_name: str, base_url: str) -> str:
     """Call a local Ollama model with the same Pydantic JSON schema."""
+    parsed_base = urlparse(base_url)
+    if parsed_base.scheme != "http" or parsed_base.hostname not in {
+        "127.0.0.1",
+        "localhost",
+        "::1",
+    }:
+        raise RuntimeError("Ollama base URL must be a local loopback HTTP address.")
     body = {
         "model": model_name,
         "prompt": prompt,
@@ -176,7 +185,7 @@ def _call_ollama(prompt: str, model_name: str, base_url: str) -> str:
     )
 
     try:
-        with urllib.request.urlopen(request, timeout=300) as response:
+        with urllib.request.urlopen(request, timeout=300) as response:  # nosec B310
             payload = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         body_text = exc.read().decode("utf-8", errors="replace")
@@ -296,9 +305,7 @@ def run_grounded_generation(request: GenerationRequest) -> GenerationResponse:
         }
         for r in results
     ]
-    passages = deduplicate_evidence(
-        passages, limit=settings.COST_MAX_RETRIEVED_CHUNKS
-    )
+    passages = deduplicate_evidence(passages, limit=settings.COST_MAX_RETRIEVED_CHUNKS)
     # Multiple chunks can share one section-level citation. Keep the public
     # allow-list stable and concise without discarding any retrieved passage.
     citation_keys = list(dict.fromkeys(p["citation_key"] for p in passages))

@@ -130,8 +130,12 @@ def test_hyphenated_model_query_preserves_required_source_recall():
 
 def test_deterministic_runner_uses_real_retrieval_and_tools(tmp_path):
     patient = Patient.objects.create(
-        id="synthetic-test", given_name="Eval", family_name="Patient",
-        birth_date=date(1960, 1, 1), conditions=["heart failure"], is_synthetic=True,
+        id="synthetic-test",
+        given_name="Eval",
+        family_name="Patient",
+        birth_date=date(1960, 1, 1),
+        conditions=["heart failure"],
+        is_synthetic=True,
     )
     Medication.objects.create(patient=patient, name="Furosemide", dosage="20 mg")
     dataset = {
@@ -155,7 +159,9 @@ def test_management_command_writes_machine_readable_report(tmp_path):
         id="synthetic-test", given_name="Eval", conditions=["heart failure"], is_synthetic=True
     )
     dataset = {
-        "schema_version": "1.0", "dataset_id": "command-v1", "description": "fixture",
+        "schema_version": "1.0",
+        "dataset_id": "command-v1",
+        "description": "fixture",
         "cases": [case().model_dump(mode="json")],
     }
     dataset_path = tmp_path / "cases.json"

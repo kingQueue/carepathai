@@ -1,392 +1,151 @@
 {
   "application": {
     "name": "CarePath AI",
-    "root": "F:\\carepathai",
-    "purpose": "Synthetic healthcare discharge-planning training application",
-    "safety_boundary": {
-      "synthetic_data_only": true,
-      "medical_device": false,
-      "human_review_required": true
-    }
+    "purpose": "Synthetic healthcare discharge-planning portfolio application",
+    "data_classification": "synthetic-only",
+    "human_review_required": true
   },
-  "runtime_flow": {
-    "request": "Browser or Postman",
-    "api": "Django REST Framework",
-    "retrieval": "Local BM25 policy index",
-    "prompt": "Scoped instruction + synthetic patient summary + retrieved passages + JSON schema",
-    "model": "Stage 13 cost policy with local Ollama development fallback",
-    "validation": "Pydantic GenerationOutput plus citation allow-list",
-    "response": "Grounded JSON with human-review flag",
-    "stage_8": "LangGraph multi-role workflow with persistent editable interrupts",
-    "stage_9": "MCP boundary for reusable patient, formulary, and scheduling integrations",
-    "stage_10": "Application-enforced RBAC, patient scope, audit, injection filtering, and write confirmation",
-    "stage_11": "Versioned deterministic-first evaluation with optional local-Gemma judging",
-    "stage_12": "Correlated local and LangSmith spans with metrics dashboard and trace diagnosis",
-    "stage_13": "Task-based routing, local caches, compact context, batch estimates, and hard budgets",
-    "stage_14": "Two-pass Google Cloud Terraform deployment with scale-to-zero and opt-in durable infrastructure"
+  "public_surface": {
+    "browser": [
+      "GET /",
+      "GET /workflow"
+    ],
+    "api": [
+      "GET /api/v1/health",
+      "POST /api/v1/workflows",
+      "GET /api/v1/workflows/{workflow_id}",
+      "POST /api/v1/workflows/{workflow_id}/resume"
+    ],
+    "removed_from_release": [
+      "Django admin",
+      "raw patient and FHIR APIs",
+      "direct retrieval and generation APIs",
+      "MCP discovery and schema APIs",
+      "observability, cost, and deployment dashboards",
+      "ingestion and plan-management APIs"
+    ]
   },
-  "interfaces": {
-    "web_form": {
-      "method": "GET",
-      "path": "/generate/form",
-      "implementation": "carepath/templates/carepath/generate_form.html"
-    },
-    "grounded_generation": {
-      "method": "POST",
-      "path": "/api/v1/generate",
-      "content_type": "application/json",
-      "implementation": "carepath/views.py:generate_view"
-    },
-    "retrieval": {
-      "method": "POST",
-      "path": "/api/v1/search"
-    },
-    "health": {
-      "method": "GET",
-      "path": "/api/v1/health"
-    },
-    "mcp_discovery": {
-      "method": "GET",
-      "path": "/api/v1/mcp/discovery"
-    },
-    "mcp_tool_catalog": {
-      "method": "GET",
-      "path": "/mcp/tools",
-      "future_tools_are_callable": false
-    },
-    "patients": {
-      "detail": "GET /api/v1/patients/{patient_id}",
-      "medications": "GET /api/v1/patients/{patient_id}/medications",
-      "appointments": "GET /api/v1/patients/{patient_id}/appointments",
-      "observations": "GET /api/v1/patients/{patient_id}/observations"
-    },
-    "fhir": {
-      "validate": "POST /api/v1/fhir/validate",
-      "ingest": "POST /api/v1/fhir/ingest"
-    },
-    "plans": {
-      "create": "POST /api/v1/plans",
-      "detail": "GET /api/v1/plans/{plan_id}",
-      "approve": "POST /api/v1/plans/{plan_id}/approve"
-    },
-    "workflows": {
-      "browser": "GET /workflow",
-      "create": "POST /api/v1/workflows",
-      "detail": "GET /api/v1/workflows/{workflow_id}",
-      "resume": "POST /api/v1/workflows/{workflow_id}/resume"
-    },
-    "cost_engineering": {
-      "dashboard": "GET /cost-engineering",
-      "policy_and_metrics": "GET /api/v1/costs/summary"
-    },
-    "deployment": {
-      "dashboard": "GET /deployment",
-      "inventory": "GET /api/v1/deployment/summary",
-      "ingestion_push": "POST /api/v1/ingestion/jobs"
-    }
-  },
-  "source_tree": {
-    "config": {
-      "settings.py": "Django, database, environment, and DRF settings",
-      "urls.py": "Root routes",
-      "asgi.py": "ASGI entry point",
-      "wsgi.py": "WSGI entry point"
-    },
+  "runtime_flow": [
+    "Browser submits an authorized synthetic patient ID and request",
+    "Django authenticates the bearer credential and enforces patient scope",
+    "LangGraph pauses for human review after each returnable artifact",
+    "Local BM25 retrieves and deduplicates bounded policy evidence",
+    "Vertex AI Gemini 3.1 Flash-Lite performs cloud language roles; Ollama Gemma is local",
+    "CarePath calls the standalone healthcare operations MCP over Streamable HTTP",
+    "Pydantic and deterministic grounding checks validate each structured model response",
+    "A final explicit confirmation saves a review-required draft"
+  ],
+  "services": {
     "carepath": {
-      "models.py": "Patient, medications, appointments, observations, and discharge plans",
-      "serializers.py": "DRF input and output validation",
-      "views.py": "HTTP endpoint handlers",
-      "urls.py": "Versioned API routes",
-      "services.py": "Deterministic discharge-plan foundation service",
-      "exceptions.py": "Structured API exception responses",
-      "admin.py": "Django admin registration",
-      "domain": {
-        "entities.py": "Internal domain entities"
-      },
-      "fhir": {
-        "validator.py": "FHIR payload validation",
-        "converter.py": "FHIR-to-domain conversion",
-        "importer.py": "Validated ingestion",
-        "synthetic_data.py": "Synthetic FHIR generation"
-      },
-      "generation": {
-        "schemas.py": "Strict Pydantic request and grounded-output schemas",
-        "service.py": "Retrieval, prompt construction, provider calls, retries, and citation checks"
-      },
-      "tools": {
-        "api.py": "Six public narrow tool functions",
-        "schemas.py": "Strict Pydantic input, result, context, and failure contracts",
-        "registry.py": "Tool allow-list, roles, timeouts, retry policies, and idempotency declarations",
-        "executor.py": "Authorization, bounded execution, retries, result validation, and structured logging",
-        "handlers.py": "ORM and local-retrieval implementations without arbitrary SQL or URLs",
-        "errors.py": "Safe classified tool errors",
-        "README.md": "Stage 7 developer guide"
-      },
-      "workflows": {
-        "graph.py": "LangGraph state, role nodes, editable interrupts, tools, and persistent graph factory",
-        "model.py": "Local-only Ollama structured-output client with token accounting",
-        "prompts.py": "Five isolated logical-role system prompts",
-        "schemas.py": "Workflow, role-output, usage, and resume schemas",
-        "service.py": "Django WorkflowRun projection and create/resume orchestration"
-      },
-      "mcp": {
-        "server.py": "Official MCP server with typed patient, formulary, and scheduling tools",
-        "client.py": "Discovery, metadata injection, timeout/error translation, tracing, and reconnect",
-        "schemas.py": "Typed MCP envelopes, telemetry, discovery, and authentication metadata",
-        "catalog.py": "Non-callable future hospital-tool roadmap entries"
-      },
-      "evaluation": {
-        "schemas.py": "Versioned dataset, trace, metric, judge, and report contracts",
-        "metrics.py": "Deterministic metric formulas and aggregate scoring",
-        "runner.py": "Zero-cost baseline and no-write live LangGraph evaluator",
-        "judge.py": "Optional local-Gemma semantic source-faithfulness judge"
-      },
-      "observability": {
-        "tracing.py": "Correlation context, local spans, and optional LangSmith mirroring",
-        "middleware.py": "HTTP correlation recovery and root request spans",
-        "metrics.py": "Dashboard aggregations for reliability, latency, tokens, cost, cache, retries, and retrieval quality",
-        "diagnostics.py": "Slow-leaf diagnosis from persisted trace structure",
-        "views.py": "Dashboard and trace-detail JSON endpoints"
-      },
-      "costs": {
-        "policy.py": "Deterministic routing policy and stronger-model hard-case gate",
-        "budget.py": "Pre-call model, token, and dollar ceiling enforcement",
-        "cache.py": "Bounded stable-prompt validated-result cache",
-        "optimization.py": "Evidence deduplication, prompt compaction, and local embedding cache",
-        "evaluation.py": "Batch evaluation cost planner and batching utility",
-        "metrics.py": "Stage 13 dashboard policy, cache, budget, and route summary",
-        "views.py": "Cost-engineering dashboard and JSON endpoint"
-      },
-      "deployment": {
-        "metrics.py": "Cheap and reference Google Cloud architecture inventory",
-        "views.py": "Stage 14 human and machine-readable deployment endpoints"
-      },
-      "ingestion": {
-        "cloud.py": "Typed Pub/Sub storage-event decoding and document safety scan"
-      },
-      "templates": {
-        "carepath/generate_form.html": "Prefilled browser form and JSON result viewer",
-        "carepath/workflow.html": "Stage 9 workflow and MCP telemetry interface",
-        "carepath/mcp_tools.html": "Human-readable live MCP schema and disabled roadmap catalog"
-        ,"carepath/cost_engineering.html": "Human-readable Stage 13 policy and architecture dashboard",
-        "carepath/deployment.html": "Two-pass Google Cloud deployment architecture dashboard"
-      },
-      "management": {
-        "commands/seed_synthetic.py": "Idempotent synthetic database seeding",
-        "commands/evaluate_stage11.py": "Versioned evaluation runner and JSON report command",
-        "commands/verify_langsmith.py": "LangSmith nested-span write/read verification",
-        "commands/diagnose_stage12.py": "Correlation trace latency diagnosis",
-        "commands/run_stage12_delay_demo.py": "Two-second retrieval-delay trace demonstration",
-        "commands/stage13_cost_report.py": "Batch evaluation estimate and ceiling command"
-      },
-      "migrations": "Django database schema history"
+      "repository": "carepathai",
+      "container": "CarePath Django image",
+      "cloud_runtime": "Cloud Run, minimum instances 0",
+      "identity": "carepath-cheap-app service account",
+      "owns": [
+        "workflow UI and APIs",
+        "authentication and patient authorization",
+        "LangGraph state and human checkpoints",
+        "policy retrieval",
+        "Gemini and Ollama model clients",
+        "safety review, audit, observability, and draft persistence"
+      ],
+      "does_not_own": [
+        "MCP server runtime",
+        "patient, formulary, or scheduling integration implementations"
+      ]
     },
-    "packages": {
-      "retrieval": {
-        "parser.py": "Policy document parsing and semantic chunking",
-        "models.py": "PolicyChunk and SearchResult types",
-        "engine.py": "Local Okapi BM25 search",
-        "ingest.py": "Policy-index builder",
-        "service.py": "Cached retrieval-engine loader"
-      }
-    },
-    "data": {
-      "policies": "Synthetic Markdown hospital policies and catalog",
-      "documents": "Source document mirror",
-      "index/policy_index.json": "Generated local BM25 index",
-      "synthetic_fhir_patients.json": "Synthetic FHIR patient cohort",
-      "malformed_patient_challenge.json": "FHIR validation challenge",
-      "malformed_bundle_challenge.json": "FHIR bundle validation challenge",
-      "evaluations/v1": "Versioned cases, labels, dataset notes, and reviewed judge sample"
-    },
-    "scripts": {
-      "generate_hospital_documents.py": "Synthetic policy corpus generator",
-      "run_stage6_demo.py": "End-to-end Stage 6 endpoint demonstration",
-      "run_stage7_demo.py": "Runs all six bounded tools against synthetic data",
-      "run_stage8_demo.py": "Runs real local Gemma through the coordinator checkpoint"
-      ,"run_stage9_demo.py": "Discovers and calls all four MCP integration tools"
-    },
-    "tests": {
-      "test_api.py": "Patient, plan, search, and FHIR API tests",
-      "test_documents.py": "Synthetic document checks",
-      "test_fhir.py": "FHIR validation and conversion tests",
-      "test_generation.py": "Grounded generation and acceptance tests",
-          "test_retrieval.py": "BM25 ingestion and retrieval tests",
-          "test_tools.py": "Stage 7 success, authorization, failure, retry, timeout, logging, and idempotency tests"
-          ,"test_workflow.py": "Stage 8 pause, edit, resume, role isolation, token usage, safety, and API tests"
-          ,"test_mcp.py": "Stage 9 discovery, typing, authentication, timeout, error, trace, reconnect, and API tests",
-          "test_security.py": "Stage 10 authorization, injection, redaction, escaping, and attack tests",
-          "test_evaluation.py": "Stage 11 metric, dataset, runner, report, cost, and retrieval regression tests",
-          "test_observability.py": "Stage 12 hierarchy, correlation, dashboard, LangSmith, latency, and delay diagnosis tests",
-          "test_costs.py": "Stage 13 routing, cache, compaction, budgets, dashboard, and evaluation ceiling tests",
-          "test_deployment.py": "Stage 14 Terraform inventory, cost defaults, ingestion, Vertex, and UI tests"
-    },
-    "project_files": {
-      "manage.py": "Django command entry point",
-      "requirements.txt": "Runtime dependencies",
-      "requirements-dev.txt": "Test and lint dependencies",
-      "pyproject.toml": "Pytest and Ruff configuration",
-      ".env.example": "Ollama and optional Gemini configuration",
-          "README.md": "Setup, endpoints, and Stage 6/7 instructions",
-      "discovery_brief.md": "Customer problem and success criteria"
-    },
-    "deployment": {
-      "Dockerfile": "Non-root Cloud Run application image",
-      "terraform/bootstrap": "Versioned GCS remote-state bootstrap",
-      "terraform/modules/cloud_run_service": "Reusable scale-to-zero Cloud Run v2 service",
-      "terraform/cheap": "One-service portfolio architecture",
-      "terraform/full": "Frontend, API, ingestion, MCP, optional PostgreSQL/pgvector, Storage, and Pub/Sub",
-      "scripts/deploy.ps1": "Fresh-project, build, apply, migrate, and verify orchestration",
-      "scripts/destroy-stack.ps1": "Explicit stack teardown"
+    "healthcare_operations_mcp": {
+      "repository": "healthcare_ops_mcp",
+      "container": "Independent non-root, shell-free MCP image",
+      "cloud_runtime": "Separate Cloud Run service, minimum instances 0",
+      "identity": "healthcare-ops-mcp service account",
+      "public_invoker": false,
+      "only_invoker": "CarePath service account",
+      "transport": "MCP Streamable HTTP at /mcp",
+      "authentication": [
+        "Cloud Run IAM Google-signed ID token",
+        "Secret Manager-backed MCP_INTERNAL_SECRET",
+        "per-call role and patient-scope validation"
+      ],
+      "live_tools": [
+        "get_patient_summary(patient_id)",
+        "check_medication_allergies(patient_id)",
+        "list_required_followups(patient_id)",
+        "find_available_appointments(specialty, date_range, max_results)"
+      ],
+      "write_tools": [],
+      "schema_page": "GET / on the IAM-protected MCP service"
     }
   },
   "model_providers": {
-    "default": {
-      "provider": "ollama",
+    "local": {
+      "provider": "Ollama",
       "model": "gemma4:31b",
-      "base_url": "http://127.0.0.1:11434",
-      "network_scope": "localhost only"
+      "network_scope": "loopback only"
     },
-    "optional": {
-      "provider": "gemini",
+    "cloud": {
+      "provider": "Vertex AI",
       "model": "gemini-3.1-flash-lite",
-      "credential": "GEMINI_API_KEY"
-    },
-    "test": {
-      "provider": "offline",
-      "behavior": "Deterministic no-model fallback"
+      "authentication": "Application Default Credentials from the Cloud Run service account",
+      "api_key_required": false,
+      "reasoning": "disabled for routine structured roles"
     }
   },
-  "stage_6_guards": {
-    "pydantic_extra_fields": "forbidden",
-    "citations_required_per_action": true,
-    "unknown_citations_rejected": true,
-    "empty_retrieval_short_circuit": true,
-    "invalid_json_retries": 1,
-    "controlled_failure_status": 422,
-    "requires_human_review_must_be_true": true
+  "security_controls": {
+    "deny_by_default_routes": true,
+    "server_issued_roles": [
+      "coordinator",
+      "clinician",
+      "administrator"
+    ],
+    "patient_scope_server_enforced": true,
+    "workflow_owner_enforced": true,
+    "inaccessible_workflow_ids_hidden_as_404": true,
+    "strict_input_schemas": true,
+    "request_body_limit_bytes": 262144,
+    "workflow_rate_limit": true,
+    "content_security_policy": "first-party scripts and styles only",
+    "output_escaping": "Django autoescape plus DOM textContent",
+    "prompt_injection_scan": true,
+    "sensitive_log_redaction": true,
+    "read_only_mcp_tools": true,
+    "state_change_requires_human_confirmation": true,
+    "remote_mcp_requires_https": true,
+    "secrets": "Google Secret Manager in cloud; ignored .env locally"
   },
-  "stage_7_guards": {
-    "allow_listed_tools": 6,
-    "trusted_context_is_model_supplied": false,
-    "typed_inputs_and_results": true,
-    "server_enforced_role_authorization": true,
-    "per_tool_timeouts": true,
-    "classified_transient_retries": true,
-    "structured_completion_logs": true,
-    "draft_write_requires_idempotency_key": true,
-    "draft_write_can_approve": false,
-    "arbitrary_sql_allowed": false,
-    "unrestricted_urls_allowed": false
+  "observability": {
+    "correlation_id_per_workflow": true,
+    "local_spans": [
+      "HTTP request",
+      "workflow",
+      "retrieve",
+      "model call",
+      "medication tool",
+      "scheduling tool",
+      "safety review",
+      "persistence"
+    ],
+    "langsmith_optional": true,
+    "public_observability_endpoint": false
   },
-  "stage_8_guards": {
-    "logical_roles": 5,
-    "single_local_model": "ollama/gemma4:31b",
-    "editable_human_checkpoints": 7,
-    "persistent_langgraph_checkpointer": "workflow_checkpoints.sqlite",
-    "token_usage_visible_per_role": true,
-    "configured_context_window": 32768,
-    "model_base_url_must_be_loopback": true,
-    "successful_tool_results_are_authoritative": true,
-    "final_tool_contradiction_retries": 1,
-    "final_output_requires_human_review": true,
-    "only_draft_save_allowed": true
+  "deployment": {
+    "platform": "Google Cloud",
+    "region": "us-central1",
+    "services": [
+      "carepath-demo",
+      "healthcare-ops-mcp"
+    ],
+    "minimum_instances": 0,
+    "separate_container_images": true,
+    "artifact_registry": true,
+    "terraform": "deploy/terraform/cheap",
+    "budget_alerts": true
   },
-  "stage_9_guards": {
-    "official_python_sdk": "mcp 2.x",
-    "mcp_tools": 4,
-    "model_visible_authentication_fields": false,
-    "authentication_metadata_validated": true,
-    "typed_discovery_schemas": true,
-    "per_call_timeout_translation": true,
-    "domain_error_translation": true,
-    "trace_round_trip_verified": true,
-    "client_reconnect_attempts": 2,
-    "default_transport": "in-process MCP",
-    "deployable_transport": "Streamable HTTP"
-    ,"human_readable_schema_page": "/mcp/tools"
-    ,"future_tool_cards_registered": false
-  },
-  "stage_10_guards": {
-    "server_issued_roles": ["coordinator", "clinician", "administrator"],
-    "patient_scope_propagated_through_mcp": true,
-    "workflow_patient_id_immutable": true,
-    "read_only_tools_by_default": true,
-    "state_changes_require_confirmation": true,
-    "prompt_injection_documents_quarantined": true,
-    "sensitive_logs_redacted": true,
-    "audit_events_persisted": true
-  },
-  "stage_11_evaluation": {
-    "dataset_version": "v1",
-    "dataset_hash_recorded": true,
-    "deterministic_metrics": 11,
-    "optional_judge_model": "ollama/gemma4:31b",
-    "judge_scope": "semantic source faithfulness and broader unsupported claims only",
-    "manual_judge_sample_reviewed": true,
-    "live_runner_stops_before_write_node": true,
-    "streaming_ttft_measured": true,
-    "local_model_cost_usd": 0,
-    "runtime_reports_git_ignored": true
-  },
-  "stage_12_observability": {
-    "correlation_header": "X-Correlation-ID",
-    "local_span_store": "carepath.ObservabilitySpan",
-    "langsmith_project": "carepath-stage12",
-    "langsmith_export_requires_api_key": true,
-    "named_spans": ["HTTP request", "workflow", "retrieve", "model call", "medication tool", "scheduling tool", "safety review", "persistence"],
-    "dashboard": "/observability",
-    "metrics_api": "/api/v1/observability/summary",
-    "two_second_delay_diagnosed_by_trace": true,
-    "patient_content_exported": false
-  },
-  "stage_13_cost_engineering": {
-    "routing_policy": {
-      "validation_arithmetic_permissions": "deterministic_code",
-      "development_embeddings": "local_embeddings",
-      "extraction_routing_drafting_review": "flash_lite",
-      "flagged_hard_case_only": "stronger_model",
-      "offline_evaluation": "batch_flash_lite",
-      "identical_validated_result": "no_model_call"
-    },
-    "development_backend": "ollama/gemma4:31b",
-    "retrieved_chunk_limit": 3,
-    "evidence_deduplicated": true,
-    "stable_prompts_cached": true,
-    "embeddings_cached": true,
-    "tool_output_compacted": true,
-    "unnecessary_reasoning_disabled": true,
-    "hard_workflow_budgets": ["model_calls", "tokens", "estimated_usd"],
-    "evaluation_cost_ceiling_test": true,
-    "dashboard": "/cost-engineering",
-    "metrics_api": "/api/v1/costs/summary"
-  },
-  "stage_14_google_cloud": {
-    "cheap_pass": {
-      "cloud_run_services": 1,
-      "minimum_instances": 0,
-      "model": "Vertex AI Flash-Lite",
-      "secrets": "Secret Manager",
-      "database": "ephemeral SQLite demonstration only",
-      "budget_alerts": true
-    },
-    "reference_pass": {
-      "cloud_run_services": ["frontend", "api", "ingestion", "mcp"],
-      "minimum_instances": 0,
-      "vertex_ai": true,
-      "cloud_sql_postgresql": "opt-in to avoid always-on portfolio cost",
-      "pgvector_migration": true,
-      "cloud_storage": true,
-      "pubsub_ingestion": true,
-      "secret_manager": true,
-      "cloud_trace_monitoring": true,
-      "dedicated_service_accounts": true,
-      "remote_state": "versioned private GCS bucket",
-      "budget_alerts": true
-    },
-    "fresh_project_script": "deploy/scripts/deploy.ps1",
-    "manual_console_configuration": false,
-    "dashboard": "/deployment",
-    "inventory_api": "/api/v1/deployment/summary"
+  "verification": {
+    "unit_and_integration_tests": "pytest",
+    "mcp_process_boundary_tested": true,
+    "owasp_regression_suite": "tests/test_owasp_release.py",
+    "security_report": "docs/owasp-red-team-final.md",
+    "container_vulnerability_gate": "cloudbuild.security.yaml"
   }
 }

@@ -174,15 +174,9 @@ def _finish_local(local, started_perf: float, handle: SpanHandle, error=None) ->
     local.ended_at = timezone.now()
     local.duration_ms = (time.perf_counter() - started_perf) * 1000
     local.metadata = redact_sensitive(handle.metadata)
-    local.status = (
-        ObservabilitySpan.Status.ERROR if error else ObservabilitySpan.Status.SUCCESS
-    )
+    local.status = ObservabilitySpan.Status.ERROR if error else ObservabilitySpan.Status.SUCCESS
     local.error_type = type(error).__name__ if error else ""
     try:
-        local.save(
-            update_fields=[
-                "ended_at", "duration_ms", "metadata", "status", "error_type"
-            ]
-        )
+        local.save(update_fields=["ended_at", "duration_ms", "metadata", "status", "error_type"])
     except (OperationalError, ProgrammingError):
         pass

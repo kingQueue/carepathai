@@ -8,6 +8,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 from rest_framework.test import APIClient
 
+from carepath.mcp.schemas import MCPCallOutcome, MCPCallTelemetry, MCPDiscoveryResult
 from carepath.models import (
     Appointment,
     DischargePlan,
@@ -15,6 +16,12 @@ from carepath.models import (
     ObservabilitySpan,
     Patient,
     WorkflowRun,
+)
+from carepath.tools import (
+    check_medication_allergies,
+    find_available_appointments,
+    get_patient_summary,
+    list_required_followups,
 )
 from carepath.workflows.graph import (
     build_workflow,
@@ -124,6 +131,46 @@ class FakeRoleClient:
         )
 
 
+class FakeMCPClient:
+    tools = {
+        "get_patient_summary": get_patient_summary,
+        "check_medication_allergies": check_medication_allergies,
+        "list_required_followups": list_required_followups,
+        "find_available_appointments": find_available_appointments,
+    }
+
+    def discover(self, context):
+        return MCPDiscoveryResult(
+            server_name="healthcare-ops-mcp",
+            server_version="test",
+            protocol_version="test",
+            transport="test-double",
+            connection_attempts=1,
+            reconnects=0,
+            tools=[{"name": name, "authentication": {"required": True}} for name in self.tools],
+        )
+
+    def call(self, tool_name, arguments, context):
+        result = self.tools[tool_name](arguments, context)
+        return MCPCallOutcome(
+            result=result,
+            telemetry=MCPCallTelemetry(
+                tool_name=tool_name,
+                trace_id=result.call_id,
+                server_trace_id=result.call_id,
+                trace_verified=True,
+                transport="test-double",
+                duration_ms=result.duration_ms,
+                connection_attempts=1,
+                reconnects=0,
+                timeout_seconds=2,
+                server_name="healthcare-ops-mcp",
+                protocol_version="test",
+                error_code=result.error.code if result.error else None,
+            ),
+        )
+
+
 @pytest.fixture
 def patient():
     patient = Patient.objects.create(
@@ -143,7 +190,7 @@ def patient():
 @pytest.fixture
 def workflow_graph():
     client = FakeRoleClient()
-    graph = build_workflow(InMemorySaver(), client)
+    graph = build_workflow(InMemorySaver(), client, FakeMCPClient())
     return graph, client
 
 
@@ -207,7 +254,7 @@ def test_full_workflow_pauses_after_every_reviewable_artifact(patient, workflow_
     assert snapshot["status"] == "completed"
     assert snapshot["request"] == edited_request
     assert len(snapshot["token_usage_history"]) == 5
-    assert snapshot["mcp_discovery"]["server_name"] == "carepath-enterprise-tools"
+    assert snapshot["mcp_discovery"]["server_name"] == "healthcare-ops-mcp"
     assert {tool["name"] for tool in snapshot["mcp_discovery"]["tools"]} >= {
         "get_patient_summary",
         "check_medication_allergies",
@@ -300,8 +347,8 @@ def test_workflow_browser_and_create_endpoint(patient, workflow_graph, monkeypat
     client = APIClient()
     page = client.get("/workflow")
     assert page.status_code == 200
-    assert b"Model context usage by role" in page.content
-    assert b"MCP integration feedback" in page.content
+    assert b"Context usage by role" in page.content
+    assert b"MCP tool activity" in page.content
     response = client.post(
         "/api/v1/workflows",
         {
@@ -309,7 +356,7 @@ def test_workflow_browser_and_create_endpoint(patient, workflow_graph, monkeypat
             "request": "Create a grounded synthetic discharge plan for review.",
         },
         format="json",
-        HTTP_AUTHORIZATION="Bearer clinician-demo-token",
+        HTTP_AUTHORIZATION="Bearer test-only-clinician-token",
     )
     assert response.status_code == 201
     data = response.json()
@@ -331,13 +378,13 @@ def test_invalid_reviewed_patient_is_rejected_without_advancing(
             "request": "Create a grounded synthetic discharge plan for review.",
         },
         format="json",
-        HTTP_AUTHORIZATION="Bearer clinician-demo-token",
+        HTTP_AUTHORIZATION="Bearer test-only-clinician-token",
     ).json()
     response = client.post(
         f"/api/v1/workflows/{created['id']}/resume",
         {"action": "continue", "edited_value": "does-not-exist"},
         format="json",
-        HTTP_AUTHORIZATION="Bearer clinician-demo-token",
+        HTTP_AUTHORIZATION="Bearer test-only-clinician-token",
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "invalid_checkpoint_edit"
@@ -377,7 +424,7 @@ def test_final_draft_retries_when_it_hides_a_verified_appointment(patient):
         "requires_human_review": True,
     }
     model_client = FakeRoleClient(final_outputs=[bad_output, corrected_output])
-    graph = build_workflow(InMemorySaver(), model_client)
+    graph = build_workflow(InMemorySaver(), model_client, FakeMCPClient())
     config = {"configurable": {"thread_id": "appointment-retry"}}
     result = graph.invoke(
         initial_workflow_state(

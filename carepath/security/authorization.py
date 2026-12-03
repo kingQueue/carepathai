@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import FrozenSet
 
 from django.conf import settings
 
@@ -17,11 +16,15 @@ class AuthorizationError(PermissionError):
 @dataclass(frozen=True)
 class Principal:
     actor_id: str
-    roles: FrozenSet[str]
-    patient_ids: FrozenSet[str]
+    roles: frozenset[str]
+    patient_ids: frozenset[str]
 
     def can_access_patient(self, patient_id: str) -> bool:
-        return "administrator" in self.roles or "*" in self.patient_ids or patient_id in self.patient_ids
+        return (
+            "administrator" in self.roles
+            or "*" in self.patient_ids
+            or patient_id in self.patient_ids
+        )
 
 
 def authenticate_request(request) -> Principal:
@@ -32,7 +35,9 @@ def authenticate_request(request) -> Principal:
     record = settings.CAREPATH_DEMO_PRINCIPALS.get(token)
     if not record:
         raise AuthenticationError("The Bearer token is invalid.")
-    return Principal(record["actor_id"], frozenset(record["roles"]), frozenset(record["patient_ids"]))
+    return Principal(
+        record["actor_id"], frozenset(record["roles"]), frozenset(record["patient_ids"])
+    )
 
 
 def require_patient_access(principal: Principal, patient_id: str) -> None:

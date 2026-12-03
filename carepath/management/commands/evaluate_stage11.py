@@ -14,9 +14,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--dataset", default="data/evaluations/v1/cases.json", help="Versioned dataset path"
         )
-        parser.add_argument(
-            "--mode", choices=("deterministic", "live"), default="deterministic"
-        )
+        parser.add_argument("--mode", choices=("deterministic", "live"), default="deterministic")
         parser.add_argument(
             "--judge", action="store_true", help="Use local Gemma as an advisory judge"
         )
@@ -47,12 +45,14 @@ class Command(BaseCommand):
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(report.model_dump_json(indent=2), encoding="utf-8")
         aggregate = report.aggregate
-        self.stdout.write(self.style.SUCCESS(
-            f"Evaluated {aggregate['case_count']} cases; "
-            f"completion={aggregate.get('completion_rate', 0):.3f}; "
-            f"retrieval_recall={aggregate.get('retrieval_recall', 0):.3f}; "
-            f"report={output_path}"
-        ))
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"Evaluated {aggregate['case_count']} cases; "
+                f"completion={aggregate.get('completion_rate', 0):.3f}; "
+                f"retrieval_recall={aggregate.get('retrieval_recall', 0):.3f}; "
+                f"report={output_path}"
+            )
+        )
         if report.manual_review_queue:
             self.stdout.write(
                 self.style.WARNING(

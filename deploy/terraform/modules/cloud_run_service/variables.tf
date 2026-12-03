@@ -15,6 +15,11 @@ variable "public" {
   type    = bool
   default = false
 }
+variable "ingress" {
+  type        = string
+  default     = ""
+  description = "Optional explicit Cloud Run v2 ingress enum. Empty derives from public."
+}
 variable "min_instances" {
   type    = number
   default = 0

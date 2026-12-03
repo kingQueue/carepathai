@@ -5,10 +5,9 @@ start with a new project ID, create or select the project by CLI, link billing, 
 GCS remote state, validate Terraform, deploy, build the container, update the immutable revision,
 and verify health without manual Google Cloud Console configuration.
 
-No infrastructure was applied while building this stage because this workstation has no `gcloud`,
-Terraform, Docker, Google Cloud project, or billing authorization. Repository acceptance tests
-validate the required resource graph and safety defaults; the deployment scripts run the real
-`terraform fmt`, `terraform validate`, applies, Cloud Build, migration, and health checks.
+Repository acceptance tests validate the required resource graph and safety defaults; the
+deployment scripts run the real `terraform fmt`, `terraform validate`, applies, Cloud Build,
+migration, and health checks.
 
 ## Prerequisites
 
@@ -28,9 +27,11 @@ Authentication is the only interactive CLI step. There are no Console-only confi
   -BillingAccount 000000-000000-000000
 ```
 
-This creates one public Cloud Run service, Artifact Registry, a dedicated service account, Vertex
-AI access, Secret Manager values, Cloud Logging/Monitoring APIs, a versioned Terraform-state
-bucket, and budget thresholds. Cloud Run uses `min_instance_count = 0` and caps scaling at two.
+This creates one public CarePath Cloud Run service and one private standalone MCP Cloud Run
+service, plus Artifact Registry, separate least-purpose service accounts, Vertex AI access,
+Secret Manager values, Cloud Logging/Monitoring APIs, a versioned Terraform-state bucket, and
+budget thresholds. Both services use `min_instance_count = 0` and cap scaling at two. Only the
+CarePath service account receives `roles/run.invoker` on MCP.
 
 The cheap pass deliberately uses container-local SQLite. It is suitable for a synthetic portfolio
 walkthrough but is ephemeral across revisions and scale-to-zero events. Do not treat it as durable
@@ -87,7 +88,8 @@ The common script performs these steps:
 5. Run `terraform fmt -check` and `terraform validate`.
 6. Target only API enablement and Artifact Registry to break the fresh-project image/repository
    dependency cycle without starting a placeholder service.
-7. Build the CarePath image with Cloud Build and apply the complete stack with its immutable URI.
+7. Build independent CarePath and MCP images with Cloud Build and apply the complete stack with
+   both immutable URIs.
 8. If enabled, run the Cloud Run migration job and create the pgvector extension.
 9. Call `/api/v1/health` and verify the Terraform scale-to-zero output.
 
@@ -105,10 +107,9 @@ Use `-Pass full -EnableDatabase` when the database was enabled. The remote-state
 removed. Deleting the entire disposable project is the simplest final cleanup after retaining any
 state or evidence you need.
 
-## Interfaces
+## Release artifacts
 
-- Deployment architecture: `GET /deployment`
-- Machine-readable inventory: `GET /api/v1/deployment/summary`
+- Machine-readable architecture: `architecture.json`
 - Cheap stack: `deploy/terraform/cheap`
 - Reference stack: `deploy/terraform/full`
 - Remote-state bootstrap: `deploy/terraform/bootstrap`

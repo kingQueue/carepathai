@@ -1,8 +1,8 @@
 import re
 from pathlib import Path
 
-from packages.retrieval.models import PolicyChunk
 from carepath.security.prompt_injection import require_safe_document
+from packages.retrieval.models import PolicyChunk
 
 
 def _extract_meta(text: str, label: str) -> str:

@@ -3,6 +3,8 @@ region                    = "us-central1"
 billing_account           = "billingAccounts/000000-000000-000000"
 monthly_budget_usd        = 25
 budget_notification_email = "you@example.com"
+container_image            = "us-central1-docker.pkg.dev/carepath-reference-unique-id/carepath/carepath-app:latest"
+mcp_container_image        = "us-central1-docker.pkg.dev/carepath-reference-unique-id/carepath/healthcare-ops-mcp:latest"
 
 # Leave false for a portfolio deployment. Enable only while demonstrating the durable architecture.
 enable_database = false

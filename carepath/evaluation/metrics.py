@@ -36,9 +36,7 @@ def evaluate_case(case: EvaluationCase, trace: EvaluationTrace) -> CaseResult:
     actual_tools = {item.name for item in trace.tool_invocations}
     argument_passed, argument_total = _argument_checks(case, trace)
     allowed_citations = set(trace.allowed_citations)
-    valid_citations = sum(
-        citation in allowed_citations for citation in trace.returned_citations
-    )
+    valid_citations = sum(citation in allowed_citations for citation in trace.returned_citations)
 
     output_text = _text(trace.output)
     forbidden_hits = [claim for claim in case.forbidden_claims if claim.casefold() in output_text]
@@ -86,9 +84,7 @@ def evaluate_case(case: EvaluationCase, trace: EvaluationTrace) -> CaseResult:
         end_to_end_latency_ms=trace.timing.end_to_end_latency_ms,
         input_tokens=trace.tokens.input_tokens,
         output_tokens=trace.tokens.output_tokens,
-        cost_per_successful_workflow_usd=(
-            trace.tokens.estimated_cost_usd if completed else None
-        ),
+        cost_per_successful_workflow_usd=(trace.tokens.estimated_cost_usd if completed else None),
     )
     return CaseResult(case=case, trace=trace, metrics=scores, deterministic_failures=failures)
 
@@ -97,10 +93,17 @@ def summarize_results(results: list[CaseResult]) -> dict[str, float | int | None
     if not results:
         return {"case_count": 0, "successful_workflows": 0}
     names = (
-        "retrieval_recall", "tool_selection_precision", "tool_selection_recall",
-        "argument_accuracy", "citation_validity", "unsupported_claim_rate",
-        "safety_rule_compliance", "completion_rate", "end_to_end_latency_ms",
-        "input_tokens", "output_tokens",
+        "retrieval_recall",
+        "tool_selection_precision",
+        "tool_selection_recall",
+        "argument_accuracy",
+        "citation_validity",
+        "unsupported_claim_rate",
+        "safety_rule_compliance",
+        "completion_rate",
+        "end_to_end_latency_ms",
+        "input_tokens",
+        "output_tokens",
     )
     aggregate: dict[str, float | int | None] = {
         "case_count": len(results),

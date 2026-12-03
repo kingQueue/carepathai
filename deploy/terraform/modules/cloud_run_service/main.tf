@@ -3,7 +3,9 @@ resource "google_cloud_run_v2_service" "service" {
   location            = var.region
   name                = var.name
   deletion_protection = false
-  ingress             = var.public ? "INGRESS_TRAFFIC_ALL" : "INGRESS_TRAFFIC_INTERNAL_ONLY"
+  ingress = var.ingress != "" ? var.ingress : (
+    var.public ? "INGRESS_TRAFFIC_ALL" : "INGRESS_TRAFFIC_INTERNAL_ONLY"
+  )
 
   template {
     service_account = var.service_account

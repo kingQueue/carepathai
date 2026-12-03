@@ -1,6 +1,7 @@
 .git
 .venv
 .uv-cache
+.tools
 __pycache__
 *.pyc
 .env
@@ -10,5 +11,6 @@ reports
 server*.log
 .pytest_cache
 .ruff_cache
+tests
 deploy/terraform/**/.terraform
 deploy/terraform/**/*.tfstate*
