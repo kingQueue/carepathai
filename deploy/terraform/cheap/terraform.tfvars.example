@@ -2,9 +2,19 @@ project_id         = "carepath-demo-unique-id"
 region             = "us-central1"
 billing_account    = "billingAccounts/000000-000000-000000"
 monthly_budget_usd = 10
-container_image     = "us-central1-docker.pkg.dev/carepath-demo-unique-id/carepath/carepath-app:latest"
-mcp_container_image = "us-central1-docker.pkg.dev/carepath-demo-unique-id/carepath/healthcare-ops-mcp:latest"
+# Images are passed by digest; deploy.ps1 resolves them after the build and scan.
+container_image     = "us-central1-docker.pkg.dev/carepath-demo-unique-id/carepath/app@sha256:<64 hex>"
+mcp_container_image = "us-central1-docker.pkg.dev/carepath-demo-unique-id/carepath/healthcare-ops-mcp@sha256:<64 hex>"
 policy_bucket_name = "carepath_ai_policy_bucket"
 policy_document_prefix = "policies/"
 fhir_store_resource = "projects/carepathai-516523/locations/us-central1/datasets/carepath_ai_datastore/fhirStores/carepath_ai"
 best_practice_fhir_store_resource = "projects/carepathai-516523/locations/us-central1/datasets/carepath_ai_datastore/fhirStores/best-practices"
+
+# Google accounts allowed through Identity-Aware Proxy, with their CarePath roles and patient
+# scope. Copy this file to terraform.tfvars (ignored by Git) and use real accounts there.
+iap_principals = {
+  "administrator@example.com" = { roles = ["administrator"], patient_ids = ["*"] }
+  "clinician@example.com"     = { roles = ["clinician"], patient_ids = ["synthetic-001"] }
+}
+daily_workflows_per_principal = 20
+audit_log_retention_days      = 365

@@ -32,8 +32,9 @@ def storage_push(bucket="source-bucket", name="policy.md", content=None):
 
 def test_cheap_stack_is_scale_to_zero_and_contains_required_managed_services():
     terraform = read("deploy/terraform/cheap/main.tf")
-    assert "min_instances   = 0" in terraform
-    assert "max_instances   = 2" in terraform
+    assert re.search(r"min_instances\s*=\s*0", terraform)
+    assert not re.search(r"min_instances\s*=\s*[1-9]", terraform)
+    assert re.search(r"max_instances\s*=\s*1\s", terraform)  # app: exact daily ceilings
     for service in (
         "run.googleapis.com",
         "aiplatform.googleapis.com",
@@ -256,3 +257,31 @@ def test_deployment_dashboard_and_inventory_api(client):
     assert page.status_code == 404
     response = client.get("/api/v1/deployment/summary")
     assert response.status_code == 404
+
+
+def test_cheap_stack_cloud_security_controls():
+    terraform = read("deploy/terraform/cheap/main.tf")
+    module = read("deploy/terraform/modules/cloud_run_service/main.tf")
+    # People sign in through IAP; no allUsers binding and no shared demo tokens.
+    assert re.search(r"iap_enabled\s*=\s*true", terraform)
+    assert re.search(r'CAREPATH_AUTH_MODE\s*=\s*"iap"', terraform)
+    assert "ADMINISTRATOR_DEMO_TOKEN" not in terraform
+    assert "count    = var.public && !var.iap_enabled ? 1 : 0" in module
+    # MCP is reachable only from the VPC, and calls carry signed actor assertions.
+    assert re.search(r'ingress\s*=\s*"INGRESS_TRAFFIC_INTERNAL_ONLY"', terraform)
+    assert "private_ip_google_access = true" in terraform
+    signer = r"MCP_ACTOR_ASSERTION_SIGNER\s*=\s*google_service_account\.app\.email"
+    assert re.search(signer, terraform)
+    assert "BEST_PRACTICE_SIGNING_KEY" in terraform
+    # Encrypted checkpoints, DLP, spend ceiling, audit retention.
+    assert "CHECKPOINT_ENCRYPTION_KEY_B64" in terraform
+    assert re.search(r'BEST_PRACTICE_DLP\s*=\s*"gcp"', terraform)
+    assert "CAREPATH_DAILY_WORKFLOWS_PER_PRINCIPAL" in terraform
+    assert 'resource "google_logging_project_sink" "audit"' in terraform
+    assert 'service = "healthcare.googleapis.com"' in terraform
+    # No secret value is stored in Terraform state.
+    assert 'resource "random_password"' not in terraform
+    assert "secret_data_wo" in terraform
+    assert not re.search(r"^\s*secret_data\s*=", terraform, re.M)
+    # Images are deployed by digest.
+    assert "@sha256:" in read("deploy/terraform/cheap/variables.tf")

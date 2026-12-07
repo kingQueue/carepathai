@@ -27,7 +27,45 @@ class Principal:
         )
 
 
+IAP_CERTS_URL = "https://www.gstatic.com/iap/verify/public_key"
+IAP_ISSUER = "https://cloud.google.com/iap"
+
+
+def _verify_iap_assertion(assertion: str) -> dict:
+    from google.auth.transport.requests import Request
+    from google.oauth2 import id_token
+
+    return id_token.verify_token(
+        assertion, Request(), audience=settings.IAP_AUDIENCE, certs_url=IAP_CERTS_URL
+    )
+
+
+def _authenticate_iap(request) -> Principal:
+    """Cloud mode: Identity-Aware Proxy signs in the person; the app verifies IAP's JWT
+    (never a header a client could forge) and maps the Google account to a principal."""
+    assertion = request.headers.get("X-Goog-IAP-JWT-Assertion", "")
+    if not assertion:
+        raise AuthenticationError("Sign in through Identity-Aware Proxy.")
+    try:
+        claims = _verify_iap_assertion(assertion)
+    except Exception as exc:  # malformed, expired, wrong audience or wrong signer
+        raise AuthenticationError("The IAP assertion is invalid.") from exc
+    if claims.get("iss") != IAP_ISSUER:
+        raise AuthenticationError("The IAP assertion has an unexpected issuer.")
+    email = str(claims.get("email", "")).strip().lower()
+    record = settings.CAREPATH_IAP_PRINCIPALS.get(email)
+    if not email or not record:
+        raise AuthenticationError("This Google account is not enrolled in CarePath.")
+    return Principal(
+        record.get("actor_id") or email,
+        frozenset(record["roles"]),
+        frozenset(record["patient_ids"]),
+    )
+
+
 def authenticate_request(request) -> Principal:
+    if settings.CAREPATH_AUTH_MODE == "iap":
+        return _authenticate_iap(request)
     header = request.headers.get("Authorization", "")
     if not header.startswith("Bearer "):
         raise AuthenticationError("A Bearer token is required.")

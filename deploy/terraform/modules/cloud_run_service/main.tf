@@ -3,8 +3,9 @@ resource "google_cloud_run_v2_service" "service" {
   location            = var.region
   name                = var.name
   deletion_protection = false
+  iap_enabled         = var.iap_enabled
   ingress = var.ingress != "" ? var.ingress : (
-    var.public ? "INGRESS_TRAFFIC_ALL" : "INGRESS_TRAFFIC_INTERNAL_ONLY"
+    var.public || var.iap_enabled ? "INGRESS_TRAFFIC_ALL" : "INGRESS_TRAFFIC_INTERNAL_ONLY"
   )
 
   template {
@@ -58,6 +59,15 @@ resource "google_cloud_run_v2_service" "service" {
         }
       }
     }
+    dynamic "vpc_access" {
+      for_each = var.vpc_subnetwork == "" ? [] : [1]
+      content {
+        egress = var.vpc_egress
+        network_interfaces {
+          subnetwork = var.vpc_subnetwork
+        }
+      }
+    }
     dynamic "volumes" {
       for_each = length(var.cloud_sql_instances) > 0 ? [1] : []
       content {
@@ -70,7 +80,7 @@ resource "google_cloud_run_v2_service" "service" {
 }
 
 resource "google_cloud_run_v2_service_iam_member" "public" {
-  count    = var.public ? 1 : 0
+  count    = var.public && !var.iap_enabled ? 1 : 0
   project  = var.project_id
   location = var.region
   name     = google_cloud_run_v2_service.service.name

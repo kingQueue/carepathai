@@ -1,7 +1,10 @@
+import hashlib
 import json
+import time
 from io import BytesIO
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db import transaction
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404, render
@@ -234,7 +237,11 @@ def generate_form(request):
 
 def workflow_form(request):
     """Render the Stage 8 human-in-the-loop workflow interface."""
-    return render(request, "carepath/workflow.html", {"demo_patient_id": DEMO_PATIENT_ID})
+    return render(
+        request,
+        "carepath/workflow.html",
+        {"demo_patient_id": DEMO_PATIENT_ID, "auth_mode": settings.CAREPATH_AUTH_MODE},
+    )
 
 
 def _authentication_failure(exc: AuthenticationError) -> Response:
@@ -244,6 +251,21 @@ def _authentication_failure(exc: AuthenticationError) -> Response:
     )
     response["WWW-Authenticate"] = 'Bearer realm="carepath"'
     return response
+
+
+def _within_daily_workflow_cap(actor_id: str) -> bool:
+    """Spend brake: each principal may start a bounded number of model-backed workflows a day."""
+    ceiling = settings.CAREPATH_DAILY_WORKFLOWS_PER_PRINCIPAL
+    if ceiling <= 0:
+        return True
+    day = time.strftime("%Y-%m-%d", time.gmtime())
+    key = "workflow-daily:" + hashlib.sha256(f"{actor_id}:{day}".encode()).hexdigest()[:32]
+    try:
+        count = cache.incr(key)
+    except ValueError:
+        cache.set(key, 1, timeout=26 * 3600)
+        count = 1
+    return count <= ceiling
 
 
 @api_view(["POST"])
@@ -284,6 +306,27 @@ def workflow_collection(request):
         return Response(
             {"error": {"status": 403, "code": "forbidden", "detail": str(exc)}}, status=403
         )
+    if not _within_daily_workflow_cap(principal.actor_id):
+        record_audit(
+            event_type="workflow.daily_cap",
+            actor_id=principal.actor_id,
+            roles=principal.roles,
+            patient_id=payload.patient_id,
+            outcome="denied",
+            reason="Daily workflow ceiling reached.",
+        )
+        response = Response(
+            {
+                "error": {
+                    "status": 429,
+                    "code": "daily_limit_reached",
+                    "detail": "The daily workflow limit for this account was reached.",
+                }
+            },
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+        response["Retry-After"] = "3600"
+        return response
     run = create_workflow(
         patient_id=payload.patient_id,
         request=payload.request,

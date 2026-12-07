@@ -315,6 +315,36 @@ The deployment is split into a scale-to-zero portfolio pass and a production-sha
 pass. Both are Terraform-managed; architecture details stay in repository documentation rather
 than being exposed as public runtime endpoints.
 
+### Cloud security controls (cheap stack)
+
+Local development is unchanged: demo bearer tokens, plaintext local checkpoints and no DLP.
+Every control below is switched on by the cheap Terraform stack only.
+
+| Control | Setting |
+|---|---|
+| Sign-in | Identity-Aware Proxy on `carepath-demo` (no `allUsers`). The app verifies IAP's signed JWT and maps enrolled Google accounts to roles and patient scope (`CAREPATH_AUTH_MODE=iap`, `CAREPATH_IAP_PRINCIPALS`). Demo tokens are not deployed. |
+| Cross-site requests | In IAP mode, unsafe requests that browsers label cross-site are refused. |
+| Spend | `CAREPATH_DAILY_WORKFLOWS_PER_PRINCIPAL` limits new workflows per person per day. The app runs on one instance so the limit is exact. A project budget alert is configured separately. |
+| Checkpoints | LangGraph checkpoints are encrypted with AES-GCM (`CHECKPOINT_ENCRYPTION_KEY_B64`). |
+| Best-practice memory | Final text is screened for prompt injection, then checked with Cloud DLP (`BEST_PRACTICE_DLP=gcp`) before saving. Retrieved records are screened again. The MCP server signs saved records with an HMAC (`BEST_PRACTICE_SIGNING_KEY`) and returns only records whose signature verifies. |
+| MCP trust | MCP ingress is internal-only, reached through Direct VPC egress with Private Google Access. Each call carries a 5-minute actor assertion signed by the app's service account with IAM `signJwt` (`MCP_ACTOR_ASSERTION_SIGNER`). The MCP server checks that it matches the call's actor, roles and patient scope. |
+| Audit | Application audit events are written as structured logs (`AUDIT_LOG_EXPORT`) to a log bucket kept for 365 days. Cloud Healthcare Data Access logs are on. |
+| Secrets | Generated as ephemeral values and written write-only, so no secret value is stored in Terraform state (Terraform >= 1.11). |
+| Supply chain | Logs and SQLite files are excluded from uploads. Images are deployed by digest after `cloudbuild.security.yaml` passes: pip-audit, gitleaks, and the image vulnerability scan. |
+
+Before the first deploy:
+
+1. Enable IAP once on `carepath-demo` in the Cloud Console. A project without an organization
+   needs this step to create the OAuth client; Terraform cannot create it.
+2. Copy `deploy/terraform/cheap/terraform.tfvars.example` to `terraform.tfvars`, which Git
+   ignores, and list the Google accounts in `iap_principals`.
+3. To run the cloud smoke test as an enrolled administrator:
+   `scripts/verify-best-practice-flow.ps1 -BaseUrl <url> -UseIap`.
+
+Existing secrets are replaced with new values on the first apply. Discharge documents and
+best practices written earlier cannot be decrypted or verified afterwards. The document key
+version moves to `gcp-v2`, and an unsigned best practice is no longer returned.
+
 ## Final discharge-document stage
 
 The final human checkpoint no longer exposes a raw plan JSON editor. The clarification role emits

@@ -1,11 +1,19 @@
 param(
   [string]$BaseUrl = "http://127.0.0.1:8000",
-  [string]$PatientId = "17dbab2b-d080-945a-9f89-f7d1dd916d79"
+  [string]$PatientId = "17dbab2b-d080-945a-9f89-f7d1dd916d79",
+  # Cloud: the service is behind Identity-Aware Proxy. Use your gcloud identity token; your
+  # account must be enrolled (iap_principals) with the administrator role.
+  [switch]$UseIap
 )
 
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$token = [Environment]::GetEnvironmentVariable("ADMINISTRATOR_DEMO_TOKEN")
+if ($UseIap) {
+  $token = (gcloud auth print-identity-token).Trim()
+  if (-not $token) { throw "gcloud auth print-identity-token returned no token. Run gcloud auth login." }
+} else {
+  $token = [Environment]::GetEnvironmentVariable("ADMINISTRATOR_DEMO_TOKEN")
+}
 if ([string]::IsNullOrWhiteSpace($token)) {
   $tokenLine = Get-Content (Join-Path $repoRoot ".env") |
     Where-Object { $_ -match '^ADMINISTRATOR_DEMO_TOKEN=' } |

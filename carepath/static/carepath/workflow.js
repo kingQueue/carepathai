@@ -184,14 +184,16 @@ function render(data) {
 }
 
 async function requestJson(url,options={}) { const response=await fetch(url,options); const data=await response.json().catch(()=>({error:{code:"invalid_response"}})); if (!response.ok) throw data; return data; }
-function authorize() { const token=byId("access-token").value.trim(); if (!token) throw {error:{code:"token_required",message:"Paste an authorized bearer token."}}; authorization=`Bearer ${token}`; byId("access-token").value=""; }
+const iapMode=document.body.dataset.authMode==="iap";
+function authHeaders() { return iapMode ? {} : {Authorization:authorization}; }
+function authorize() { if (iapMode) return; const token=byId("access-token").value.trim(); if (!token) throw {error:{code:"token_required",message:"Paste an authorized bearer token."}}; authorization=`Bearer ${token}`; byId("access-token").value=""; }
 
 byId("start-button").addEventListener("click",async()=>{
   const button=byId("start-button"); button.disabled=true; byId("start-error").textContent="";
   try {
     authorize(); showLoading(workflowId ? "load" : "patient_id");
-    const data=workflowId ? await requestJson(`/api/v1/workflows/${workflowId}`,{headers:{Authorization:authorization}})
-      : await requestJson("/api/v1/workflows",{method:"POST",headers:{"Content-Type":"application/json",Authorization:authorization},body:JSON.stringify({patient_id:byId("patient-id").value,request:byId("request").value})});
+    const data=workflowId ? await requestJson(`/api/v1/workflows/${workflowId}`,{headers:{...authHeaders()}})
+      : await requestJson("/api/v1/workflows",{method:"POST",headers:{"Content-Type":"application/json",...authHeaders()},body:JSON.stringify({patient_id:byId("patient-id").value,request:byId("request").value})});
     workflowId=data.id; history.replaceState({},"",`/workflow?id=${workflowId}`); render(data);
   } catch (error) { hideLoading(); byId("start-error").textContent=errorText(error); } finally { button.disabled=false; }
 });
@@ -200,14 +202,14 @@ byId("continue-button").addEventListener("click",async()=>{
   const checkpoint=currentCheckpoint; const button=byId("continue-button"); button.disabled=true; showLoading(checkpoint);
   try {
     const editedValue=checkpoint === "discharge_questions" ? collectQuestionResponses() : checkpoint === "policy_conflicts" ? collectPolicyResolutions() : byId("review-value").value;
-    const data=await requestJson(`/api/v1/workflows/${workflowId}/resume`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:authorization},body:JSON.stringify({action:"continue",edited_value:editedValue,confirm_write:["discharge_questions","policy_conflicts","best_practice_proposal"].includes(checkpoint)})}); render(data);
+    const data=await requestJson(`/api/v1/workflows/${workflowId}/resume`,{method:"POST",headers:{"Content-Type":"application/json",...authHeaders()},body:JSON.stringify({action:"continue",edited_value:editedValue,confirm_write:["discharge_questions","policy_conflicts","best_practice_proposal"].includes(checkpoint)})}); render(data);
   } catch (error) { hideLoading(); byId("workflow-error").textContent=errorText(error); } finally { button.disabled=false; }
 });
 
 byId("download-button").addEventListener("click",async()=>{
   byId("download-error").textContent="";
   try {
-    const response=await fetch(`/api/v1/workflows/${workflowId}/document`,{headers:{Authorization:authorization}});
+    const response=await fetch(`/api/v1/workflows/${workflowId}/document`,{headers:{...authHeaders()}});
     if (!response.ok) throw await response.json().catch(()=>({error:{code:"download_failed"}}));
     const blob=await response.blob(); const url=URL.createObjectURL(blob); const link=document.createElement("a");
     link.href=url; link.download=`carepath-discharge-${workflowId}.pdf`; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);

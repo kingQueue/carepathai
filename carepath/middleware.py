@@ -24,6 +24,25 @@ class RequestSizeLimitMiddleware:
         return self.get_response(request)
 
 
+class CrossSiteRequestGuardMiddleware:
+    """Behind IAP the browser authenticates with a cookie, so a hostile page could make the
+    browser send a state-changing request. Browsers label cross-site requests with
+    Sec-Fetch-Site; refuse unsafe methods unless they come from this site."""
+
+    SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if settings.CAREPATH_AUTH_MODE == "iap" and request.method not in self.SAFE_METHODS:
+            site = request.headers.get("Sec-Fetch-Site")
+            if site is not None and site not in {"same-origin", "none"}:
+                error = {"code": "cross_site_request", "message": "Cross-site request refused."}
+                return JsonResponse({"error": error}, status=403)
+        return self.get_response(request)
+
+
 class WorkflowRateLimitMiddleware:
     """A small per-instance abuse brake; production can add Cloud Armor for global limits."""
 
@@ -33,7 +52,12 @@ class WorkflowRateLimitMiddleware:
     def __call__(self, request):
         if request.method != "POST" or not request.path.startswith("/api/v1/workflows"):
             return self.get_response(request)
-        credential = request.headers.get("Authorization", "anonymous")
+        if settings.CAREPATH_AUTH_MODE == "iap":
+            # IAP sets this header on every request it lets through (clients cannot bypass IAP),
+            # and its JWT changes per request, so the account is the stable rate-limit key.
+            credential = request.headers.get("X-Goog-Authenticated-User-Email", "anonymous")
+        else:
+            credential = request.headers.get("Authorization", "anonymous")
         identity = hashlib.sha256(credential.encode()).hexdigest()[:24]
         window = int(time.time() // 60)
         key = f"workflow-rate:{identity}:{window}"

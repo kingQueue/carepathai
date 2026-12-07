@@ -6,11 +6,21 @@ variable "region" {
 variable "container_image" {
   type    = string
   default = "us-docker.pkg.dev/cloudrun/container/hello"
+  validation {
+    # Deploy by immutable digest so the image that passed scanning is the one that runs.
+    condition     = can(regex("@sha256:[0-9a-f]{64}$", var.container_image)) || var.container_image == "us-docker.pkg.dev/cloudrun/container/hello"
+    error_message = "Pass the image by digest (...@sha256:<64 hex>), not by tag."
+  }
 }
 variable "mcp_container_image" {
   type        = string
   default     = "us-docker.pkg.dev/cloudrun/container/hello"
   description = "Standalone image built from the healthcare_ops_mcp repository."
+  validation {
+    # Deploy by immutable digest so the image that passed scanning is the one that runs.
+    condition     = can(regex("@sha256:[0-9a-f]{64}$", var.mcp_container_image)) || var.mcp_container_image == "us-docker.pkg.dev/cloudrun/container/hello"
+    error_message = "Pass the image by digest (...@sha256:<64 hex>), not by tag."
+  }
 }
 variable "billing_account" {
   type        = string
@@ -39,4 +49,21 @@ variable "best_practice_fhir_store_resource" {
   type        = string
   default     = ""
   description = "Dedicated FHIR store for administrator-approved PlanDefinition resources."
+}
+variable "iap_principals" {
+  type = map(object({
+    roles       = list(string)
+    patient_ids = list(string)
+  }))
+  default     = {}
+  description = "Google accounts allowed through IAP, keyed by email, with their CarePath roles and patient scope."
+}
+variable "daily_workflows_per_principal" {
+  type        = number
+  default     = 20
+  description = "New model-backed workflows each person may start per UTC day."
+}
+variable "audit_log_retention_days" {
+  type    = number
+  default = 365
 }

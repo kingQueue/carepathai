@@ -1,4 +1,21 @@
 steps:
+  # Known-vulnerable Python dependencies block the release.
+  - name: python:3.12-slim
+    id: dependency-audit
+    entrypoint: bash
+    args:
+      - -euo
+      - pipefail
+      - -c
+      - |
+        pip install --quiet --disable-pip-version-check pip-audit==2.9.0
+        pip-audit --requirement requirements.txt --progress-spinner off
+
+  # Committed credentials block the release (findings are redacted in the build log).
+  - name: zricethezav/gitleaks:v8.24.2
+    id: secret-scan
+    args: ["dir", ".", "--redact", "--no-banner", "--exit-code", "1"]
+
   - name: gcr.io/google.com/cloudsdktool/google-cloud-cli:slim
     id: vulnerability-gate
     entrypoint: bash

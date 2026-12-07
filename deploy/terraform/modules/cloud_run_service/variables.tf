@@ -48,3 +48,17 @@ variable "cloud_sql_instances" {
   type    = list(string)
   default = []
 }
+variable "iap_enabled" {
+  type        = bool
+  default     = false
+  description = "Put Identity-Aware Proxy directly in front of the service (no load balancer)."
+}
+variable "vpc_subnetwork" {
+  type        = string
+  default     = ""
+  description = "Subnetwork for Direct VPC egress; required to reach internal-only services."
+}
+variable "vpc_egress" {
+  type    = string
+  default = "ALL_TRAFFIC"
+}

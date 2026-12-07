@@ -5,7 +5,13 @@ param(
 $ErrorActionPreference = "Stop"
 $outputs = terraform "-chdir=$StackPath" output -json | ConvertFrom-Json
 $url = if ($Pass -eq "cheap") { $outputs.service_url.value } else { $outputs.frontend_url.value }
-$response = Invoke-RestMethod "$url/api/v1/health"
+$headers = @{}
+if ($Pass -eq "cheap") {
+  # The cheap service sits behind Identity-Aware Proxy; an enrolled account's gcloud identity
+  # token is accepted for programmatic calls (see google_iap_settings in the stack).
+  $headers.Authorization = "Bearer $((gcloud auth print-identity-token).Trim())"
+}
+$response = Invoke-RestMethod "$url/api/v1/health" -Headers $headers
 if ($response.status -ne "ok") { throw "Health check failed for $url" }
 $minimum = if ($Pass -eq "cheap") {
   $outputs.minimum_instances.value

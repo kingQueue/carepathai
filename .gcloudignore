@@ -15,3 +15,6 @@ server*.log
 reports
 deploy/terraform/**/.terraform
 deploy/terraform/**/*.tfstate*
+*.log
+*.sqlite3
+terraform.tfvars

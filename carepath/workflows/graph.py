@@ -33,10 +33,13 @@ from carepath.mcp.schemas import MCPDiscoveryResult
 from carepath.models import WorkflowRun
 from carepath.observability import current_correlation_id, span
 from carepath.security.audit import record_audit
+from carepath.security.dlp import require_no_sensitive_data
+from carepath.security.prompt_injection import scan_untrusted_document
 from carepath.tools import (
     ToolContext,
     search_policies,
 )
+from carepath.workflows.checkpoint_crypto import checkpoint_serializer
 from carepath.workflows.governance import (
     build_evidence_sufficiency,
     decision_support_notes,
@@ -907,6 +910,12 @@ def build_workflow(
                     }
                 )
                 candidates = outcome.result.data.get("matches", []) if outcome.result.ok else []
+                # The FHIR store can be written outside this app; re-screen what comes back.
+                candidates = [
+                    candidate
+                    for candidate in candidates
+                    if scan_untrusted_document(json.dumps(candidate, sort_keys=True)).safe
+                ]
                 conflict_citations = {
                     option["citation_key"] for option in conflict["options"]
                 }
@@ -1009,6 +1018,17 @@ def build_workflow(
         history = []
         traces = []
         errors = []
+        for proposal in state["best_practice_proposals"]["proposals"]:
+            # Stored guidance is reused in later workflows: screen the final, human-edited text.
+            text = json.dumps(proposal, sort_keys=True)
+            scan = scan_untrusted_document(text)
+            if not scan.safe:
+                raise ValueError(
+                    "Best practice withheld: it contains prompt-injection indicators ("
+                    + ", ".join(scan.matches)
+                    + ")."
+                )
+            require_no_sensitive_data(text)
         for proposal in state["best_practice_proposals"]["proposals"]:
             arguments = {
                 "best_practice": {
@@ -1277,7 +1297,8 @@ def build_workflow(
 def get_workflow_graph():
     checkpoint_path = Path(settings.CAREPATH_RUNTIME_DIR) / "workflow_checkpoints.sqlite"
     connection = sqlite3.connect(checkpoint_path, check_same_thread=False)
-    saver = SqliteSaver(connection)
+    serde = checkpoint_serializer(settings.CHECKPOINT_ENCRYPTION_KEY_B64)
+    saver = SqliteSaver(connection, serde=serde) if serde else SqliteSaver(connection)
     saver.setup()
     return build_workflow(saver, configured_role_client(), get_mcp_client())
 

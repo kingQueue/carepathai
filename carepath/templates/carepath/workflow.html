@@ -8,7 +8,7 @@
   <title>CarePath AI</title>
   <link rel="stylesheet" href="{% static 'carepath/workflow.css' %}">
 </head>
-<body>
+<body data-auth-mode="{{ auth_mode }}">
 <header class="app-header">
   <a class="brand" href="/" aria-label="CarePath AI home"><span class="brand-mark" aria-hidden="true">C</span><span>CarePath AI</span></a>
   <div class="header-status"><span class="status-chip">Synthetic data</span><span class="status-chip">Human reviewed</span></div>
@@ -18,9 +18,13 @@
     <div class="eyebrow">Discharge workflow</div><h1 id="start-title">Create a grounded care plan</h1>
     <p class="lede">Review every artifact before it continues. No clinical action is executed automatically.</p>
     <div class="notice" role="note"><strong>Synthetic data only.</strong> This portfolio application is not for clinical care.</div>
+    {% if auth_mode == "iap" %}
+    <p class="field-help">Signed in with your Google account through Identity-Aware Proxy.</p>
+    {% else %}
     <label for="access-token">Bearer access token</label>
     <input id="access-token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste an authorized token">
     <p class="field-help">Held in this page only; it is not saved to browser storage.</p>
+    {% endif %}
     <div id="new-workflow-fields">
       <label for="patient-id">Synthetic patient ID</label>
       <input id="patient-id" value="{{ demo_patient_id }}" maxlength="64" autocomplete="off" spellcheck="false">

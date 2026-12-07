@@ -16,13 +16,45 @@ def carepath_secret_checks(app_configs, **kwargs):
         "test-only-coordinator-token",
         "test-only-administrator-token",
     }
-    configured = {
-        settings.SECRET_KEY,
-        settings.MCP_INTERNAL_SECRET,
-        settings.CLINICIAN_DEMO_TOKEN,
-        settings.COORDINATOR_DEMO_TOKEN,
-        settings.ADMINISTRATOR_DEMO_TOKEN,
-    }
+    configured = {settings.SECRET_KEY, settings.MCP_INTERNAL_SECRET}
+    if settings.CAREPATH_AUTH_MODE == "demo":
+        configured |= {
+            settings.CLINICIAN_DEMO_TOKEN,
+            settings.COORDINATOR_DEMO_TOKEN,
+            settings.ADMINISTRATOR_DEMO_TOKEN,
+        }
+    elif settings.CAREPATH_AUTH_MODE == "iap":
+        if not settings.IAP_AUDIENCE or not settings.CAREPATH_IAP_PRINCIPALS:
+            errors.append(
+                Error(
+                    "IAP sign-in requires IAP_AUDIENCE and at least one enrolled principal.",
+                    hint="Set IAP_AUDIENCE=/projects/NUMBER/locations/REGION/services/NAME "
+                    "and CAREPATH_IAP_PRINCIPALS.",
+                    id="carepath.E005",
+                )
+            )
+        for email, record in settings.CAREPATH_IAP_PRINCIPALS.items():
+            complete = isinstance(record, dict) and record.get("roles") and "patient_ids" in record
+            if not complete:
+                errors.append(
+                    Error(f"IAP principal {email} needs roles and patient_ids.", id="carepath.E006")
+                )
+    else:
+        errors.append(Error("CAREPATH_AUTH_MODE must be 'demo' or 'iap'.", id="carepath.E007"))
+    if settings.CHECKPOINT_ENCRYPTION_KEY_B64.strip():
+        try:
+            checkpoint_key = base64.b64decode(
+                settings.CHECKPOINT_ENCRYPTION_KEY_B64.strip(), validate=True
+            )
+        except ValueError:
+            checkpoint_key = b""
+        if len(checkpoint_key) != 32:
+            errors.append(
+                Error(
+                    "CHECKPOINT_ENCRYPTION_KEY_B64 must be a 32-byte base64 key.",
+                    id="carepath.E008",
+                )
+            )
     if insecure.intersection(configured):
         errors.append(
             Error(

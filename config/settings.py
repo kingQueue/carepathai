@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import environ
@@ -38,6 +39,7 @@ MIDDLEWARE = (
     + [
         "carepath.middleware.RequestSizeLimitMiddleware",
         "carepath.middleware.ReleaseSecurityHeadersMiddleware",
+        "carepath.middleware.CrossSiteRequestGuardMiddleware",
         "carepath.middleware.WorkflowRateLimitMiddleware",
         "carepath.observability.middleware.CorrelationTracingMiddleware",
         "carepath.middleware.SyntheticDataBannerMiddleware",
@@ -100,6 +102,8 @@ MCP_AUTH_MODE = env("MCP_AUTH_MODE", default="internal")
 MCP_AUDIENCE = env("MCP_AUDIENCE", default="")
 MCP_INTERNAL_SECRET = env("MCP_INTERNAL_SECRET", default="local-mcp-secret-change-me")
 MCP_CLIENT_TIMEOUT_SECONDS = env.float("MCP_CLIENT_TIMEOUT_SECONDS", default=3.0)
+# Cloud: the CarePath service-account email; MCP calls then carry an IAM-signed actor assertion.
+MCP_ACTOR_ASSERTION_SIGNER = env("MCP_ACTOR_ASSERTION_SIGNER", default="")
 
 # Local demonstration identities. In production these values must come from an identity provider;
 # the client cannot submit roles or patient scopes in a request body.
@@ -123,6 +127,24 @@ CAREPATH_DEMO_PRINCIPALS = {
         "patient_ids": ["*"],
     },
 }
+
+# Cloud sign-in. "demo" (the local default) uses the bearer tokens above. "iap" trusts only a
+# verified Identity-Aware Proxy assertion and maps enrolled Google accounts to principals:
+# CAREPATH_IAP_PRINCIPALS='{"person@example.com":
+#     {"roles": ["clinician"], "patient_ids": ["synthetic-001"]}}'
+CAREPATH_AUTH_MODE = env("CAREPATH_AUTH_MODE", default="demo").strip().lower()
+IAP_AUDIENCE = env("IAP_AUDIENCE", default="")
+CAREPATH_IAP_PRINCIPALS = {
+    email.strip().lower(): record
+    for email, record in json.loads(env("CAREPATH_IAP_PRINCIPALS", default="{}")).items()
+}
+# Per-principal daily ceiling on new workflows (0 disables; cloud sets it). Counts are per
+# instance, so keep the Cloud Run service at one instance for an exact ceiling.
+CAREPATH_DAILY_WORKFLOWS_PER_PRINCIPAL = env.int(
+    "CAREPATH_DAILY_WORKFLOWS_PER_PRINCIPAL", default=0
+)
+# Cloud: also write each audit event as a structured log line for the retained audit log bucket.
+AUDIT_LOG_EXPORT = env.bool("AUDIT_LOG_EXPORT", default=False)
 
 LOGGING = {
     "version": 1,
@@ -174,6 +196,11 @@ POLICY_CACHE_TTL_SECONDS = env.int("POLICY_CACHE_TTL_SECONDS", default=300)
 # derives a disposable key from DJANGO_SECRET_KEY; production must supply a versioned 32-byte key
 # through Secret Manager/KMS and run on covered services under the organization's BAA.
 DISCHARGE_DOCUMENT_KEK_B64 = env("DISCHARGE_DOCUMENT_KEK_B64", default="")
+# Workflow checkpoints hold patient summaries, medications and requests. When this 32-byte base64
+# key is set (cloud), LangGraph encrypts every checkpoint with AES-GCM; empty keeps local plaintext.
+CHECKPOINT_ENCRYPTION_KEY_B64 = env("CHECKPOINT_ENCRYPTION_KEY_B64", default="")
+# Cloud DLP inspection of generated best practices before they are stored ("off" locally).
+BEST_PRACTICE_DLP = env("BEST_PRACTICE_DLP", default="off").strip().lower()
 DISCHARGE_DOCUMENT_KEY_VERSION = env("DISCHARGE_DOCUMENT_KEY_VERSION", default="local-v1")
 
 # OWASP-aligned production defaults. TLS is terminated by Cloud Run, which supplies the

@@ -70,10 +70,31 @@ terraform "-chdir=$stack" apply -input=false -auto-approve @commonVars `
 
 $image = "$Region-docker.pkg.dev/$ProjectId/carepath/app:$((git -C $repoRoot rev-parse --short HEAD).Trim())"
 $mcpImage = "$Region-docker.pkg.dev/$ProjectId/carepath/healthcare-ops-mcp:$((git -C $McpRepoRoot rev-parse --short HEAD).Trim())"
+if ($Pass -eq "cheap" -and -not (Select-String -Path (Join-Path $stack "terraform.tfvars") -Pattern "iap_principals" -Quiet -ErrorAction SilentlyContinue)) {
+  throw "Set iap_principals in deploy/terraform/cheap/terraform.tfvars (see terraform.tfvars.example)."
+}
 gcloud builds submit $repoRoot --tag $image --project $ProjectId
 gcloud builds submit $McpRepoRoot --tag $mcpImage --project $ProjectId
+
+# Deploy the exact images that were built and scanned: resolve tags to immutable digests.
+function Resolve-ImageDigest([string]$Reference) {
+  $digest = (gcloud artifacts docker images describe $Reference --project $ProjectId `
+    --format="value(image_summary.digest)").Trim()
+  if ($digest -notmatch '^sha256:[0-9a-f]{64}$') { throw "Could not resolve a digest for $Reference" }
+  return ($Reference -replace ':[^:/]+$', '') + "@" + $digest
+}
+$imageRef = Resolve-ImageDigest $image
+$mcpImageRef = Resolve-ImageDigest $mcpImage
+
+# Security gate: dependency audit, secret scan and image vulnerability scan, per repository.
+$securityConfig = Join-Path $repoRoot "cloudbuild.security.yaml"
+gcloud builds submit $repoRoot --config $securityConfig --project $ProjectId `
+  --substitutions "_IMAGE=$imageRef"
+gcloud builds submit $McpRepoRoot --config $securityConfig --project $ProjectId `
+  --substitutions "_IMAGE=$mcpImageRef"
+
 terraform "-chdir=$stack" apply -input=false -auto-approve @commonVars `
-  -var="container_image=$image" -var="mcp_container_image=$mcpImage"
+  -var="container_image=$imageRef" -var="mcp_container_image=$mcpImageRef"
 
 if ($Pass -eq "full" -and $EnableDatabase) {
   gcloud run jobs execute carepath-migrate --region=$Region --project=$ProjectId --wait

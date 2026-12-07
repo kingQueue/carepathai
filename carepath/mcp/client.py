@@ -20,6 +20,9 @@ from carepath.mcp.schemas import MCPCallOutcome, MCPCallTelemetry, MCPDiscoveryR
 from carepath.tools.registry import TOOL_REGISTRY
 from carepath.tools.schemas import ToolCallResult, ToolContext, ToolFailure
 
+ACTOR_ASSERTION_AUDIENCE = "healthcare-ops-mcp"
+ACTOR_ASSERTION_SECONDS = 300
+
 
 def _run_sync(coro):
     return asyncio.run(coro)
@@ -47,6 +50,8 @@ class CarePathMCPClient:
         auth_mode: str | None = None,
         audience: str | None = None,
         id_token_provider: Callable[[str], str] | None = None,
+        assertion_signer: str | None = None,
+        assertion_provider: Callable[[str, dict], str] | None = None,
         timeout_seconds: float | None = None,
         max_connection_attempts: int = 2,
     ):
@@ -57,6 +62,14 @@ class CarePathMCPClient:
         self.auth_mode = (auth_mode or settings.MCP_AUTH_MODE).strip().lower()
         self.audience = audience or settings.MCP_AUDIENCE
         self.id_token_provider = id_token_provider or self._google_id_token
+        # Cloud: each call carries a JWT signed by this service account (IAM signJwt) that binds
+        # the actor, roles and patient scope, so the MCP server does not rely on the shared
+        # secret alone. Empty (local default) sends no assertion.
+        self.assertion_signer = (
+            settings.MCP_ACTOR_ASSERTION_SIGNER if assertion_signer is None else assertion_signer
+        ).strip()
+        self.assertion_provider = assertion_provider or self._iam_sign_jwt
+        self._assertions: dict[str, tuple[float, str]] = {}
         self.timeout_seconds = timeout_seconds or settings.MCP_CLIENT_TIMEOUT_SECONDS
         self.max_connection_attempts = max_connection_attempts
         self.transport = "streamable-http" if isinstance(endpoint, str) else "test-in-process"
@@ -77,6 +90,47 @@ class CarePathMCPClient:
         from google.oauth2.id_token import fetch_id_token
 
         return fetch_id_token(Request(), audience)
+
+    @staticmethod
+    def _iam_sign_jwt(signer: str, claims: dict) -> str:
+        import google.auth
+        from google.auth.transport.requests import AuthorizedSession
+
+        credentials, _ = google.auth.default(
+            scopes=["https://www.googleapis.com/auth/cloud-platform"]
+        )
+        response = AuthorizedSession(credentials).post(
+            f"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/{signer}:signJwt",
+            json={"payload": json.dumps(claims)},
+            timeout=10,
+        )
+        response.raise_for_status()
+        return response.json()["signedJwt"]
+
+    def _actor_assertion(self, context: ToolContext) -> str:
+        if not self.assertion_signer:
+            return ""
+        claims = {
+            "iss": self.assertion_signer,
+            "aud": ACTOR_ASSERTION_AUDIENCE,
+            "sub": context.actor_id,
+            "roles": sorted(context.roles),
+            "patient_ids": sorted(context.authorized_patient_ids),
+            "confirmed_actions": sorted(context.confirmed_actions),
+            "request_id": context.request_id,
+        }
+        key = json.dumps(claims, sort_keys=True)
+        cached = self._assertions.get(key)
+        now = int(time.time())
+        if cached and cached[0] > now + 60:
+            return cached[1]
+        signed = self.assertion_provider(
+            self.assertion_signer, {**claims, "iat": now, "exp": now + ACTOR_ASSERTION_SECONDS}
+        )
+        if len(self._assertions) > 256:
+            self._assertions.clear()
+        self._assertions[key] = (now + ACTOR_ASSERTION_SECONDS, signed)
+        return signed
 
     async def _authorization_headers(self) -> dict[str, str]:
         if self.auth_mode != "google_oidc":
@@ -114,6 +168,7 @@ class CarePathMCPClient:
             "carepath.authorized_patient_ids": sorted(context.authorized_patient_ids),
             "carepath.confirmed_actions": sorted(context.confirmed_actions),
             "carepath.correlation_id": context.correlation_id,
+            "carepath.actor_assertion": self._actor_assertion(context),
         }
 
     async def _with_reconnect(self, operation: Callable[[Client], Awaitable[Any]]):
@@ -145,10 +200,11 @@ class CarePathMCPClient:
 
     async def adiscover(self, context: ToolContext) -> MCPDiscoveryResult:
         trace_id = str(uuid.uuid4())
+        meta = await asyncio.to_thread(self._meta, context, trace_id)
 
         async def operation(client: Client):
             return await asyncio.wait_for(
-                client.list_tools(meta=self._meta(context, trace_id)),
+                client.list_tools(meta=meta),
                 timeout=self.timeout_seconds,
             )
 
@@ -184,13 +240,15 @@ class CarePathMCPClient:
         context: ToolContext,
         trace_id: str,
     ):
+        meta = await asyncio.to_thread(self._meta, context, trace_id)
+
         async def operation(client: Client):
             return await asyncio.wait_for(
                 client.call_tool(
                     tool_name,
                     arguments,
                     read_timeout_seconds=self.timeout_seconds,
-                    meta=self._meta(context, trace_id),
+                    meta=meta,
                 ),
                 timeout=self.timeout_seconds,
             )

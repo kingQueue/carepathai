@@ -20,3 +20,4 @@ crash.log
 .tools/
 staticfiles/
 
+deploy/terraform/**/terraform.tfvars
