@@ -2,6 +2,8 @@ from pathlib import Path
 
 import environ
 
+from carepath.fhir.synthea import DEMO_PATIENT_ID
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 env = environ.Env(
@@ -108,12 +110,12 @@ CAREPATH_DEMO_PRINCIPALS = {
     CLINICIAN_DEMO_TOKEN: {
         "actor_id": "demo-clinician",
         "roles": ["clinician"],
-        "patient_ids": ["synthetic-001", "workflow-patient"],
+        "patient_ids": [DEMO_PATIENT_ID, "synthetic-001", "workflow-patient"],
     },
     COORDINATOR_DEMO_TOKEN: {
         "actor_id": "demo-coordinator",
         "roles": ["coordinator"],
-        "patient_ids": ["synthetic-001", "workflow-patient"],
+        "patient_ids": [DEMO_PATIENT_ID, "synthetic-001", "workflow-patient"],
     },
     ADMINISTRATOR_DEMO_TOKEN: {
         "actor_id": "demo-administrator",
@@ -145,7 +147,7 @@ OBSERVABILITY_INJECT_DELAY_SECONDS = env.float("OBSERVABILITY_INJECT_DELAY_SECON
 COST_FLASH_LITE_MODEL = env("COST_FLASH_LITE_MODEL", default="gemini-3.1-flash-lite")
 COST_STRONGER_MODEL = env("COST_STRONGER_MODEL", default="gemini-3.1-pro")
 COST_MAX_RETRIEVED_CHUNKS = env.int("COST_MAX_RETRIEVED_CHUNKS", default=3)
-COST_WORKFLOW_MAX_MODEL_CALLS = env.int("COST_WORKFLOW_MAX_MODEL_CALLS", default=6)
+COST_WORKFLOW_MAX_MODEL_CALLS = env.int("COST_WORKFLOW_MAX_MODEL_CALLS", default=7)
 COST_WORKFLOW_MAX_TOTAL_TOKENS = env.int("COST_WORKFLOW_MAX_TOTAL_TOKENS", default=40000)
 COST_WORKFLOW_MAX_USD = env.float("COST_WORKFLOW_MAX_USD", default=0.05)
 COST_EVALUATION_SUITE_CEILING_USD = env.float("COST_EVALUATION_SUITE_CEILING_USD", default=0.25)
@@ -162,6 +164,17 @@ GCP_REGION = env("GCP_REGION", default="global")
 VERTEX_MODEL = env("VERTEX_MODEL", default=COST_FLASH_LITE_MODEL)
 CAREPATH_SERVICE_ROLE = env("CAREPATH_SERVICE_ROLE", default="local")
 SOURCE_DOCUMENT_BUCKET = env("SOURCE_DOCUMENT_BUCKET", default="")
+POLICY_SOURCE_BACKEND = env("POLICY_SOURCE_BACKEND", default="local").strip().lower()
+POLICY_DOCUMENT_PREFIX = env("POLICY_DOCUMENT_PREFIX", default="policies/")
+POLICY_MAX_DOCUMENTS = env.int("POLICY_MAX_DOCUMENTS", default=100)
+POLICY_MAX_DOCUMENT_BYTES = env.int("POLICY_MAX_DOCUMENT_BYTES", default=1_000_000)
+POLICY_CACHE_TTL_SECONDS = env.int("POLICY_CACHE_TTL_SECONDS", default=300)
+
+# Final discharge JSON is encrypted in the application before database persistence. Local DEBUG
+# derives a disposable key from DJANGO_SECRET_KEY; production must supply a versioned 32-byte key
+# through Secret Manager/KMS and run on covered services under the organization's BAA.
+DISCHARGE_DOCUMENT_KEK_B64 = env("DISCHARGE_DOCUMENT_KEK_B64", default="")
+DISCHARGE_DOCUMENT_KEY_VERSION = env("DISCHARGE_DOCUMENT_KEY_VERSION", default="local-v1")
 
 # OWASP-aligned production defaults. TLS is terminated by Cloud Run, which supplies the
 # forwarded-proto header. Local DEBUG mode deliberately avoids HTTPS-only cookies and redirects.

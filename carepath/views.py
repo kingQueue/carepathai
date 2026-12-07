@@ -1,7 +1,9 @@
 import json
+from io import BytesIO
 
 from django.conf import settings
 from django.db import transaction
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from pydantic import ValidationError as PydanticValidationError
@@ -10,12 +12,15 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from carepath.costs.policy import CostLimitExceeded
+from carepath.documents.pdf import render_discharge_pdf
+from carepath.documents.service import load_document_payload
 from carepath.fhir.importer import ingest_fhir_payload
+from carepath.fhir.synthea import DEMO_PATIENT_ID
 from carepath.fhir.validator import FHIRValidationError, FHIRValidator
 from carepath.generation.schemas import GenerationRequest
 from carepath.generation.service import run_grounded_generation
 from carepath.ingestion.cloud import process_storage_event
-from carepath.models import DischargePlan, Patient, WorkflowRun
+from carepath.models import DischargeDocument, DischargePlan, Patient, WorkflowRun
 from carepath.security.audit import record_audit
 from carepath.security.authorization import (
     AuthenticationError,
@@ -229,7 +234,7 @@ def generate_form(request):
 
 def workflow_form(request):
     """Render the Stage 8 human-in-the-loop workflow interface."""
-    return render(request, "carepath/workflow.html")
+    return render(request, "carepath/workflow.html", {"demo_patient_id": DEMO_PATIENT_ID})
 
 
 def _authentication_failure(exc: AuthenticationError) -> Response:
@@ -310,6 +315,41 @@ def workflow_detail(request, workflow_id):
         # Do not confirm whether an inaccessible workflow ID exists.
         return Response({"error": {"status": 404, "code": "not_found"}}, status=404)
     return Response(serialize_workflow(run))
+
+
+@api_view(["GET"])
+def workflow_document(request, workflow_id):
+    try:
+        principal = authenticate_request(request)
+    except AuthenticationError as exc:
+        return _authentication_failure(exc)
+    run = get_object_or_404(WorkflowRun, pk=workflow_id)
+    try:
+        require_patient_access(principal, run.patient_id)
+        if principal.actor_id != run.actor_id and "administrator" not in principal.roles:
+            raise AuthorizationError("Only the workflow owner or an administrator may download it.")
+    except AuthorizationError:
+        return Response({"error": {"status": 404, "code": "not_found"}}, status=404)
+    document = get_object_or_404(DischargeDocument, workflow=run)
+    payload = load_document_payload(document)
+    pdf = render_discharge_pdf(payload)
+    record_audit(
+        event_type="discharge_document.downloaded",
+        actor_id=principal.actor_id,
+        roles=principal.roles,
+        patient_id=run.patient_id,
+        trace_id=str(run.id),
+        metadata={"document_id": str(document.id)},
+    )
+    response = FileResponse(
+        BytesIO(pdf),
+        content_type="application/pdf",
+        as_attachment=True,
+        filename=f"carepath-discharge-{run.id}.pdf",
+    )
+    response["Cache-Control"] = "no-store, private"
+    response["Pragma"] = "no-cache"
+    return response
 
 
 @api_view(["POST"])

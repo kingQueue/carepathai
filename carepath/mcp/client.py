@@ -112,6 +112,7 @@ class CarePathMCPClient:
             "carepath.request_id": context.request_id,
             "carepath.trace_id": trace_id,
             "carepath.authorized_patient_ids": sorted(context.authorized_patient_ids),
+            "carepath.confirmed_actions": sorted(context.confirmed_actions),
             "carepath.correlation_id": context.correlation_id,
         }
 
@@ -218,7 +219,10 @@ class CarePathMCPClient:
         started = time.perf_counter()
         trace_id = str(uuid.uuid4())
         definition = TOOL_REGISTRY.get(tool_name)
-        idempotent = bool(definition and definition.idempotency.startswith("read-only"))
+        idempotent = bool(
+            (definition and definition.idempotency.startswith("read-only"))
+            or tool_name in {"search_best_practices", "save_best_practice"}
+        )
         try:
             response, connection, attempts = await self._call_once(
                 tool_name, arguments, context, trace_id

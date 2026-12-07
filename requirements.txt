@@ -12,4 +12,6 @@ whitenoise>=6.9,<7
 psycopg[binary]>=3.2,<4
 google-auth>=2.40,<3
 google-cloud-storage>=3.4,<4
+cryptography>=46,<52
+reportlab>=4.4,<5
 

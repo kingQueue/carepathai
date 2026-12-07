@@ -5,6 +5,7 @@ locals {
     "billingbudgets.googleapis.com",
     "cloudbuild.googleapis.com",
     "cloudtrace.googleapis.com",
+    "healthcare.googleapis.com",
     "iamcredentials.googleapis.com",
     "logging.googleapis.com",
     "monitoring.googleapis.com",
@@ -25,6 +26,15 @@ locals {
   }
   cloud_sql_instances = var.enable_database ? [google_sql_database_instance.postgres[0].connection_name] : []
   pubsub_agent_email  = "service-${data.google_project.current.number}@gcp-sa-pubsub.iam.gserviceaccount.com"
+  policy_bucket_name  = var.policy_bucket_name != "" ? var.policy_bucket_name : google_storage_bucket.source_documents.name
+  fhir_store_iam_id = replace(replace(replace(replace(
+    var.fhir_store_resource,
+    "projects/", ""
+  ), "/locations/", "/"), "/datasets/", "/"), "/fhirStores/", "/")
+  best_practice_fhir_store_iam_id = replace(replace(replace(replace(
+    var.best_practice_fhir_store_resource,
+    "projects/", ""
+  ), "/locations/", "/"), "/datasets/", "/"), "/fhirStores/", "/")
   database_secret_environment = var.enable_database ? {
     DATABASE_URL = { secret = google_secret_manager_secret.runtime["database-url"].secret_id }
   } : {}
@@ -113,6 +123,9 @@ resource "random_password" "administrator" {
   length  = 48
   special = false
 }
+resource "random_id" "document_kek" {
+  byte_length = 32
+}
 resource "random_password" "database" {
   length  = 32
   special = false
@@ -126,6 +139,7 @@ resource "google_secret_manager_secret" "runtime" {
     "coordinator-token",
     "administrator-token",
     "database-url",
+    "document-kek",
   ])
   project   = var.project_id
   secret_id = "carepath-${each.value}"
@@ -153,6 +167,10 @@ resource "google_secret_manager_secret_version" "coordinator" {
 resource "google_secret_manager_secret_version" "administrator" {
   secret      = google_secret_manager_secret.runtime["administrator-token"].id
   secret_data = random_password.administrator.result
+}
+resource "google_secret_manager_secret_version" "document_kek" {
+  secret      = google_secret_manager_secret.runtime["document-kek"].id
+  secret_data = random_id.document_kek.b64_std
 }
 
 resource "google_sql_database_instance" "postgres" {
@@ -218,9 +236,32 @@ resource "google_storage_bucket" "source_documents" {
   depends_on = [google_project_service.apis]
 }
 resource "google_storage_bucket_iam_member" "ingestion_reader" {
-  bucket = google_storage_bucket.source_documents.name
+  bucket = local.policy_bucket_name
   role   = "roles/storage.objectViewer"
   member = "serviceAccount:${google_service_account.services["ingestion"].email}"
+}
+resource "google_storage_bucket_iam_member" "api_policy_reader" {
+  bucket = local.policy_bucket_name
+  role   = "roles/storage.objectViewer"
+  member = "serviceAccount:${google_service_account.services["api"].email}"
+}
+
+resource "google_healthcare_fhir_store_iam_member" "mcp_reader" {
+  count         = var.fhir_store_resource == "" ? 0 : 1
+  provider      = google-beta
+  fhir_store_id = local.fhir_store_iam_id
+  role          = "roles/healthcare.fhirResourceReader"
+  member        = "serviceAccount:${google_service_account.services["mcp"].email}"
+  depends_on    = [google_project_service.apis]
+}
+
+resource "google_healthcare_fhir_store_iam_member" "mcp_best_practice_editor" {
+  count         = var.best_practice_fhir_store_resource == "" ? 0 : 1
+  provider      = google-beta
+  fhir_store_id = local.best_practice_fhir_store_iam_id
+  role          = "roles/healthcare.fhirResourceEditor"
+  member        = "serviceAccount:${google_service_account.services["mcp"].email}"
+  depends_on    = [google_project_service.apis]
 }
 
 resource "google_pubsub_topic" "ingestion" {
@@ -247,7 +288,7 @@ resource "google_pubsub_topic_iam_member" "gcs_publisher" {
   member  = "serviceAccount:${data.google_storage_project_service_account.gcs.email_address}"
 }
 resource "google_storage_notification" "document_upload" {
-  bucket         = google_storage_bucket.source_documents.name
+  bucket         = local.policy_bucket_name
   topic          = google_pubsub_topic.ingestion.id
   payload_format = "JSON_API_V1"
   event_types    = ["OBJECT_FINALIZE"]
@@ -264,14 +305,19 @@ module "frontend" {
   public          = true
   min_instances   = 0
   max_instances   = 3
-  environment     = merge(local.common_environment, { CAREPATH_SERVICE_ROLE = "frontend" })
+  environment = merge(local.common_environment, {
+    CAREPATH_SERVICE_ROLE          = "frontend"
+    DISCHARGE_DOCUMENT_KEY_VERSION = "gcp-v1"
+  })
   secret_environment = {
-    DJANGO_SECRET_KEY = { secret = google_secret_manager_secret.runtime["django-secret-key"].secret_id }
+    DJANGO_SECRET_KEY          = { secret = google_secret_manager_secret.runtime["django-secret-key"].secret_id }
+    DISCHARGE_DOCUMENT_KEK_B64 = { secret = google_secret_manager_secret.runtime["document-kek"].secret_id }
   }
   depends_on = [
     google_project_service.apis,
     google_project_iam_member.common_telemetry,
     google_secret_manager_secret_version.django,
+    google_secret_manager_secret_version.document_kek,
   ]
 }
 
@@ -287,17 +333,23 @@ module "api" {
   max_instances   = 5
   memory          = "1Gi"
   environment = merge(local.common_environment, {
-    CAREPATH_SERVICE_ROLE = "api"
-    MCP_SERVER_URL        = "${module.mcp.uri}/mcp"
-    MCP_AUDIENCE          = module.mcp.uri
-    MCP_AUTH_MODE         = "google_oidc"
+    CAREPATH_SERVICE_ROLE          = "api"
+    MCP_SERVER_URL                 = "${module.mcp.uri}/mcp"
+    MCP_AUDIENCE                   = module.mcp.uri
+    MCP_AUTH_MODE                  = "google_oidc"
+    MCP_CLIENT_TIMEOUT_SECONDS     = "20"
+    POLICY_SOURCE_BACKEND          = "gcs"
+    SOURCE_DOCUMENT_BUCKET         = local.policy_bucket_name
+    POLICY_DOCUMENT_PREFIX         = var.policy_document_prefix
+    DISCHARGE_DOCUMENT_KEY_VERSION = "gcp-v1"
   })
   secret_environment = merge(local.database_secret_environment, {
-    DJANGO_SECRET_KEY = { secret = google_secret_manager_secret.runtime["django-secret-key"].secret_id }
-    MCP_INTERNAL_SECRET = { secret = google_secret_manager_secret.runtime["mcp-internal-secret"].secret_id }
-    CLINICIAN_DEMO_TOKEN = { secret = google_secret_manager_secret.runtime["clinician-token"].secret_id }
-    COORDINATOR_DEMO_TOKEN = { secret = google_secret_manager_secret.runtime["coordinator-token"].secret_id }
-    ADMINISTRATOR_DEMO_TOKEN = { secret = google_secret_manager_secret.runtime["administrator-token"].secret_id }
+    DJANGO_SECRET_KEY          = { secret = google_secret_manager_secret.runtime["django-secret-key"].secret_id }
+    MCP_INTERNAL_SECRET        = { secret = google_secret_manager_secret.runtime["mcp-internal-secret"].secret_id }
+    CLINICIAN_DEMO_TOKEN       = { secret = google_secret_manager_secret.runtime["clinician-token"].secret_id }
+    COORDINATOR_DEMO_TOKEN     = { secret = google_secret_manager_secret.runtime["coordinator-token"].secret_id }
+    ADMINISTRATOR_DEMO_TOKEN   = { secret = google_secret_manager_secret.runtime["administrator-token"].secret_id }
+    DISCHARGE_DOCUMENT_KEK_B64 = { secret = google_secret_manager_secret.runtime["document-kek"].secret_id }
   })
   cloud_sql_instances = local.cloud_sql_instances
   depends_on = [
@@ -308,8 +360,10 @@ module "api" {
     google_secret_manager_secret_version.clinician,
     google_secret_manager_secret_version.coordinator,
     google_secret_manager_secret_version.administrator,
+    google_secret_manager_secret_version.document_kek,
     google_secret_manager_secret_version.database,
     google_cloud_run_v2_service_iam_member.api_invokes_mcp,
+    google_storage_bucket_iam_member.api_policy_reader,
   ]
 }
 
@@ -324,17 +378,20 @@ module "ingestion" {
   min_instances   = 0
   max_instances   = 2
   environment = merge(local.common_environment, {
-    CAREPATH_SERVICE_ROLE  = "ingestion"
-    SOURCE_DOCUMENT_BUCKET = google_storage_bucket.source_documents.name
+    CAREPATH_SERVICE_ROLE          = "ingestion"
+    SOURCE_DOCUMENT_BUCKET         = local.policy_bucket_name
+    DISCHARGE_DOCUMENT_KEY_VERSION = "gcp-v1"
   })
   secret_environment = merge(local.database_secret_environment, {
-    DJANGO_SECRET_KEY = { secret = google_secret_manager_secret.runtime["django-secret-key"].secret_id }
+    DJANGO_SECRET_KEY          = { secret = google_secret_manager_secret.runtime["django-secret-key"].secret_id }
+    DISCHARGE_DOCUMENT_KEK_B64 = { secret = google_secret_manager_secret.runtime["document-kek"].secret_id }
   })
   cloud_sql_instances = local.cloud_sql_instances
   depends_on = [
     google_project_service.apis,
     google_project_iam_member.common_telemetry,
     google_secret_manager_secret_version.django,
+    google_secret_manager_secret_version.document_kek,
     google_secret_manager_secret_version.database,
   ]
 }
@@ -350,7 +407,14 @@ module "mcp" {
   ingress         = "INGRESS_TRAFFIC_ALL"
   min_instances   = 0
   max_instances   = 3
-  environment = { MCP_SERVER_HOST = "0.0.0.0" }
+  environment = {
+    MCP_SERVER_HOST              = "0.0.0.0"
+    PATIENT_DATA_BACKEND         = var.fhir_store_resource == "" ? "local" : "gcp_fhir"
+    FHIR_STORE_RESOURCE          = var.fhir_store_resource
+    BEST_PRACTICE_FHIR_STORE_RESOURCE = var.best_practice_fhir_store_resource
+    FHIR_DATA_CLASSIFICATION     = "synthetic"
+    FHIR_REQUEST_TIMEOUT_SECONDS = "15"
+  }
   secret_environment = {
     MCP_INTERNAL_SECRET = { secret = google_secret_manager_secret.runtime["mcp-internal-secret"].secret_id }
   }
@@ -358,6 +422,8 @@ module "mcp" {
     google_project_service.apis,
     google_project_iam_member.common_telemetry,
     google_secret_manager_secret_version.mcp,
+    google_healthcare_fhir_store_iam_member.mcp_reader,
+    google_healthcare_fhir_store_iam_member.mcp_best_practice_editor,
   ]
 }
 

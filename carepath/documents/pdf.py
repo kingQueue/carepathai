@@ -1,0 +1,151 @@
+from __future__ import annotations
+
+from html import escape
+from io import BytesIO
+
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import inch
+from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+
+def render_discharge_pdf(payload: dict) -> bytes:
+    buffer = BytesIO()
+    document = SimpleDocTemplate(
+        buffer,
+        pagesize=letter,
+        rightMargin=0.7 * inch,
+        leftMargin=0.7 * inch,
+        topMargin=0.65 * inch,
+        bottomMargin=0.65 * inch,
+        title=payload["document"]["title"],
+        author="CarePath AI",
+    )
+    styles = getSampleStyleSheet()
+    styles.add(
+        ParagraphStyle(
+            name="CarePathTitle",
+            parent=styles["Title"],
+            textColor=colors.HexColor("#174ea6"),
+            fontSize=18,
+            leading=22,
+            alignment=TA_CENTER,
+            spaceAfter=14,
+        )
+    )
+    styles.add(
+        ParagraphStyle(
+            name="CarePathHeading",
+            parent=styles["Heading2"],
+            textColor=colors.HexColor("#174ea6"),
+            fontSize=12,
+            leading=15,
+            spaceBefore=12,
+            spaceAfter=5,
+        )
+    )
+    story = [
+        Paragraph(escape(payload["document"]["title"]), styles["CarePathTitle"]),
+        Paragraph("Synthetic training document — requires clinical review", styles["Italic"]),
+        Spacer(1, 10),
+        Table(
+            [["Patient ID", escape(payload["patient_id"])], ["Schema", payload["schema_version"]]],
+            colWidths=[1.2 * inch, 5.4 * inch],
+            style=TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#e8f0fe")),
+                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#dadce0")),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 9),
+                    ("PADDING", (0, 0), (-1, -1), 6),
+                ]
+            ),
+        ),
+        Paragraph("Summary", styles["CarePathHeading"]),
+        Paragraph(escape(payload["document"]["summary"]), styles["BodyText"]),
+    ]
+    for section in payload["document"]["sections"]:
+        story.extend(
+            [
+                Paragraph(escape(section["heading"]), styles["CarePathHeading"]),
+                Paragraph(escape(section["body"]).replace("\n", "<br/>"), styles["BodyText"]),
+            ]
+        )
+    if payload["answered_items"]:
+        story.append(Paragraph("Human-provided clarifications", styles["CarePathHeading"]))
+        for item in payload["answered_items"]:
+            story.append(
+                Paragraph(
+                    f"<b>{escape(item['label'])}:</b> {escape(item['answer'])}",
+                    styles["BodyText"],
+                )
+            )
+    if payload["omitted_items"]:
+        story.extend(
+            [PageBreak(), Paragraph("Items omitted from discharge", styles["CarePathHeading"])]
+        )
+        for item in payload["omitted_items"]:
+            story.append(
+                Paragraph(
+                    f"<b>{escape(item['label'])}:</b> {escape(item['question'])}",
+                    styles["BodyText"],
+                )
+            )
+    policy_review = payload.get("policy_conflict_review", {})
+    conflicts = policy_review.get("conflicts", [])
+    resolutions = {
+        item["conflict_id"]: item for item in policy_review.get("resolutions", [])
+    }
+    if conflicts:
+        story.extend([PageBreak(), Paragraph("Policy conflict review", styles["CarePathHeading"])])
+        for conflict in conflicts:
+            story.append(Paragraph(escape(conflict["label"]), styles["Heading3"]))
+            story.append(Paragraph(escape(conflict["explanation"]), styles["BodyText"]))
+            for option in conflict["options"]:
+                story.append(
+                    Paragraph(
+                        f"<b>{escape(option['citation_key'])}</b>: "
+                        f"{escape(option['directive'])}",
+                        styles["BodyText"],
+                    )
+                )
+            resolution = resolutions.get(conflict["conflict_id"], {})
+            selected_best_practice = resolution.get("selected_best_practice") or {}
+            chosen = (
+                resolution.get("selected_citation")
+                or selected_best_practice.get("recommendation")
+                or resolution.get("custom_response", "")
+            )
+            if chosen:
+                story.append(
+                    Paragraph(
+                        f"<b>Human-approved direction:</b> {escape(chosen)}",
+                        styles["BodyText"],
+                    )
+                )
+    decision_notes = payload["document"].get("decision_support_notes", [])
+    if decision_notes:
+        story.append(Paragraph("Similar-case decision support", styles["CarePathHeading"]))
+        for note in decision_notes:
+            story.append(Paragraph(escape(note), styles["BodyText"]))
+    citations = payload["document"].get("citations", [])
+    if citations:
+        story.append(Paragraph("Sources", styles["CarePathHeading"]))
+        story.append(
+            Paragraph("<br/>".join(escape(item) for item in citations), styles["BodyText"])
+        )
+    story.extend(
+        [
+            Spacer(1, 18),
+            Paragraph(
+                "This document is decision support only. A qualified clinician must review it "
+                "before it is used for discharge.",
+                styles["Italic"],
+            ),
+        ]
+    )
+    document.build(story)
+    return buffer.getvalue()

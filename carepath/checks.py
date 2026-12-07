@@ -1,3 +1,5 @@
+import base64
+
 from django.conf import settings
 from django.core.checks import Error, Tags, register
 
@@ -30,6 +32,37 @@ def carepath_secret_checks(app_configs, **kwargs):
                     "or replace demo auth with an identity provider."
                 ),
                 id="carepath.E001",
+            )
+        )
+    document_key = settings.DISCHARGE_DOCUMENT_KEK_B64.strip()
+    try:
+        decoded_key = base64.b64decode(document_key, validate=True)
+    except ValueError:
+        decoded_key = b""
+    if len(decoded_key) != 32:
+        errors.append(
+            Error(
+                "Production discharge-document encryption requires a 32-byte base64 key.",
+                hint=(
+                    "Set DISCHARGE_DOCUMENT_KEK_B64 from a versioned secret manager value; "
+                    "do not commit the key."
+                ),
+                id="carepath.E002",
+            )
+        )
+    if settings.POLICY_SOURCE_BACKEND == "gcs" and not settings.SOURCE_DOCUMENT_BUCKET:
+        errors.append(
+            Error(
+                "GCS policy retrieval requires SOURCE_DOCUMENT_BUCKET.",
+                hint="Set the private bucket name without a gs:// prefix.",
+                id="carepath.E003",
+            )
+        )
+    if settings.POLICY_SOURCE_BACKEND not in {"local", "gcs"}:
+        errors.append(
+            Error(
+                "POLICY_SOURCE_BACKEND must be 'local' or 'gcs'.",
+                id="carepath.E004",
             )
         )
     return errors

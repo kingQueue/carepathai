@@ -39,10 +39,17 @@ def test_cheap_stack_is_scale_to_zero_and_contains_required_managed_services():
         "aiplatform.googleapis.com",
         "secretmanager.googleapis.com",
         "logging.googleapis.com",
+        "healthcare.googleapis.com",
     ):
         assert service in terraform
     assert 'resource "google_billing_budget"' in terraform
-    assert 'VERTEX_MODEL          = "gemini-3.1-flash-lite"' in terraform
+    assert re.search(r'VERTEX_MODEL\s*=\s*"gemini-3\.1-flash-lite"', terraform)
+    assert 'roles/healthcare.fhirResourceReader' in terraform
+    assert 'roles/storage.objectViewer' in terraform
+    assert re.search(r'MCP_CLIENT_TIMEOUT_SECONDS\s*=\s*"20"', terraform)
+    assert re.search(r'FHIR_REQUEST_TIMEOUT_SECONDS\s*=\s*"15"', terraform)
+    assert 'DISCHARGE_DOCUMENT_KEK_B64' in terraform
+    assert 'google_secret_manager_secret_version" "document_kek' in terraform
 
 
 def test_reference_stack_contains_every_stage14_component_and_cost_guard():
@@ -59,6 +66,13 @@ def test_reference_stack_contains_every_stage14_component_and_cost_guard():
     ):
         assert resource in terraform
     assert '"cloudtrace.googleapis.com"' in terraform
+    assert '"healthcare.googleapis.com"' in terraform
+    assert 'roles/healthcare.fhirResourceReader' in terraform
+    assert re.search(r'POLICY_SOURCE_BACKEND\s*=\s*"gcs"', terraform)
+    assert re.search(r'MCP_CLIENT_TIMEOUT_SECONDS\s*=\s*"20"', terraform)
+    assert re.search(r'FHIR_REQUEST_TIMEOUT_SECONDS\s*=\s*"15"', terraform)
+    assert 'DISCHARGE_DOCUMENT_KEK_B64' in terraform
+    assert 'google_secret_manager_secret_version" "document_kek' in terraform
     assert "count               = var.enable_database ? 1 : 0" in terraform
     assert len(re.findall(r"min_instances\s*=\s*0", terraform)) >= 4
     assert not re.search(r"min_instances\s*=\s*[1-9]", terraform)
@@ -199,6 +213,7 @@ def test_vertex_client_uses_adc_bearer_token_and_regional_endpoint(monkeypatch):
     def urlopen(request, timeout):
         captured["url"] = request.full_url
         captured["authorization"] = request.headers["Authorization"]
+        captured["body"] = json.loads(request.data)
         captured["timeout"] = timeout
         return Response()
 
@@ -215,6 +230,12 @@ def test_vertex_client_uses_adc_bearer_token_and_regional_endpoint(monkeypatch):
     )
     assert captured["url"].startswith("https://us-central1-aiplatform.googleapis.com/")
     assert captured["authorization"] == "Bearer adc-token"
+    response_schema = captured["body"]["generationConfig"]["responseJsonSchema"]
+    assert "minLength" not in json.dumps(response_schema)
+    assert "maxLength" not in json.dumps(response_schema)
+    assert "const" not in json.dumps(response_schema)
+    assert "title" not in json.dumps(response_schema)
+    assert "additionalProperties" not in json.dumps(response_schema)
     assert result.model == "gemini-flash-lite"
 
 

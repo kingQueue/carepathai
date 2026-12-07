@@ -9,6 +9,8 @@ from carepath.security.audit import record_audit
 from carepath.workflows.graph import (
     get_workflow_graph,
     initial_workflow_state,
+    validate_clarification_submission,
+    validate_policy_conflict_submission,
     validate_review_value,
 )
 from carepath.workflows.schemas import ModelUsage, WorkflowResponse
@@ -31,7 +33,11 @@ def _project_graph_result(run: WorkflowRun, result: dict) -> WorkflowRun:
 
     run.patient_id = state.get("patient_id", run.patient_id)
     run.request_text = state.get("request", run.request_text)
-    run.state_json = state
+    # Final human answers are persisted only inside the encrypted document record.
+    sensitive_transient_fields = {"clarification_responses", "policy_conflict_resolutions"}
+    run.state_json = {
+        key: value for key, value in state.items() if key not in sensitive_transient_fields
+    }
     run.checkpoint_json = checkpoint
     run.current_role = checkpoint.get("role", state.get("current_role", ""))
     run.current_model = checkpoint.get("model", state.get("current_model", ""))
@@ -108,7 +114,16 @@ def _resume_workflow(*, run, edited_value, action, confirm_write):
         if locked.status != WorkflowRun.Status.WAITING:
             raise ValueError(f"Workflow cannot resume from status '{locked.status}'.")
         checkpoint = locked.checkpoint_json.get("checkpoint", "")
-        validated = validate_review_value(checkpoint, edited_value)
+        if checkpoint == "discharge_questions":
+            validated = validate_clarification_submission(
+                locked.state_json.get("discharge_questionnaire", {}), edited_value
+            )
+        elif checkpoint == "policy_conflicts":
+            validated = validate_policy_conflict_submission(
+                locked.state_json.get("policy_conflicts", []), edited_value
+            )
+        else:
+            validated = validate_review_value(checkpoint, edited_value)
         if checkpoint == "patient_id" and validated != locked.patient_id:
             record_audit(
                 event_type="workflow.patient_id_mutation",
@@ -121,16 +136,23 @@ def _resume_workflow(*, run, edited_value, action, confirm_write):
             raise ValueError(
                 "Patient ID is immutable. Start a new authorized workflow to switch patients."
             )
-        if checkpoint == "final_plan" and not confirm_write:
+        confirmed_write_checkpoints = {
+            "discharge_questions",
+            "policy_conflicts",
+            "best_practice_proposal",
+        }
+        if checkpoint in confirmed_write_checkpoints and not confirm_write:
             record_audit(
                 event_type="workflow.write_confirmation",
                 actor_id=locked.actor_id,
                 patient_id=locked.patient_id,
                 outcome="denied",
                 trace_id=str(locked.id),
-                reason="Explicit final-write confirmation was absent.",
+                reason=f"Explicit write confirmation was absent for {checkpoint}.",
             )
-            raise ValueError("Explicit confirmation is required before saving the draft plan.")
+            raise ValueError(
+                "Explicit confirmation is required before storing this human-reviewed decision."
+            )
         locked.status = WorkflowRun.Status.RUNNING
         locked.save(update_fields=["status", "updated_at"])
 
@@ -188,4 +210,5 @@ def serialize_workflow(run: WorkflowRun) -> dict:
             }
             for event in audit_events
         ],
+        document=run.state_json.get("discharge_document"),
     ).model_dump(mode="json")

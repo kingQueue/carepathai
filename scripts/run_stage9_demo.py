@@ -14,6 +14,7 @@ import django  # noqa: E402
 
 django.setup()
 
+from carepath.fhir.synthea import DEMO_PATIENT_ID  # noqa: E402
 from carepath.mcp.client import CarePathMCPClient  # noqa: E402
 from carepath.tools.schemas import ToolContext  # noqa: E402
 
@@ -27,11 +28,11 @@ def main() -> None:
     client = CarePathMCPClient()
     discovery = client.discover(context)
     calls = [
-        client.call("get_patient_summary", {"patient_id": "synthetic-001"}, context),
+        client.call("get_patient_summary", {"patient_id": DEMO_PATIENT_ID}, context),
         client.call(
-            "check_medication_allergies", {"patient_id": "synthetic-001"}, context
+            "check_medication_allergies", {"patient_id": DEMO_PATIENT_ID}, context
         ),
-        client.call("list_required_followups", {"patient_id": "synthetic-001"}, context),
+        client.call("list_required_followups", {"patient_id": DEMO_PATIENT_ID}, context),
         client.call(
             "find_available_appointments",
             {

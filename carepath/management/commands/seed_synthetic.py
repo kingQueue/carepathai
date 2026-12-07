@@ -1,62 +1,39 @@
-from django.core.management.base import BaseCommand
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+from django.db.models import ProtectedError
 
-from carepath.fhir.converter import FHIRConverter
 from carepath.fhir.importer import import_domain_patient
-from carepath.fhir.synthetic_data import generate_synthetic_cohort_fhir
-from carepath.fhir.validator import FHIRValidator
-from carepath.models import Appointment, Medication, Observation, Patient
+from carepath.fhir.synthea import DATA_FILENAME, load_patients
+from carepath.models import Patient
 
 
 class Command(BaseCommand):
-    help = "Seed 50 synthetic FHIR-shaped patients via Anti-Corruption Layer into domain models."
+    help = "Seed demo patients from the bundled Synthea FHIR R4 NDJSON export."
 
     def add_arguments(self, parser):
         parser.add_argument(
             "--clean",
             action="store_true",
-            help="Delete existing synthetic patients before seeding.",
+            help="Delete synthetic patients outside the bundled cohort before seeding.",
         )
 
     def handle(self, *args, **options):
-        if options.get("clean"):
-            self.stdout.write("Cleaning existing synthetic patients...")
-            Patient.objects.filter(is_synthetic=True).delete()
-
-        bundles = generate_synthetic_cohort_fhir()
-        validator = FHIRValidator()
-        converter = FHIRConverter()
-
-        total_ingested = 0
-        edge_cases = []
-
-        for bundle in bundles:
-            # 1. Structural validation
-            validator.validate_or_raise(bundle)
-
-            # 2. Convert external FHIR bundle into internal domain patient(s)
-            domain_patients = converter.convert_bundle(bundle)
-
-            # 3. Persist internal domain patient(s)
-            for dp in domain_patients:
-                patient = import_domain_patient(dp)
-                total_ingested += 1
-                edge_tag = dp.metadata.get("https://carepath.ai/fhir/edge-case")
-                if edge_tag:
-                    edge_cases.append((patient.id, edge_tag))
-
-        patient_count = Patient.objects.filter(is_synthetic=True).count()
-        med_count = Medication.objects.filter(patient__is_synthetic=True).count()
-        app_count = Appointment.objects.filter(patient__is_synthetic=True).count()
-        obs_count = Observation.objects.filter(patient__is_synthetic=True).count()
-
-        self.stdout.write(
-            self.style.SUCCESS(f"Successfully ingested {total_ingested} synthetic FHIR patients.")
-        )
-        self.stdout.write(
-            f"Database totals: {patient_count} patients, {med_count} medications, "
-            f"{app_count} appointments, {obs_count} observations."
-        )
-
-        self.stdout.write(self.style.WARNING("\nDeliberate Edge Cases Initialized:"))
-        for pid, tag in edge_cases:
-            self.stdout.write(f"  * {pid} -> {tag}")
+        try:
+            patients = load_patients(settings.BASE_DIR / "data" / DATA_FILENAME)
+        except (OSError, ValueError) as exc:
+            raise CommandError(f"Cannot load Synthea cohort: {exc}") from exc
+        ids = [patient.id for patient in patients]
+        try:
+            with transaction.atomic():
+                if Patient.objects.filter(pk__in=ids, is_synthetic=False).exists():
+                    raise CommandError("A Synthea ID matches a patient marked as non-synthetic")
+                if options["clean"]:
+                    Patient.objects.filter(is_synthetic=True).exclude(pk__in=ids).delete()
+                for patient in patients:
+                    import_domain_patient(patient)
+        except ProtectedError as exc:
+            raise CommandError(
+                "Existing records refer to older synthetic patients. Run without --clean."
+            ) from exc
+        self.stdout.write(self.style.SUCCESS(f"Seeded {len(patients)} Synthea patients."))

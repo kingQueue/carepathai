@@ -1,13 +1,19 @@
 "use strict";
 
-const nextRole = {patient_id:"Validate patient scope",request:"Coordinator planning",coordinator_plan:"Evidence research",evidence_research:"Care operations",operations_plan:"Safety review",safety_review:"Final coordination",final_plan:"Save confirmed draft"};
+const nextRole = {patient_id:"Validate patient scope",request:"Coordinator planning",coordinator_plan:"Evidence research",evidence_research:"Care operations",operations_plan:"Check evidence and policy conflicts",policy_conflicts:"Generate a best practice or continue",best_practice_proposal:"Store approved FHIR best practice",safety_review:"Identify unresolved questions",discharge_questions:"Generate protected discharge document"};
 const byId = (id) => document.getElementById(id);
 let workflowId = new URLSearchParams(window.location.search).get("id");
 let authorization = "";
+let currentCheckpoint = "";
 
 function showLoading(checkpoint) { byId("loading-role").textContent = nextRole[checkpoint] || "Loading workflow"; byId("loading").classList.add("visible"); }
 function hideLoading() { byId("loading").classList.remove("visible"); }
-function errorText(error) { return JSON.stringify(error,null,2); }
+function errorText(error) {
+  if (error?.userMessage) return error.userMessage;
+  if (typeof error?.error?.detail === "string") return error.error.detail;
+  if (typeof error?.error?.message === "string") return error.error.message;
+  return "The request could not be completed. Review the highlighted information and try again.";
+}
 
 function renderHistory(items=[]) {
   const root=byId("history"); root.replaceChildren();
@@ -37,6 +43,109 @@ function renderMcp(discovery,calls=[]) {
   }
 }
 
+function renderQuestions(checkpoint) {
+  const root=byId("questionnaire"); root.replaceChildren();
+  const questions=checkpoint.questions || [];
+  if (!questions.length) {
+    const note=document.createElement("p"); note.className="notice"; note.textContent="No material discharge questions remain unanswered. Continue to generate the document."; root.appendChild(note);
+  }
+  for (const question of questions) {
+    const card=document.createElement("fieldset"); card.className="question-card"; card.dataset.questionId=question.question_id;
+    const legend=document.createElement("legend"); legend.textContent=question.label; card.appendChild(legend);
+    const prompt=document.createElement("p"); prompt.className="question-text"; prompt.textContent=question.question; card.appendChild(prompt);
+    const why=document.createElement("p"); why.className="field-help"; why.textContent=`Why this matters: ${question.why_needed}`; card.appendChild(why);
+    const label=document.createElement("label"); label.textContent="Answer"; label.htmlFor=`answer-${question.question_id}`; card.appendChild(label);
+    const answer=document.createElement("textarea"); answer.id=label.htmlFor; answer.className="question-answer"; answer.maxLength=2000; answer.placeholder=question.answer_hint || "Enter the confirmed information"; card.appendChild(answer);
+    const itemError=document.createElement("p"); itemError.className="question-error"; itemError.id=`error-${question.question_id}`; itemError.setAttribute("role","alert"); itemError.hidden=true; card.appendChild(itemError); answer.setAttribute("aria-describedby",itemError.id);
+    const omitLabel=document.createElement("label"); omitLabel.className="omit-row";
+    const clearError=()=>{ card.classList.remove("has-error"); answer.removeAttribute("aria-invalid"); itemError.hidden=true; itemError.textContent=""; };
+    answer.addEventListener("input",clearError);
+    const omit=document.createElement("input"); omit.type="checkbox"; omit.className="question-omit"; omit.addEventListener("change",()=>{ answer.disabled=omit.checked; if (omit.checked) answer.value=""; clearError(); });
+    omitLabel.append(omit,document.createTextNode(" Omit this item from the discharge document")); card.appendChild(omitLabel);
+    root.appendChild(card);
+  }
+}
+
+function collectQuestionResponses() {
+  const responses=[];
+  const missing=[];
+  for (const card of byId("questionnaire").querySelectorAll(".question-card")) {
+    const answer=card.querySelector(".question-answer"); const omit=card.querySelector(".question-omit"); const itemError=card.querySelector(".question-error"); const value=answer.value.trim();
+    card.classList.remove("has-error"); answer.removeAttribute("aria-invalid"); itemError.hidden=true; itemError.textContent="";
+    if (!value && !omit.checked) {
+      card.classList.add("has-error"); answer.setAttribute("aria-invalid","true"); itemError.textContent="Enter an answer or select ‘Omit this item’ to continue."; itemError.hidden=false; missing.push(answer);
+    }
+    responses.push({question_id:card.dataset.questionId,answer:value,omit:omit.checked});
+  }
+  if (missing.length) { missing[0].focus(); throw {userMessage:`Complete or explicitly omit ${missing.length} remaining ${missing.length === 1 ? "item" : "items"} before generating the discharge document.`}; }
+  return JSON.stringify({responses});
+}
+
+function renderPolicyConflicts(checkpoint) {
+  const root=byId("policy-conflicts"); root.replaceChildren();
+  const report=checkpoint.evidence_sufficiency || {};
+  const coverage=document.createElement("div"); coverage.className="evidence-summary";
+  const covered=(report.checks || []).filter((item)=>item.present).length;
+  coverage.textContent=`Evidence gate: ${covered} of ${(report.checks || []).length} required categories verified.`; root.appendChild(coverage);
+  for (const conflict of checkpoint.conflicts || []) {
+    const card=document.createElement("fieldset"); card.className="conflict-card"; card.dataset.conflictId=conflict.conflict_id;
+    const legend=document.createElement("legend"); legend.textContent=conflict.label; card.appendChild(legend);
+    const explanation=document.createElement("p"); explanation.className="question-text"; explanation.textContent=conflict.explanation; card.appendChild(explanation);
+    if (conflict.prior_case_recommendation) {
+      const prior=document.createElement("div"); prior.className="prior-case-note"; prior.textContent=conflict.prior_case_recommendation.note; card.appendChild(prior);
+    }
+    for (const option of conflict.options) {
+      const label=document.createElement("label"); label.className="policy-option";
+      const radio=document.createElement("input"); radio.type="radio"; radio.name=`conflict-${conflict.conflict_id}`; radio.value=option.citation_key; radio.dataset.kind="policy";
+      if (conflict.prior_case_recommendation?.selection_type === "policy" && conflict.prior_case_recommendation.selected_citation === option.citation_key) radio.checked=true;
+      const text=document.createElement("span"); const title=document.createElement("strong"); title.textContent=`${option.document_title} — ${option.section_title}`;
+      const citation=document.createElement("small"); citation.textContent=option.citation_key; const directive=document.createElement("span"); directive.textContent=option.directive;
+      text.append(title,citation,directive); label.append(radio,text); card.appendChild(label);
+    }
+    for (const bestPractice of conflict.best_practices || []) {
+      const label=document.createElement("label"); label.className="policy-option best-practice-option";
+      const radio=document.createElement("input"); radio.type="radio"; radio.name=`conflict-${conflict.conflict_id}`; radio.value=bestPractice.best_practice_id; radio.dataset.kind="best_practice";
+      const text=document.createElement("span"); const title=document.createElement("strong"); title.textContent=`Best practice: ${bestPractice.title}`;
+      const identity=document.createElement("small"); identity.textContent=`${bestPractice.best_practice_id} · ${bestPractice.match_reason}`;
+      const recommendation=document.createElement("span"); recommendation.textContent=bestPractice.recommendation;
+      const disclosure=document.createElement("small"); disclosure.textContent="Administrator approved · Generated from a prior corrected conflict · Human confirmation still required";
+      text.append(title,identity,recommendation,disclosure); label.append(radio,text); card.appendChild(label);
+    }
+    const customLabel=document.createElement("label"); customLabel.className="policy-option custom-policy-option";
+    const customRadio=document.createElement("input"); customRadio.type="radio"; customRadio.name=`conflict-${conflict.conflict_id}`; customRadio.value="custom"; customRadio.dataset.kind="custom";
+    const customWrap=document.createElement("span"); const customTitle=document.createElement("strong"); customTitle.textContent="Use approved custom direction";
+    const custom=document.createElement("textarea"); custom.className="conflict-custom"; custom.maxLength=2000; custom.placeholder="Example: We follow primary care referral for cases with these conditions.";
+    if (conflict.prior_case_recommendation?.selection_type === "custom") { customRadio.checked=true; custom.value=conflict.prior_case_recommendation.custom_response || ""; }
+    custom.addEventListener("focus",()=>{ customRadio.checked=true; }); customWrap.append(customTitle,custom); customLabel.append(customRadio,customWrap); card.appendChild(customLabel);
+    const itemError=document.createElement("p"); itemError.className="question-error"; itemError.setAttribute("role","alert"); itemError.hidden=true; card.appendChild(itemError);
+    card.addEventListener("input",()=>{ card.classList.remove("has-error"); itemError.hidden=true; itemError.textContent=""; }); root.appendChild(card);
+  }
+}
+
+function collectPolicyResolutions() {
+  const resolutions=[]; const missing=[];
+  for (const card of byId("policy-conflicts").querySelectorAll(".conflict-card")) {
+    const selected=card.querySelector("input[type=radio]:checked"); const custom=card.querySelector(".conflict-custom"); const itemError=card.querySelector(".question-error");
+    let message=""; if (!selected) message="Select a policy or enter approved custom direction."; else if (selected.dataset.kind === "custom" && !custom.value.trim()) message="Enter the approved custom direction.";
+    if (message) { card.classList.add("has-error"); itemError.textContent=message; itemError.hidden=false; missing.push(selected || custom); continue; }
+    resolutions.push({conflict_id:card.dataset.conflictId,selection_type:selected.dataset.kind,selected_citation:selected.dataset.kind === "policy" ? selected.value : "",selected_best_practice_id:selected.dataset.kind === "best_practice" ? selected.value : "",custom_response:selected.dataset.kind === "custom" ? custom.value.trim() : ""});
+  }
+  if (missing.length) { missing[0].focus(); throw {userMessage:"Resolve every potential policy conflict before continuing."}; }
+  return JSON.stringify({resolutions});
+}
+
+function renderEvidence(report) {
+  const card=byId("evidence-card"); const root=byId("evidence-checks"); root.replaceChildren();
+  if (!report?.checks?.length) { card.hidden=true; return; }
+  card.hidden=false;
+  for (const check of report.checks) {
+    const row=document.createElement("div"); row.className=`evidence-check ${check.present ? "evidence-present" : "evidence-missing"}`;
+    const status=document.createElement("strong"); status.textContent=check.present ? "Verified" : "Needs human input";
+    const label=document.createElement("span"); label.textContent=check.label; const source=document.createElement("small"); source.textContent=check.source;
+    row.append(status,label,source); root.appendChild(row);
+  }
+}
+
 function render(data) {
   hideLoading(); if (data.error) { byId("workflow-error").textContent=errorText(data.error); return; }
   byId("start-card").hidden=true; byId("security-card").hidden=false;
@@ -48,16 +157,27 @@ function render(data) {
   byId("security-audit").textContent=JSON.stringify(data.audit_events || [],null,2);
   renderHistory(data.token_usage_history || []);
   renderMcp(data.checkpoint?.mcp_discovery || data.state?.mcp_discovery,data.checkpoint?.mcp_call_history || data.state?.mcp_call_history || []);
-  if (data.status === "completed" || data.status === "error") { byId("workflow-card").hidden=true; byId("complete-card").hidden=false; byId("complete-output").textContent=JSON.stringify(data.state,null,2); return; }
+  renderEvidence(data.checkpoint?.evidence_sufficiency || data.state?.evidence_sufficiency);
+  if (data.status === "completed") {
+    byId("workflow-card").hidden=true; byId("complete-card").hidden=false;
+    const documentInfo=data.document || data.state?.discharge_document || {};
+    byId("omitted-count").textContent=String(documentInfo.omitted_item_count || 0);
+    byId("document-storage").textContent=documentInfo.storage_backend === "aes256gcm-database" ? `AES-256-GCM · key ${documentInfo.key_version || "versioned"}` : "Protected";
+    return;
+  }
+  if (data.status === "error") { byId("workflow-card").hidden=true; byId("complete-card").hidden=false; byId("download-button").hidden=true; byId("download-error").textContent="The workflow ended before a document was created."; return; }
   const checkpoint=data.checkpoint; byId("workflow-card").hidden=false;
+  currentCheckpoint=checkpoint.checkpoint;
   byId("checkpoint-title").textContent=`Review: ${checkpoint.checkpoint.replaceAll("_"," ")}`;
   byId("checkpoint-question").textContent=checkpoint.question; byId("role").textContent=checkpoint.role; byId("model").textContent=checkpoint.model;
   const usage=checkpoint.usage || {prompt_tokens:0,completion_tokens:0,total_tokens:0,context_window:1};
   byId("prompt-tokens").textContent=String(usage.prompt_tokens); byId("completion-tokens").textContent=String(usage.completion_tokens);
   const percent=Math.min(100,(usage.total_tokens / usage.context_window) * 100); byId("context-bar").style.width=`${percent}%`;
   byId("context-label").textContent=`${usage.total_tokens.toLocaleString()} / ${usage.context_window.toLocaleString()} context tokens (${percent.toFixed(2)}%)`;
-  byId("review-value").value=checkpoint.editable_value;
-  byId("continue-button").textContent=checkpoint.checkpoint === "final_plan" ? "Confirm and save draft" : "Continue workflow";
+  const isQuestions=checkpoint.value_type === "questions"; const isPolicyConflicts=checkpoint.value_type === "policy_conflicts";
+  byId("standard-review").hidden=isQuestions || isPolicyConflicts; byId("questionnaire").hidden=!isQuestions; byId("policy-conflicts").hidden=!isPolicyConflicts;
+  if (isQuestions) renderQuestions(checkpoint); else if (isPolicyConflicts) renderPolicyConflicts(checkpoint); else byId("review-value").value=checkpoint.editable_value;
+  byId("continue-button").textContent=isQuestions ? "Confirm and generate document" : isPolicyConflicts ? "Confirm policy direction" : checkpoint.checkpoint === "best_practice_proposal" ? "Approve and store best practice" : "Continue workflow";
   byId("workflow-error").textContent="";
 }
 
@@ -75,10 +195,21 @@ byId("start-button").addEventListener("click",async()=>{
 });
 
 byId("continue-button").addEventListener("click",async()=>{
-  const checkpoint=byId("checkpoint-title").textContent.replace("Review: ","").replaceAll(" ","_"); const button=byId("continue-button"); button.disabled=true; showLoading(checkpoint);
+  const checkpoint=currentCheckpoint; const button=byId("continue-button"); button.disabled=true; showLoading(checkpoint);
   try {
-    const data=await requestJson(`/api/v1/workflows/${workflowId}/resume`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:authorization},body:JSON.stringify({action:"continue",edited_value:byId("review-value").value,confirm_write:checkpoint === "final_plan"})}); render(data);
+    const editedValue=checkpoint === "discharge_questions" ? collectQuestionResponses() : checkpoint === "policy_conflicts" ? collectPolicyResolutions() : byId("review-value").value;
+    const data=await requestJson(`/api/v1/workflows/${workflowId}/resume`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:authorization},body:JSON.stringify({action:"continue",edited_value:editedValue,confirm_write:["discharge_questions","policy_conflicts","best_practice_proposal"].includes(checkpoint)})}); render(data);
   } catch (error) { hideLoading(); byId("workflow-error").textContent=errorText(error); } finally { button.disabled=false; }
+});
+
+byId("download-button").addEventListener("click",async()=>{
+  byId("download-error").textContent="";
+  try {
+    const response=await fetch(`/api/v1/workflows/${workflowId}/document`,{headers:{Authorization:authorization}});
+    if (!response.ok) throw await response.json().catch(()=>({error:{code:"download_failed"}}));
+    const blob=await response.blob(); const url=URL.createObjectURL(blob); const link=document.createElement("a");
+    link.href=url; link.download=`carepath-discharge-${workflowId}.pdf`; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  } catch (error) { byId("download-error").textContent=errorText(error); }
 });
 
 if (workflowId) { byId("start-title").textContent="Resume a care plan"; byId("new-workflow-fields").hidden=true; byId("start-button").textContent="Load workflow"; }

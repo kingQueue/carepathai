@@ -39,9 +39,46 @@ python manage.py seed_synthetic
 python manage.py runserver
 ```
 
+### Synthea demo cohort
+
+The default seeder reads [data/synthea_fhir_patients.ndjson](data/synthea_fhir_patients.ndjson).
+The file contains one FHIR R4 resource per line for 50 living synthetic patients from Massachusetts.
+It combines the Synthea bulk export's patient, condition, allergy, medication, observation, and encounter
+files. CarePath imports the records it models. Encounter resources stay in the export for FHIR references.
+The old JSON fixture remains available for legacy examples.
+
+The cohort uses Synthea population and clinician seeds of 20261204, a reference date of 2026-12-04,
+and one year of export history. Generate it with Java 17 and the
+[official Synthea binary](https://github.com/synthetichealth/synthea/wiki/Basic-Setup-and-Running).
+
+```powershell
+java '-Dfile.encoding=UTF-8' -Xmx4g -jar synthea-with-dependencies.jar -s 20261204 -cs 20261204 -r 20261204 -p 50 Massachusetts --exporter.years_of_history 1 --exporter.fhir.bulk_data true --exporter.fhir.included_resources Patient,Condition,AllergyIntolerance,MedicationRequest,Observation,Appointment --exporter.hospital.fhir.export false --exporter.practitioner.fhir.export false --generate.only_alive_patients true
+```
+
+Combine the resource-type NDJSON files from a fresh export, starting with Patient, and keep each JSON
+resource on its own line. The recommended format follows
+[Google Cloud's FHIR RESOURCE import guidance](https://docs.cloud.google.com/healthcare-api/docs/how-tos/fhir-import-export).
+Use the included cohort to preserve the bundled demo patient ID. The seeder can be rerun without creating
+duplicate patients. Its optional --clean flag removes older synthetic patients outside the cohort and
+rolls back if a protected record references one.
+
+
 Start the standalone MCP repository first on port 8001, then open
 `http://127.0.0.1:8000/workflow`. Paste the clinician bearer token from your ignored local `.env`;
 the browser keeps it only in memory and never writes it to storage.
+
+For a production-shaped local run, the helper below starts the separate MCP service, verifies it is
+healthy, and runs Django locally while all workflow roles use Vertex Gemini and the configured GCP
+FHIR and policy sources:
+
+```powershell
+gcloud auth application-default login
+.\scripts\start-local-cloud.ps1
+```
+
+Stopping the script also stops the child MCP process. If Django is started by itself, the workflow
+will report `mcp_unavailable` at the care-operations step because patient tools intentionally live in
+the separate service.
 
 ## Synthetic FHIR Ingestion & Anti-Corruption Layer
 
@@ -174,7 +211,7 @@ Open the browser workflow at:
 http://127.0.0.1:8000/workflow
 ```
 
-The workflow uses the same local `gemma4:31b` model for five isolated logical roles (this should be changed based on context consumption and task complexity, check the context window % use in the UI when running with your data to find a happy middle, for this case even gemma4:31b is much larger than needed):
+The workflow uses the same local `gemma4:31b` model for five isolated logical roles (this should be changed based on context consumption and task complexity, check the context window % use in the UI when running with your data to find a happy middle, for this case even gemma4:31b is larger than needed, but I may expand the context needs):
 
 1. Coordinator
 2. Evidence researcher
@@ -277,4 +314,126 @@ Run the evaluation cost gate locally with:
 The deployment is split into a scale-to-zero portfolio pass and a production-shaped reference
 pass. Both are Terraform-managed; architecture details stay in repository documentation rather
 than being exposed as public runtime endpoints.
+
+## Final discharge-document stage
+
+The final human checkpoint no longer exposes a raw plan JSON editor. The clarification role emits
+only material questions that remain unanswered after the approved evidence, patient tools, and
+safety review have been considered. In the browser, a clinician can answer each question or mark
+it as omitted. The server requires one exact disposition for every issued question and rejects
+missing, duplicate, or unknown question IDs.
+
+After explicit confirmation, a separate `discharge_document_writer` role creates the structured
+document draft. Application code—not the model—joins the human answers and omitted items back to
+their server-issued questions. The resulting JSON is encrypted with AES-256-GCM before database
+persistence; only ciphertext, a nonce, an integrity digest, key version, and non-sensitive
+metadata are stored in the `DischargeDocument` record. Authorized downloads decrypt in memory and
+render a PDF with `Cache-Control: no-store`.
+
+For local development, `DEBUG=true` derives a disposable encryption key from the local Django
+secret. To exercise production-style configuration, generate a 32-byte key, base64 encode it, and
+set `DISCHARGE_DOCUMENT_KEK_B64` plus a version label in
+`DISCHARGE_DOCUMENT_KEY_VERSION`. Never commit the key. A production deployment must source the
+versioned key from Secret Manager/KMS, use a BAA-covered managed database, enforce least-privilege
+IAM, auditing, backup, retention, and incident-response controls. Encryption is HIPAA-aligned; no
+single library or storage technology is independently “HIPAA approved.” Local SQLite is for
+synthetic development data only.
+
+The protected download endpoint is:
+
+```text
+GET /api/v1/workflows/{workflow_id}/document
+Authorization: Bearer <authorized token>
+```
+
+Run the final-stage tests locally without Docker or cloud deployment:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\pytest.exe tests\test_discharge_documents.py tests\test_workflow.py -q
+```
+
+### Evidence gate and policy decision feedback
+
+Before safety review or document drafting, deterministic code verifies five evidence categories:
+patient summary, medication list, allergy check, follow-up status, and policy evidence. Missing
+categories become explicit answer-or-omit questions; Gemini cannot declare its own evidence
+sufficient.
+
+Retrieved follow-up policies are also checked for different destinations and non-overlapping time
+windows. A potential conflict pauses LangGraph and displays every policy passage. The reviewer
+must select one displayed policy or enter custom approved direction. The final encrypted document
+and PDF preserve both policies and the human resolution.
+
+When an administrator enters custom direction, Gemini drafts a de-identified reusable best
+practice and LangGraph pauses again for explicit review and editing. After approval, the private
+MCP service writes it as a tagged FHIR R4 `PlanDefinition` using an idempotency key. A later
+matching conflict still displays both source policies, plus the prior best practice as an optional
+selection; the administrator can select it or enter a new custom decision. The model never writes
+FHIR directly, and deterministic validation rejects patient identifiers and contact information
+before the write boundary.
+
+FHIR has no folder primitive. In production, `BEST_PRACTICE_FHIR_STORE_RESOURCE` points at the
+dedicated `best-practices` FHIR store, which is the physical security boundary. Terraform grants
+the MCP identity read-only access to the patient store and `fhirResourceEditor` only on that
+best-practice store. If the variable is omitted for local compatibility, the adapter uses the
+configured patient store, but cloud writes remain denied by the read-only patient-store IAM role.
+
+Human decisions are not used for silent online model training. They are encrypted as auditable
+case examples. Searchable condition values are stored only as keyed fingerprints, while the
+patient context and response remain inside AES-256-GCM ciphertext. Only administrator-approved
+examples can guide a future similar case; clinician resolutions apply to the current case only.
+When an approved prior example is retrieved, the UI pre-fills—but never locks—the recommendation,
+Gemini receives the confirmed result as context, and the final document states that a similar
+prior case informed the draft. A reviewer can change it, creating the next feedback-loop example.
+
+Relevant code:
+
+```text
+carepath/workflows/governance.py       deterministic gate, conflict detection, retrieval
+carepath/workflows/graph.py            LangGraph conflict checkpoint and routing
+carepath/models.py                     encrypted PolicyDecisionFeedback record
+carepath/static/carepath/workflow.js   human-readable selection and custom-response UI
+```
+
+## Google Cloud clinical and policy data
+
+Cloud mode keeps the public CarePath API and private patient-data boundary separate:
+
+```text
+CarePath API ── private IAM-authenticated MCP call ──> Healthcare Operations MCP
+     │                                                   │
+     │                                                   └─ exact patient-scoped FHIR reads
+     └─ bounded, scanned policy reads                       from Cloud Healthcare API
+        from a private Cloud Storage prefix
+```
+
+The current resources are:
+
+```text
+FHIR store: projects/carepathai-516523/locations/us-central1/datasets/
+            carepath_ai_datastore/fhirStores/carepath_ai
+Policy bucket: gs://carepath_ai_policy_bucket/policies/
+```
+
+For local testing, authenticate with Application Default Credentials and set:
+
+```powershell
+gcloud auth application-default login
+$env:POLICY_SOURCE_BACKEND = "gcs"
+$env:SOURCE_DOCUMENT_BUCKET = "carepath_ai_policy_bucket"
+$env:POLICY_DOCUMENT_PREFIX = "policies/"
+```
+
+The standalone MCP repository uses `PATIENT_DATA_BACKEND=gcp_fhir`; see its `.env.example`.
+Cloud Run uses its attached service identities automatically. Terraform grants the CarePath API
+`roles/storage.objectViewer` only on the policy bucket and grants the MCP identity
+`roles/healthcare.fhirResourceReader` only on the patient FHIR store. When configured, the MCP
+identity receives `roles/healthcare.fhirResourceEditor` only on the separate best-practice store.
+No service-account JSON keys are stored in either repository.
+
+Every downloaded Markdown policy is restricted by object count and byte limits, pinned to the
+listed object generation during download, and passed through the prompt-injection scanner before
+it enters the in-memory BM25 index. The index refreshes on a bounded TTL; patient records are not
+written to the CarePath database or a local cache by the cloud adapter.
 

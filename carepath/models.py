@@ -113,6 +113,57 @@ class WorkflowRun(models.Model):
         ordering = ["-created_at"]
 
 
+class DischargeDocument(models.Model):
+    """Encrypted final document JSON; plaintext is never stored in a model field."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workflow = models.OneToOneField(
+        WorkflowRun, related_name="discharge_document", on_delete=models.PROTECT
+    )
+    patient_id = models.CharField(max_length=64, db_index=True)
+    ciphertext = models.BinaryField()
+    nonce = models.BinaryField(max_length=12)
+    payload_sha256 = models.CharField(max_length=64)
+    key_version = models.CharField(max_length=40, default="local-v1")
+    schema_version = models.CharField(max_length=20, default="1.0")
+    storage_backend = models.CharField(max_length=50, default="aes256gcm-database")
+    omitted_item_count = models.PositiveIntegerField(default=0)
+    created_by = models.CharField(max_length=150)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class PolicyDecisionFeedback(models.Model):
+    """Encrypted human resolution used as an auditable similar-case example."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workflow = models.ForeignKey(
+        WorkflowRun, related_name="policy_decision_feedback", on_delete=models.PROTECT
+    )
+    conflict_id = models.CharField(max_length=64)
+    topic = models.CharField(max_length=100, db_index=True)
+    condition_fingerprints = models.JSONField(default=list)
+    policy_citations = models.JSONField(default=list)
+    ciphertext = models.BinaryField()
+    nonce = models.BinaryField(max_length=12)
+    payload_sha256 = models.CharField(max_length=64)
+    key_version = models.CharField(max_length=40, default="local-v1")
+    created_by = models.CharField(max_length=150)
+    approved_for_reuse = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["workflow", "conflict_id"],
+                name="unique_workflow_policy_conflict_feedback",
+            )
+        ]
+
+
 class AuditEvent(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     event_type = models.CharField(max_length=100)

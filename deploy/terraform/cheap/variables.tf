@@ -21,3 +21,22 @@ variable "monthly_budget_usd" {
   type    = number
   default = 10
 }
+variable "policy_bucket_name" {
+  type        = string
+  default     = ""
+  description = "Existing private GCS bucket containing policy Markdown."
+}
+variable "policy_document_prefix" {
+  type    = string
+  default = "policies/"
+}
+variable "fhir_store_resource" {
+  type        = string
+  default     = ""
+  description = "Cloud Healthcare FHIR store resource name; blank keeps MCP synthetic fixtures."
+}
+variable "best_practice_fhir_store_resource" {
+  type        = string
+  default     = ""
+  description = "Dedicated FHIR store for administrator-approved PlanDefinition resources."
+}

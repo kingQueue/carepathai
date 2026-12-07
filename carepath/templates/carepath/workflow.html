@@ -23,7 +23,7 @@
     <p class="field-help">Held in this page only; it is not saved to browser storage.</p>
     <div id="new-workflow-fields">
       <label for="patient-id">Synthetic patient ID</label>
-      <input id="patient-id" value="synthetic-001" maxlength="64" autocomplete="off" spellcheck="false">
+      <input id="patient-id" value="{{ demo_patient_id }}" maxlength="64" autocomplete="off" spellcheck="false">
       <label for="request">Request</label>
       <textarea id="request" maxlength="2000">Create a grounded discharge-plan draft using local policies, check medication allergies, and identify missing follow-up appointments.</textarea>
     </div>
@@ -52,9 +52,16 @@
     </div>
     <div class="usage-track" aria-hidden="true"><div id="context-bar"></div></div>
     <div id="context-label" class="muted token-caption"></div>
-    <label for="review-value">Review and edit before continuing</label><textarea id="review-value"></textarea>
+    <div id="standard-review"><label for="review-value">Review and edit before continuing</label><textarea id="review-value"></textarea></div>
+    <div id="policy-conflicts" class="policy-conflicts" hidden aria-live="polite"></div>
+    <div id="questionnaire" class="questionnaire" hidden aria-live="polite"></div>
     <button id="continue-button" class="primary-button" type="button">Continue workflow</button>
     <p id="workflow-error" class="error" role="alert"></p>
+  </section>
+  <section id="evidence-card" class="panel" hidden>
+    <div class="eyebrow">Deterministic gate</div><h2>Evidence sufficiency</h2>
+    <p class="muted">Required categories are checked in code before document drafting.</p>
+    <div id="evidence-checks" class="evidence-checks"></div>
   </section>
   <section id="history-card" class="panel" hidden><div class="eyebrow">Model activity</div><h2>Context usage by role</h2><div id="history" class="history"></div></section>
   <section id="mcp-card" class="panel" hidden>
@@ -68,7 +75,16 @@
     <p class="muted">Server-confirmed traces, latency, and reconnect behavior.</p><div id="mcp-history"></div>
     <details><summary>Discovered typed tool schemas</summary><pre id="mcp-discovery"></pre></details>
   </section>
-  <section id="complete-card" class="panel" hidden><div class="eyebrow">Completed</div><h2>Draft ready for clinical review</h2><p class="muted">The final artifact remains a review-required draft.</p><pre id="complete-output"></pre></section>
+  <section id="complete-card" class="panel" hidden>
+    <div class="eyebrow">Completed</div><h2>Discharge document ready for clinical review</h2>
+    <p class="muted">The encrypted artifact remains review-required and is decrypted only for an authorized download.</p>
+    <div class="metric-grid">
+      <div class="metric"><small>Omitted items</small><strong id="omitted-count">0</strong></div>
+      <div class="metric"><small>Protected storage</small><strong id="document-storage">Pending</strong></div>
+    </div>
+    <button id="download-button" class="primary-button" type="button">Download discharge PDF</button>
+    <p id="download-error" class="error" role="alert"></p>
+  </section>
 </main>
 <div id="loading" class="loading-layer" role="status" aria-live="polite"><div class="loading-panel"><div class="spinner" aria-hidden="true"></div><h2 id="loading-role">Working…</h2><p class="muted">This step may take a moment. Do not submit twice.</p></div></div>
 <script src="{% static 'carepath/workflow.js' %}" defer></script>

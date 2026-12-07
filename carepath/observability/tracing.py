@@ -3,7 +3,7 @@ from __future__ import annotations
 import time
 import uuid
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -81,6 +81,14 @@ class SpanHandle:
         self.metadata.update(values)
 
 
+@dataclass
+class _NoopLangSmithRun:
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    def end(self, outputs=None) -> None:
+        return None
+
+
 def _create_local_span(*, span_id, parent_id, name, run_type, started_at, metadata):
     try:
         from carepath.models import ObservabilitySpan
@@ -131,13 +139,19 @@ def span(
         **redact_sensitive(handle.metadata),
     }
     try:
-        client = get_langsmith_client()
-        with tracing_context(
-            enabled=langsmith_enabled(),
-            project_name=settings.LANGSMITH_PROJECT,
-            client=client,
-        ):
-            with trace(
+        enabled = langsmith_enabled()
+        client = get_langsmith_client() if enabled else None
+        trace_context = (
+            tracing_context(
+                enabled=True,
+                project_name=settings.LANGSMITH_PROJECT,
+                client=client,
+            )
+            if enabled
+            else nullcontext()
+        )
+        run_context = (
+            trace(
                 name,
                 run_type=run_type,
                 project_name=settings.LANGSMITH_PROJECT,
@@ -149,7 +163,12 @@ def span(
                 tags=["carepath", f"step:{name}"],
                 run_id=span_id,
                 client=client,
-            ) as langsmith_run:
+            )
+            if enabled
+            else nullcontext(_NoopLangSmithRun(metadata=langsmith_metadata))
+        )
+        with trace_context:
+            with run_context as langsmith_run:
                 if delay_step == name:
                     time.sleep(max(settings.OBSERVABILITY_INJECT_DELAY_SECONDS, 0))
                 try:

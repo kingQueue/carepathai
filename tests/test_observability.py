@@ -124,6 +124,7 @@ def test_langsmith_span_contains_correlation_metadata(monkeypatch):
         yield FakeRun(kwargs["metadata"])
 
     monkeypatch.setattr("carepath.observability.tracing.trace", fake_trace)
+    monkeypatch.setattr("carepath.observability.tracing.get_langsmith_client", lambda: None)
     correlation_id = uuid.uuid4()
     with override_settings(LANGSMITH_TRACING=True, LANGSMITH_API_KEY="test-key"):
         with correlation_context(correlation_id):

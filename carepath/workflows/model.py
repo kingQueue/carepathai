@@ -15,6 +15,53 @@ from carepath.workflows.schemas import ModelUsage, RoleCallResult
 
 OutputT = TypeVar("OutputT", bound=BaseModel)
 
+_GOOGLE_JSON_SCHEMA_KEYS = {
+    "$id",
+    "$defs",
+    "$ref",
+    "$anchor",
+    "type",
+    "format",
+    "description",
+    "enum",
+    "items",
+    "prefixItems",
+    "anyOf",
+    "oneOf",
+    "properties",
+    "required",
+    "propertyOrdering",
+}
+
+
+def google_response_json_schema(output_model: type[BaseModel]) -> dict:
+    """Return the documented Vertex/Gemini JSON Schema subset.
+
+    Pydantic emits validation keywords and presentation metadata that can make a
+    nested Vertex schema exceed Gemini's schema-complexity limit. Send only the
+    structural subset needed for generation; full validation still runs locally
+    against the original Pydantic model.
+    """
+
+    def normalize(value: object, *, mapping_container: bool = False) -> object:
+        if isinstance(value, list):
+            return [normalize(item) for item in value]
+        if not isinstance(value, dict):
+            return value
+        if mapping_container:
+            return {key: normalize(item) for key, item in value.items()}
+        normalized = {}
+        for key, item in value.items():
+            if key not in _GOOGLE_JSON_SCHEMA_KEYS:
+                continue
+            normalized[key] = normalize(
+                item,
+                mapping_container=key in {"properties", "$defs"},
+            )
+        return normalized
+
+    return normalize(output_model.model_json_schema())
+
 
 class WorkflowModelError(RuntimeError):
     pass
@@ -208,7 +255,7 @@ class GeminiRoleClient:
                     "temperature": 0,
                     "maxOutputTokens": 1800,
                     "responseMimeType": "application/json",
-                    "responseJsonSchema": output_model.model_json_schema(),
+                    "responseJsonSchema": google_response_json_schema(output_model),
                     "thinkingConfig": {"thinkingBudget": 0},
                 },
             }

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import re
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class StrictModel(BaseModel):
@@ -100,6 +101,108 @@ class FinalPlan(StrictModel):
     requires_human_review: Literal[True]
 
 
+class ClarificationQuestion(StrictModel):
+    question_id: str = Field(min_length=3, max_length=64, pattern=r"^[a-z0-9][a-z0-9_-]+$")
+    label: str = Field(min_length=3, max_length=100)
+    question: str = Field(min_length=10, max_length=500)
+    why_needed: str = Field(min_length=5, max_length=500)
+    answer_hint: str = Field(default="", max_length=300)
+
+    @field_validator("question_id", mode="before")
+    @classmethod
+    def normalize_question_id(cls, value):
+        normalized = "".join(
+            character if character.isalnum() or character == "_" else "-"
+            for character in str(value).strip().casefold()
+        )
+        return re.sub(r"-+", "-", normalized).strip("-")
+
+
+class DischargeQuestionnaire(StrictModel):
+    introduction: str = Field(min_length=10, max_length=500)
+    questions: list[ClarificationQuestion] = Field(max_length=12)
+
+
+class ClarificationResponse(StrictModel):
+    question_id: str = Field(min_length=3, max_length=64)
+    answer: str = Field(default="", max_length=2000)
+    omit: bool = False
+
+    @model_validator(mode="after")
+    def answered_or_omitted(self):
+        if self.omit and self.answer.strip():
+            raise ValueError("An omitted item cannot also contain an answer.")
+        if not self.omit and not self.answer.strip():
+            raise ValueError("Provide an answer or explicitly omit the item.")
+        return self
+
+
+class ClarificationSubmission(StrictModel):
+    responses: list[ClarificationResponse] = Field(max_length=12)
+
+
+class PolicyConflictResolution(StrictModel):
+    conflict_id: str = Field(min_length=8, max_length=64)
+    selection_type: Literal["policy", "best_practice", "custom"]
+    selected_citation: str = Field(default="", max_length=300)
+    selected_best_practice_id: str = Field(default="", max_length=64)
+    custom_response: str = Field(default="", max_length=2000)
+
+    @model_validator(mode="after")
+    def one_resolution(self):
+        if self.selection_type == "policy" and not self.selected_citation.strip():
+            raise ValueError("Select one of the listed policies.")
+        if self.selection_type == "custom" and not self.custom_response.strip():
+            raise ValueError("Enter the approved custom direction.")
+        if self.selection_type == "best_practice" and not self.selected_best_practice_id.strip():
+            raise ValueError("Select one of the displayed best practices.")
+        populated = sum(
+            bool(value.strip())
+            for value in (
+                self.selected_citation,
+                self.selected_best_practice_id,
+                self.custom_response,
+            )
+        )
+        if populated != 1:
+            raise ValueError("Choose exactly one policy, best practice, or custom direction.")
+        return self
+
+
+class PolicyConflictSubmission(StrictModel):
+    resolutions: list[PolicyConflictResolution] = Field(min_length=1, max_length=12)
+
+
+class BestPracticeDraft(StrictModel):
+    conflict_id: str = Field(min_length=8, max_length=64)
+    topic: str = Field(min_length=3, max_length=100)
+    title: str = Field(min_length=5, max_length=160)
+    summary: str = Field(min_length=10, max_length=2000)
+    recommendation: str = Field(min_length=10, max_length=3000)
+    rationale: str = Field(min_length=10, max_length=3000)
+    applicability_conditions: list[str] = Field(max_length=30)
+    citations: list[str] = Field(min_length=2, max_length=20)
+    requires_admin_review: Literal[True]
+
+
+class BestPracticeProposalSet(StrictModel):
+    proposals: list[BestPracticeDraft] = Field(min_length=1, max_length=12)
+
+
+class DocumentSection(StrictModel):
+    heading: str = Field(min_length=3, max_length=120)
+    body: str = Field(min_length=3, max_length=5000)
+
+
+class DischargeDocumentDraft(StrictModel):
+    title: str = Field(min_length=5, max_length=160)
+    summary: str = Field(min_length=10, max_length=5000)
+    sections: list[DocumentSection] = Field(min_length=1, max_length=20)
+    citations: list[str] = Field(default_factory=list, max_length=50)
+    decision_support_notes: list[str] = Field(default_factory=list, max_length=20)
+    requires_clinical_review: Literal[True]
+
+
 class RoleCallResult(StrictModel):
     role: str
     model: str
@@ -121,6 +224,7 @@ class WorkflowResponse(StrictModel):
     token_usage_history: list[dict]
     security: dict
     audit_events: list[dict]
+    document: dict | None = None
 
 
 class ReviewedJson(StrictModel):

@@ -5,6 +5,10 @@ monthly_budget_usd        = 25
 budget_notification_email = "you@example.com"
 container_image            = "us-central1-docker.pkg.dev/carepath-reference-unique-id/carepath/carepath-app:latest"
 mcp_container_image        = "us-central1-docker.pkg.dev/carepath-reference-unique-id/carepath/healthcare-ops-mcp:latest"
+policy_bucket_name         = "carepath_ai_policy_bucket"
+policy_document_prefix     = "policies/"
+fhir_store_resource        = "projects/carepathai-516523/locations/us-central1/datasets/carepath_ai_datastore/fhirStores/carepath_ai"
+best_practice_fhir_store_resource = "projects/carepathai-516523/locations/us-central1/datasets/carepath_ai_datastore/fhirStores/best-practices"
 
 # Leave false for a portfolio deployment. Enable only while demonstrating the durable architecture.
 enable_database = false

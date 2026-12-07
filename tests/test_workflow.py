@@ -1,17 +1,19 @@
 from __future__ import annotations
 
-from datetime import date, datetime
+import json
+from datetime import date
 
 import pytest
-from django.utils import timezone
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 from rest_framework.test import APIClient
 
+from carepath.documents.service import load_document_payload
+from carepath.mcp.client import MCPClientConnectionError
 from carepath.mcp.schemas import MCPCallOutcome, MCPCallTelemetry, MCPDiscoveryResult
 from carepath.models import (
     Appointment,
-    DischargePlan,
+    DischargeDocument,
     Medication,
     ObservabilitySpan,
     Patient,
@@ -23,14 +25,16 @@ from carepath.tools import (
     get_patient_summary,
     list_required_followups,
 )
+from carepath.tools.schemas import ToolCallResult, ToolFailure
 from carepath.workflows.graph import (
+    assert_best_practice_deidentified,
     build_workflow,
     final_grounding_errors,
     initial_workflow_state,
 )
 from carepath.workflows.model import OllamaRoleClient, WorkflowModelError
 from carepath.workflows.prompts import ROLE_PROMPTS
-from carepath.workflows.schemas import ModelUsage, RoleCallResult
+from carepath.workflows.schemas import ClarificationQuestion, ModelUsage, RoleCallResult
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -91,6 +95,21 @@ class FakeRoleClient:
                 "tool_failures": [],
                 "requires_human_review": True,
             },
+            "best_practice_writer": {
+                "proposals": [
+                    {
+                        "conflict_id": "conflict-12345678",
+                        "topic": "followup_routing_or_timing",
+                        "title": "Administrator-approved follow-up routing",
+                        "summary": "Use the reviewed routing approach for similar cases.",
+                        "recommendation": "Route follow-up through primary care.",
+                        "rationale": "The administrator resolved conflicting local guidance.",
+                        "applicability_conditions": ["heart failure"],
+                        "citations": sorted(allowed_citations or []),
+                        "requires_admin_review": True,
+                    }
+                ],
+            },
             "safety_reviewer": {
                 "safe_to_draft": True,
                 "concerns": ["This remains synthetic decision support."],
@@ -98,20 +117,32 @@ class FakeRoleClient:
                 "required_changes": ["Preserve the human-review requirement."],
                 "requires_human_review": True,
             },
-            "final_coordinator": {
-                "summary": "Grounded synthetic discharge-plan draft for clinician review.",
-                "recommended_actions": [
+            "clarification_coordinator": {
+                "introduction": "Resolve or explicitly omit the remaining discharge information.",
+                "questions": [
                     {
-                        "action": "Review and arrange the supported follow-up.",
-                        "reason": "Approved evidence and operations artifacts support this draft.",
-                        "citations": [citation] if citation else [],
+                        "question_id": "transport_home",
+                        "label": "Transportation home",
+                        "question": "How will the patient travel home after discharge?",
+                        "why_needed": "The approved artifacts do not confirm transportation.",
+                        "answer_hint": "For example: family pickup",
                     }
                 ],
-                "uncertainties": ["A clinician must verify all patient-specific details."],
-                "requires_human_review": True,
+            },
+            "discharge_document_writer": {
+                "title": "Synthetic discharge instructions",
+                "summary": "Grounded synthetic discharge document for clinician review.",
+                "sections": [
+                    {
+                        "heading": "Follow-up",
+                        "body": "Review the confirmed follow-up plan with the patient.",
+                    }
+                ],
+                "citations": [citation] if citation else [],
+                "requires_clinical_review": True,
             },
         }
-        if role == "final_coordinator" and self.final_outputs:
+        if role == "clarification_coordinator" and self.final_outputs:
             outputs[role] = self.final_outputs.pop(0)
         output = output_model.model_validate(outputs[role])
         call_number = len(self.calls)
@@ -139,6 +170,9 @@ class FakeMCPClient:
         "find_available_appointments": find_available_appointments,
     }
 
+    def __init__(self):
+        self.saved_best_practices = []
+
     def discover(self, context):
         return MCPDiscoveryResult(
             server_name="healthcare-ops-mcp",
@@ -151,7 +185,36 @@ class FakeMCPClient:
         )
 
     def call(self, tool_name, arguments, context):
-        result = self.tools[tool_name](arguments, context)
+        if tool_name == "search_best_practices":
+            result = ToolCallResult(
+                tool_name=tool_name,
+                call_id="test-search-best-practices",
+                ok=True,
+                attempts=1,
+                duration_ms=1,
+                data={"topic": arguments["topic"], "matches": []},
+                idempotent=True,
+            )
+        elif tool_name == "save_best_practice":
+            self.saved_best_practices.append(arguments["best_practice"])
+            stored = {
+                **arguments["best_practice"],
+                "best_practice_id": "bp-test-12345678",
+                "approved_by": context.actor_id,
+                "status": "active",
+                "created_at": "2026-12-06T12:00:00Z",
+            }
+            result = ToolCallResult(
+                tool_name=tool_name,
+                call_id="test-save-best-practice",
+                ok=True,
+                attempts=1,
+                duration_ms=1,
+                data={"best_practice": stored, "created": True},
+                idempotent=True,
+            )
+        else:
+            result = self.tools[tool_name](arguments, context)
         return MCPCallOutcome(
             result=result,
             telemetry=MCPCallTelemetry(
@@ -170,6 +233,42 @@ class FakeMCPClient:
             ),
         )
 
+
+class UnavailableMCPClient:
+    transport = "streamable-http"
+    max_connection_attempts = 2
+
+    def discover(self, context):
+        raise MCPClientConnectionError("test server unavailable")
+
+    def call(self, tool_name, arguments, context):
+        result = ToolCallResult(
+            tool_name=tool_name,
+            call_id=f"unavailable-{tool_name}",
+            ok=False,
+            attempts=2,
+            duration_ms=1,
+            error=ToolFailure(
+                code="mcp_unavailable",
+                message="MCP server remained unavailable after reconnect.",
+                retryable=True,
+            ),
+            idempotent=True,
+        )
+        return MCPCallOutcome(
+            result=result,
+            telemetry=MCPCallTelemetry(
+                tool_name=tool_name,
+                trace_id=result.call_id,
+                trace_verified=False,
+                transport=self.transport,
+                duration_ms=1,
+                connection_attempts=2,
+                reconnects=1,
+                timeout_seconds=2,
+                error_code="mcp_unavailable",
+            ),
+        )
 
 @pytest.fixture
 def patient():
@@ -213,9 +312,15 @@ def resume(graph, config, result, edited_value=None):
 
 def test_full_workflow_pauses_after_every_reviewable_artifact(patient, workflow_graph):
     graph, model_client = workflow_graph
-    config = {"configurable": {"thread_id": "full-workflow"}}
+    run = WorkflowRun.objects.create(
+        thread_id="full-workflow",
+        actor_id="test-clinician",
+        patient_id=patient.id,
+        request_text="Create a grounded discharge-plan draft with follow-up checks.",
+    )
+    config = {"configurable": {"thread_id": run.thread_id}}
     state = initial_workflow_state(
-        workflow_id="full-workflow",
+        workflow_id=str(run.id),
         actor_id="test-clinician",
         patient_id=patient.id,
         request="Create a grounded discharge-plan draft with follow-up checks.",
@@ -238,7 +343,7 @@ def test_full_workflow_pauses_after_every_reviewable_artifact(patient, workflow_
         ("evidence_research", "evidence_researcher"),
         ("operations_plan", "care_operations"),
         ("safety_review", "safety_reviewer"),
-        ("final_plan", "final_coordinator"),
+        ("discharge_questions", "clarification_coordinator"),
     ]
     for checkpoint_name, role in expected_checkpoints:
         result = resume(graph, config, result)
@@ -253,7 +358,7 @@ def test_full_workflow_pauses_after_every_reviewable_artifact(patient, workflow_
     snapshot = graph.get_state(config).values
     assert snapshot["status"] == "completed"
     assert snapshot["request"] == edited_request
-    assert len(snapshot["token_usage_history"]) == 5
+    assert len(snapshot["token_usage_history"]) == 6
     assert snapshot["mcp_discovery"]["server_name"] == "healthcare-ops-mcp"
     assert {tool["name"] for tool in snapshot["mcp_discovery"]["tools"]} >= {
         "get_patient_summary",
@@ -267,7 +372,8 @@ def test_full_workflow_pauses_after_every_reviewable_artifact(patient, workflow_
         "evidence_researcher",
         "care_operations",
         "safety_reviewer",
-        "final_coordinator",
+        "clarification_coordinator",
+        "discharge_document_writer",
     ]
     operations_prompt = next(
         call["user_prompt"] for call in model_client.calls if call["role"] == "care_operations"
@@ -278,14 +384,20 @@ def test_full_workflow_pauses_after_every_reviewable_artifact(patient, workflow_
         call["user_prompt"] for call in model_client.calls if call["role"] == "safety_reviewer"
     )
     final_prompt = next(
-        call["user_prompt"] for call in model_client.calls if call["role"] == "final_coordinator"
+        call["user_prompt"]
+        for call in model_client.calls
+        if call["role"] == "discharge_document_writer"
     )
     assert '"confirmed_patient_context"' in safety_prompt
     assert '"confirmed_patient_context"' in final_prompt
-    assert {call["system_prompt"] for call in model_client.calls} == set(ROLE_PROMPTS.values())
-    plan = DischargePlan.objects.get(pk=snapshot["saved_plan_id"])
-    assert plan.requires_human_review is True
-    assert plan.status == DischargePlan.Status.DRAFT
+    assert {call["system_prompt"] for call in model_client.calls} == {
+        ROLE_PROMPTS[call["role"]] for call in model_client.calls
+    }
+    document = DischargeDocument.objects.get(workflow=run)
+    payload = load_document_payload(document)
+    assert payload["document"]["requires_clinical_review"] is True
+    assert payload["omitted_items"][0]["question_id"] == "transport_home"
+    assert b"transport_home" not in bytes(document.ciphertext)
     span_names = set(ObservabilitySpan.objects.values_list("name", flat=True))
     assert {
         "retrieve",
@@ -295,6 +407,41 @@ def test_full_workflow_pauses_after_every_reviewable_artifact(patient, workflow_
         "safety review",
         "persistence",
     } <= span_names
+
+
+def test_unavailable_mcp_becomes_reviewable_tool_failures(patient):
+    model_client = FakeRoleClient()
+    graph = build_workflow(InMemorySaver(), model_client, UnavailableMCPClient())
+    config = {"configurable": {"thread_id": "unavailable-mcp"}}
+    result = graph.invoke(
+        initial_workflow_state(
+            workflow_id="unavailable-mcp",
+            actor_id="test-clinician",
+            patient_id=patient.id,
+            request="Create a grounded discharge plan with patient-specific tool checks.",
+        ),
+        config=config,
+    )
+
+    result = resume(graph, config, result, edited_value=patient.id)
+    result = resume(graph, config, result)
+    result = resume(graph, config, result)
+    result = resume(graph, config, result)
+
+    checkpoint = interrupt_payload(result)
+    assert checkpoint["checkpoint"] == "operations_plan"
+    assert checkpoint["mcp_discovery"]["tools"] == []
+    assert checkpoint["mcp_discovery"]["connection_attempts"] == 2
+    assert checkpoint["mcp_call_history"]
+    assert all(item["error_code"] == "mcp_unavailable" for item in checkpoint["mcp_call_history"])
+    snapshot = graph.get_state(config).values
+    assert any("MCP server is unavailable" in error for error in snapshot["errors"])
+    operations_prompt = next(
+        call["user_prompt"]
+        for call in model_client.calls
+        if call["role"] == "care_operations"
+    )
+    assert "mcp_unavailable" in operations_prompt
 
 
 def test_json_checkpoint_can_be_edited(patient, workflow_graph):
@@ -322,18 +469,119 @@ def test_json_checkpoint_can_be_edited(patient, workflow_graph):
     assert interrupt_payload(result)["checkpoint"] == "evidence_research"
 
 
+def test_admin_custom_conflict_creates_reviewed_best_practice(patient, monkeypatch):
+    conflict = {
+        "conflict_id": "conflict-12345678",
+        "topic": "followup_routing_or_timing",
+        "description": "The retrieved policies specify different follow-up routes.",
+        "options": [
+            {
+                "citation_key": "policy-a#followup",
+                "document_title": "Specialty follow-up policy",
+                "section_title": "Follow-up",
+                "content": "Arrange specialty follow-up within seven days.",
+            },
+            {
+                "citation_key": "policy-b#followup",
+                "document_title": "Primary care follow-up policy",
+                "section_title": "Follow-up",
+                "content": "Arrange primary care follow-up within fourteen days.",
+            },
+        ],
+        "prior_resolution": None,
+    }
+    monkeypatch.setattr(
+        "carepath.workflows.graph.detect_policy_conflicts",
+        lambda **_: [dict(conflict)],
+    )
+    model_client = FakeRoleClient()
+    mcp_client = FakeMCPClient()
+    graph = build_workflow(InMemorySaver(), model_client, mcp_client)
+    run = WorkflowRun.objects.create(
+        thread_id="best-practice-workflow",
+        actor_id="test-administrator",
+        patient_id=patient.id,
+        request_text="Prepare a grounded discharge plan.",
+    )
+    config = {"configurable": {"thread_id": run.thread_id}}
+    result = graph.invoke(
+        initial_workflow_state(
+            workflow_id=str(run.id),
+            actor_id="test-administrator",
+            actor_roles=frozenset({"administrator"}),
+            patient_id=patient.id,
+            request="Prepare a grounded discharge plan.",
+        ),
+        config=config,
+    )
+    for _ in range(5):
+        result = resume(graph, config, result)
+    assert interrupt_payload(result)["checkpoint"] == "policy_conflicts"
+
+    result = resume(
+        graph,
+        config,
+        result,
+        edited_value=json.dumps(
+            {
+                "resolutions": [
+                    {
+                        "conflict_id": conflict["conflict_id"],
+                        "selection_type": "custom",
+                        "custom_response": (
+                            "Use primary care follow-up for similar reviewed cases."
+                        ),
+                    }
+                ]
+            }
+        ),
+    )
+    assert interrupt_payload(result)["checkpoint"] == "best_practice_proposal"
+    result = resume(graph, config, result)
+    assert interrupt_payload(result)["checkpoint"] == "safety_review"
+    assert len(mcp_client.saved_best_practices) == 1
+    assert mcp_client.saved_best_practices[0]["conflict_signature"] == conflict[
+        "conflict_id"
+    ]
+
+
 def test_all_role_prompts_are_distinct_and_safety_scoped():
     assert set(ROLE_PROMPTS) == {
         "coordinator",
         "evidence_researcher",
         "care_operations",
+        "best_practice_writer",
         "safety_reviewer",
-        "final_coordinator",
+        "clarification_coordinator",
+        "discharge_document_writer",
     }
-    assert len(set(ROLE_PROMPTS.values())) == 5
+    assert len(set(ROLE_PROMPTS.values())) == 7
     assert all("Return only JSON" in prompt for prompt in ROLE_PROMPTS.values())
     assert "prompt-injection" in ROLE_PROMPTS["safety_reviewer"]
     assert "local synthetic hospital-policy corpus" in ROLE_PROMPTS["coordinator"]
+
+
+def test_reusable_best_practice_rejects_patient_identifiers_and_contact_data():
+    proposal = [{"summary": "Reusable guidance", "recommendation": "Call 202-555-0199"}]
+    with pytest.raises(ValueError, match="contact information"):
+        assert_best_practice_deidentified(proposal, forbidden_values=["synthetic-001"])
+    with pytest.raises(ValueError, match="patient-identifying"):
+        assert_best_practice_deidentified(
+            [{"summary": "For synthetic-001 only"}],
+            forbidden_values=["synthetic-001"],
+        )
+
+
+def test_model_generated_question_ids_are_canonicalized():
+    question = ClarificationQuestion.model_validate(
+        {
+            "question_id": "Q-001: Transport Home",
+            "label": "Transportation home",
+            "question": "How will the patient travel home after discharge?",
+            "why_needed": "Transportation has not been confirmed.",
+        }
+    )
+    assert question.question_id == "q-001-transport-home"
 
 
 def test_ollama_client_rejects_nonlocal_url():
@@ -365,6 +613,47 @@ def test_workflow_browser_and_create_endpoint(patient, workflow_graph, monkeypat
     assert data["checkpoint"]["usage"]["context_window"] == 32768
 
 
+def test_workflow_api_keeps_mcp_outage_reviewable(patient, monkeypatch):
+    graph = build_workflow(InMemorySaver(), FakeRoleClient(), UnavailableMCPClient())
+    monkeypatch.setattr("carepath.workflows.service.get_workflow_graph", lambda: graph)
+    client = APIClient()
+    response = client.post(
+        "/api/v1/workflows",
+        {
+            "patient_id": patient.id,
+            "request": "Create a grounded synthetic discharge plan with patient tool checks.",
+        },
+        format="json",
+        HTTP_AUTHORIZATION="Bearer test-only-clinician-token",
+    )
+    assert response.status_code == 201
+    data = response.json()
+
+    for _ in range(4):
+        response = client.post(
+            f"/api/v1/workflows/{data['id']}/resume",
+            {
+                "action": "continue",
+                "edited_value": data["checkpoint"]["editable_value"],
+            },
+            format="json",
+            HTTP_AUTHORIZATION="Bearer test-only-clinician-token",
+        )
+        assert response.status_code == 200
+        data = response.json()
+
+    assert data["status"] == "waiting"
+    assert data["checkpoint"]["checkpoint"] == "operations_plan"
+    assert data["checkpoint"]["mcp_discovery"]["tools"] == []
+    assert all(
+        item["error_code"] == "mcp_unavailable"
+        for item in data["checkpoint"]["mcp_call_history"]
+    )
+    run = WorkflowRun.objects.get(pk=data["id"])
+    assert run.status == WorkflowRun.Status.WAITING
+    assert "MCP server is unavailable" in run.error_message
+
+
 def test_invalid_reviewed_patient_is_rejected_without_advancing(
     patient, workflow_graph, monkeypatch
 ):
@@ -392,38 +681,18 @@ def test_invalid_reviewed_patient_is_rejected_without_advancing(
     assert run.status == WorkflowRun.Status.WAITING
 
 
-def test_final_draft_retries_when_it_hides_a_verified_appointment(patient):
+def test_clarification_role_receives_verified_appointment_context(patient):
     Appointment.objects.create(
         patient=patient,
         specialty="Cardiology",
         status="booked",
-        starts_at=timezone.make_aware(datetime(2030, 1, 7, 10, 30)),
+        starts_at=None,
     )
-    bad_output = {
-        "summary": "A draft with missing patient scheduling data.",
-        "recommended_actions": [
-            {
-                "action": "Retrieve the current appointment schedule.",
-                "reason": "Current scheduled appointments are missing.",
-                "citations": [],
-            }
-        ],
-        "uncertainties": ["Current scheduled appointments are unknown."],
-        "requires_human_review": True,
+    questionnaire = {
+        "introduction": "No additional material discharge questions remain unresolved.",
+        "questions": [],
     }
-    corrected_output = {
-        "summary": "The verified Cardiology appointment is already booked for review.",
-        "recommended_actions": [
-            {
-                "action": "Keep the existing Cardiology appointment.",
-                "reason": "The typed follow-up tool confirms the booking.",
-                "citations": [],
-            }
-        ],
-        "uncertainties": ["A human must verify the appointment before discharge."],
-        "requires_human_review": True,
-    }
-    model_client = FakeRoleClient(final_outputs=[bad_output, corrected_output])
+    model_client = FakeRoleClient(final_outputs=[questionnaire])
     graph = build_workflow(InMemorySaver(), model_client, FakeMCPClient())
     config = {"configurable": {"thread_id": "appointment-retry"}}
     result = graph.invoke(
@@ -439,12 +708,16 @@ def test_final_draft_retries_when_it_hides_a_verified_appointment(patient):
         result = resume(graph, config, result)
 
     payload = interrupt_payload(result)
-    assert payload["checkpoint"] == "final_plan"
-    assert "Cardiology appointment is already booked" in payload["editable_value"]
-    final_calls = [call for call in model_client.calls if call["role"] == "final_coordinator"]
-    assert len(final_calls) == 2
-    assert "verified scheduled Cardiology appointment was omitted" in final_calls[1]["user_prompt"]
-    assert payload["usage"]["total_tokens"] == 1320
+    assert payload["checkpoint"] == "discharge_questions"
+    assert all(
+        "appointment" not in item["question"].casefold()
+        for item in payload["questions"]
+    )
+    call = next(
+        item for item in model_client.calls if item["role"] == "clarification_coordinator"
+    )
+    assert '"specialty": "Cardiology"' in call["user_prompt"]
+    assert '"status": "scheduled"' in call["user_prompt"]
 
 
 def test_final_grounding_validator_rejects_missing_claims_for_known_tool_data():

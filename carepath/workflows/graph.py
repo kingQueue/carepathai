@@ -23,23 +23,40 @@ from carepath.costs.optimization import (
     get_embedding_cache,
 )
 from carepath.costs.policy import ROLE_TASKS, RoutingPolicy
-from carepath.mcp.client import CarePathMCPClient, get_mcp_client
+from carepath.documents.service import save_document
+from carepath.mcp.client import (
+    CarePathMCPClient,
+    MCPClientConnectionError,
+    get_mcp_client,
+)
+from carepath.mcp.schemas import MCPDiscoveryResult
+from carepath.models import WorkflowRun
 from carepath.observability import current_correlation_id, span
+from carepath.security.audit import record_audit
 from carepath.tools import (
     ToolContext,
-    save_draft_plan,
     search_policies,
+)
+from carepath.workflows.governance import (
+    build_evidence_sufficiency,
+    decision_support_notes,
+    detect_policy_conflicts,
+    evidence_gap_questions,
+    store_policy_feedback,
+    validate_policy_resolutions,
 )
 from carepath.workflows.model import (
     RoleModelClient,
-    WorkflowModelError,
     configured_role_client,
 )
 from carepath.workflows.prompts import ROLE_PROMPTS
 from carepath.workflows.schemas import (
+    BestPracticeProposalSet,
+    ClarificationSubmission,
     CoordinatorPlan,
+    DischargeDocumentDraft,
+    DischargeQuestionnaire,
     EvidenceResearch,
-    FinalPlan,
     ModelUsage,
     OperationsPlan,
     ReviewDecision,
@@ -63,9 +80,16 @@ class WorkflowState(TypedDict, total=False):
     tool_trace: Annotated[list[dict], operator.add]
     retrieved_sources: list[str]
     retrieved_passages: list[str]
+    retrieved_evidence: list[dict]
+    evidence_sufficiency: dict
+    policy_conflicts: list[dict]
+    policy_conflict_resolutions: list[dict]
+    best_practice_proposals: dict
+    best_practice_save_results: list[dict]
     safety_review: dict
-    final_plan: dict
-    saved_plan_id: str
+    discharge_questionnaire: dict
+    clarification_responses: list[dict]
+    discharge_document: dict
     status: str
     current_role: str
     current_model: str
@@ -81,7 +105,7 @@ REVIEW_FIELDS = {
     "evidence_research": ("evidence_research", EvidenceResearch),
     "operations_plan": ("operations_plan", OperationsPlan),
     "safety_review": ("safety_review", SafetyReview),
-    "final_plan": ("final_plan", FinalPlan),
+    "best_practice_proposal": ("best_practice_proposals", BestPracticeProposalSet),
 }
 
 CHECKPOINT_QUESTIONS = {
@@ -91,8 +115,29 @@ CHECKPOINT_QUESTIONS = {
     "evidence_research": "Review or edit the evidence research before continuing.",
     "operations_plan": "Review or edit the care-operations plan before continuing.",
     "safety_review": "Review or edit the independent safety assessment.",
-    "final_plan": "Review or edit the final draft before it is saved.",
+    "best_practice_proposal": (
+        "Review and edit the generated best practice before storing it in FHIR."
+    ),
 }
+
+_EMAIL_PATTERN = re.compile(r"\b[^\s@]+@[^\s@]+\.[^\s@]+\b", re.IGNORECASE)
+_PHONE_PATTERN = re.compile(r"(?<!\d)(?:\+?1[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?)\d{3}[-.\s]?\d{4}(?!\d)")
+
+
+def assert_best_practice_deidentified(
+    proposals: list[dict], *, forbidden_values: list[str]
+) -> None:
+    """Fail closed before reusable guidance crosses the FHIR write boundary."""
+    serialized = json.dumps(proposals, sort_keys=True).casefold()
+    identifiers = {
+        value.strip().casefold()
+        for value in forbidden_values
+        if value and len(value.strip()) >= 4
+    }
+    if any(value in serialized for value in identifiers):
+        raise ValueError("Generated best practice contains patient-identifying data.")
+    if _EMAIL_PATTERN.search(serialized) or _PHONE_PATTERN.search(serialized):
+        raise ValueError("Generated best practice contains contact information.")
 
 
 def validate_review_value(checkpoint: str, edited_value: str) -> str | dict:
@@ -148,6 +193,181 @@ def _review_node(checkpoint: str):
         return {field: reviewed, "status": "running"}
 
     review.__name__ = f"review_{checkpoint}"
+    return review
+
+
+def validate_clarification_submission(questionnaire: dict, edited_value: str) -> list[dict]:
+    labels = {
+        item["question_id"]: item.get("label", item["question_id"])
+        for item in questionnaire.get("questions", [])
+    }
+    try:
+        raw = json.loads(edited_value)
+    except (json.JSONDecodeError, TypeError) as exc:
+        raise ValueError("The clarification response must be valid JSON.") from exc
+    responses = raw.get("responses", []) if isinstance(raw, dict) else []
+    if isinstance(responses, list):
+        unanswered = []
+        answered_and_omitted = []
+        for item in responses:
+            if not isinstance(item, dict):
+                continue
+            answer = item.get("answer", "")
+            omit = item.get("omit") is True
+            question_id = str(item.get("question_id", ""))
+            if isinstance(answer, str) and not answer.strip() and not omit:
+                unanswered.append(labels.get(question_id, question_id or "Unknown item"))
+            if isinstance(answer, str) and answer.strip() and omit:
+                answered_and_omitted.append(labels.get(question_id, question_id or "Unknown item"))
+        if unanswered:
+            raise ValueError(
+                "Answer or explicitly omit every remaining item before generating the discharge "
+                f"document. Needs attention: {', '.join(unanswered)}."
+            )
+        if answered_and_omitted:
+            raise ValueError(
+                "An item cannot be answered and omitted at the same time. Review: "
+                f"{', '.join(answered_and_omitted)}."
+            )
+    try:
+        parsed = ClarificationSubmission.model_validate(raw)
+    except (ValueError, TypeError) as exc:
+        raise ValueError(
+            "Review each remaining item and either answer it or explicitly omit it."
+        ) from exc
+    expected = [item["question_id"] for item in questionnaire.get("questions", [])]
+    received = [item.question_id for item in parsed.responses]
+    if len(received) != len(set(received)):
+        raise ValueError("Each clarification question may be submitted only once.")
+    if set(received) != set(expected):
+        missing = sorted(set(expected) - set(received))
+        unknown = sorted(set(received) - set(expected))
+        missing_labels = [labels.get(item, item) for item in missing]
+        raise ValueError(
+            "Complete every remaining item before generating the discharge document. "
+            f"Missing: {', '.join(missing_labels) or 'none'}. "
+            f"Unknown question IDs: {', '.join(unknown) or 'none'}."
+        )
+    return [item.model_dump(mode="json") for item in parsed.responses]
+
+
+def validate_policy_conflict_submission(conflicts: list[dict], edited_value: str) -> list[dict]:
+    try:
+        raw = json.loads(edited_value)
+    except (json.JSONDecodeError, TypeError) as exc:
+        raise ValueError("The policy-conflict response must be valid JSON.") from exc
+    try:
+        return validate_policy_resolutions(conflicts, raw)
+    except (ValueError, TypeError) as exc:
+        raise ValueError(
+            "Select one displayed policy or enter approved custom direction for every conflict."
+        ) from exc
+
+
+def _review_policy_conflicts_node():
+    def review(state: WorkflowState) -> dict:
+        conflicts = state["policy_conflicts"]
+        default_resolutions = []
+        for conflict in conflicts:
+            prior = conflict.get("prior_case_recommendation") or {}
+            selection_type = prior.get("selection_type", "policy")
+            default_resolutions.append(
+                {
+                    "conflict_id": conflict["conflict_id"],
+                    "selection_type": selection_type,
+                    "selected_citation": prior.get("selected_citation", ""),
+                    "selected_best_practice_id": "",
+                    "custom_response": prior.get("custom_response", ""),
+                }
+            )
+        usage = {
+            "role": "deterministic_policy_review",
+            "model": "deterministic-code",
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "context_window": 1,
+        }
+        decision = interrupt(
+            {
+                "checkpoint": "policy_conflicts",
+                "question": (
+                    "Potentially conflicting policies require a human decision. Select a "
+                    "displayed policy or enter approved custom direction."
+                ),
+                "editable_value": json.dumps({"resolutions": default_resolutions}, indent=2),
+                "value_type": "policy_conflicts",
+                "conflicts": conflicts,
+                "evidence_sufficiency": state["evidence_sufficiency"],
+                "role": usage["role"],
+                "model": usage["model"],
+                "usage": usage,
+                "token_usage_history": state.get("token_usage_history", []),
+                "mcp_discovery": state.get("mcp_discovery"),
+                "mcp_call_history": state.get("mcp_call_history", []),
+            },
+            response_schema=ReviewDecision,
+        )
+        resolutions = validate_policy_conflict_submission(conflicts, decision.edited_value)
+        patient_context = confirmed_patient_context(state["clinical_tool_results"])
+        store_policy_feedback(
+            workflow=WorkflowRun.objects.get(pk=state["workflow_id"]),
+            actor_roles=state["actor_roles"],
+            conflicts=conflicts,
+            resolutions=resolutions,
+            patient_context=patient_context,
+        )
+        reusable = "administrator" in state["actor_roles"] or "admin" in state["actor_roles"]
+        record_audit(
+            event_type="workflow.policy_conflict_resolved",
+            actor_id=state["actor_id"],
+            roles=state["actor_roles"],
+            patient_id=state["patient_id"],
+            outcome="allowed",
+            trace_id=state["workflow_id"],
+            reason=(
+                "Human resolved the displayed policy conflict; reusable precedent "
+                + ("approved." if reusable else "not approved for this role.")
+            ),
+            metadata={
+                "conflict_ids": [item["conflict_id"] for item in resolutions],
+                "approved_for_reuse": reusable,
+            },
+        )
+        return {"policy_conflict_resolutions": resolutions, "status": "running"}
+
+    return review
+
+
+def _review_questions_node():
+    def review(state: WorkflowState) -> dict:
+        questionnaire = state["discharge_questionnaire"]
+        default = {
+            "responses": [
+                {"question_id": item["question_id"], "answer": "", "omit": True}
+                for item in questionnaire.get("questions", [])
+            ]
+        }
+        usage = state["last_model_usage"]
+        decision = interrupt(
+            {
+                "checkpoint": "discharge_questions",
+                "question": questionnaire["introduction"],
+                "editable_value": json.dumps(default, indent=2),
+                "value_type": "questions",
+                "questions": questionnaire.get("questions", []),
+                "role": usage["role"],
+                "model": usage["model"],
+                "usage": usage,
+                "token_usage_history": state.get("token_usage_history", []),
+                "mcp_discovery": state.get("mcp_discovery"),
+                "mcp_call_history": state.get("mcp_call_history", []),
+            },
+            response_schema=ReviewDecision,
+        )
+        responses = validate_clarification_submission(questionnaire, decision.edited_value)
+        return {"clarification_responses": responses, "status": "running"}
+
     return review
 
 
@@ -365,6 +585,14 @@ def build_workflow(
             correlation_id=str(current_correlation_id()),
         )
         query = state["coordinator_plan"]["retrieval_query"]
+        explicit_policy_ids = list(
+            dict.fromkeys(
+                re.findall(
+                    r"\b[A-Z][A-Z0-9]+(?:-[A-Z0-9]+)+\b",
+                    state["request"],
+                )
+            )
+        )[: settings.COST_MAX_RETRIEVED_CHUNKS]
         cache_hit = retrieval_cache_is_warm()
         embedding_cache = get_embedding_cache()
         prior_embedding_hits = embedding_cache.hits
@@ -375,10 +603,52 @@ def build_workflow(
             tool_result = search_policies(
                 {"query": query, "top_k": settings.COST_MAX_RETRIEVED_CHUNKS}, context
             )
-            matches = deduplicate_evidence(
-                tool_result.data["matches"] if tool_result.ok else [],
+            base_matches = tool_result.data["matches"] if tool_result.ok else []
+            targeted_matches = []
+            targeted_results = []
+            for document_id in explicit_policy_ids:
+                targeted_result = search_policies(
+                    {
+                        "query": f"{document_id} {state['request']}",
+                        "top_k": settings.COST_MAX_RETRIEVED_CHUNKS,
+                    },
+                    context,
+                )
+                targeted_results.append(targeted_result)
+                candidates = [
+                    item
+                    for item in (
+                        targeted_result.data["matches"] if targeted_result.ok else []
+                    )
+                    if item["document_id"].casefold() == document_id.casefold()
+                ]
+                preferred = next(
+                    (
+                        item
+                        for item in candidates
+                        if item["content"].lstrip().startswith("## ")
+                    ),
+                    candidates[0] if candidates else None,
+                )
+                if preferred:
+                    targeted_matches.append(preferred)
+
+            matches = list(targeted_matches)
+            seen = {
+                (item["citation_key"], item["content"].strip()) for item in matches
+            }
+            for item in deduplicate_evidence(
+                base_matches,
                 limit=settings.COST_MAX_RETRIEVED_CHUNKS,
-            )
+            ):
+                key = (item["citation_key"], item["content"].strip())
+                if key in seen:
+                    continue
+                matches.append(item)
+                seen.add(key)
+                if len(matches) >= settings.COST_MAX_RETRIEVED_CHUNKS:
+                    break
+            matches = matches[: settings.COST_MAX_RETRIEVED_CHUNKS]
             document_versions = []
             for match in matches:
                 version_match = re.search(r"\d{4}\.\d+", match["citation_key"])
@@ -397,6 +667,7 @@ def build_workflow(
                 embedding_cache_hit=embedding_cache.hits > prior_embedding_hits,
                 retrieved_chunk_limit=settings.COST_MAX_RETRIEVED_CHUNKS,
                 deduplicated=True,
+                explicit_policy_ids=explicit_policy_ids,
             )
         allowed = {match["citation_key"] for match in matches}
         result = model_call(
@@ -408,7 +679,7 @@ def build_workflow(
                     "approved_request": state["request"],
                     "coordinator_plan": state["coordinator_plan"],
                     "policy_tool_result": {
-                        "ok": tool_result.ok,
+                        "ok": tool_result.ok or any(item.ok for item in targeted_results),
                         "matches": matches,
                         "error": (
                             tool_result.error.model_dump(mode="json") if tool_result.error else None
@@ -427,12 +698,17 @@ def build_workflow(
             "tool_trace": [
                 {
                     "name": "search_policies",
-                    "arguments": {"query": query, "top_k": settings.COST_MAX_RETRIEVED_CHUNKS},
+                    "arguments": {
+                        "query": query,
+                        "explicit_policy_ids": explicit_policy_ids,
+                        "top_k": settings.COST_MAX_RETRIEVED_CHUNKS,
+                    },
                     "ok": tool_result.ok,
                 }
             ],
             "retrieved_sources": sorted({match["document_id"] for match in matches}),
             "retrieved_passages": [match["content"] for match in matches],
+            "retrieved_evidence": matches,
             **_model_update(result),
         }
 
@@ -444,7 +720,27 @@ def build_workflow(
             authorized_patient_ids=frozenset({state["patient_id"]}),
             correlation_id=str(current_correlation_id()),
         )
-        discovery = mcp_client.discover(context)
+        discovery_error = None
+        try:
+            discovery = mcp_client.discover(context)
+        except (MCPClientConnectionError, TimeoutError):
+            discovery_error = (
+                "The healthcare operations MCP server is unavailable. Start the separate MCP "
+                "service and retry this workflow if patient-specific tool data is required."
+            )
+            discovery = MCPDiscoveryResult(
+                server_name=None,
+                server_version=None,
+                protocol_version=None,
+                transport=getattr(mcp_client, "transport", "streamable-http"),
+                connection_attempts=max(
+                    int(getattr(mcp_client, "max_connection_attempts", 1)), 1
+                ),
+                reconnects=max(
+                    int(getattr(mcp_client, "max_connection_attempts", 1)) - 1, 0
+                ),
+                tools=[],
+            )
         mcp_history: list[dict] = []
         tool_trace: list[dict] = []
 
@@ -522,7 +818,217 @@ def build_workflow(
             "mcp_discovery": discovery.model_dump(mode="json"),
             "mcp_call_history": mcp_history,
             "tool_trace": tool_trace,
+            "errors": [discovery_error] if discovery_error else [],
             **_model_update(result),
+        }
+
+    def governance_node(state: WorkflowState) -> dict:
+        matches = state.get("retrieved_evidence", [])
+        tool_results = state["clinical_tool_results"]
+        report = build_evidence_sufficiency(matches=matches, tool_results=tool_results)
+        patient_context = confirmed_patient_context(tool_results)
+        patient_summary = patient_context.get("patient_summary") or {}
+        conflicts = detect_policy_conflicts(
+            matches=matches,
+            conditions=patient_summary.get("conditions", []),
+        )
+        best_practice_history = []
+        best_practice_trace = []
+        if conflicts:
+            context = ToolContext(
+                actor_id=state["actor_id"],
+                roles=frozenset(state["actor_roles"]),
+                request_id=state["workflow_id"],
+                authorized_patient_ids=frozenset({state["patient_id"]}),
+                correlation_id=str(current_correlation_id()),
+            )
+            for conflict in conflicts:
+                with span(
+                    "best practice retrieval",
+                    run_type="tool",
+                    metadata={"topic": conflict["topic"]},
+                ) as retrieval_span:
+                    outcome = mcp_client.call(
+                        "search_best_practices",
+                        {"topic": conflict["topic"]},
+                        context,
+                    )
+                    retrieval_span.set(ok=outcome.result.ok)
+                best_practice_history.append(outcome.telemetry.model_dump(mode="json"))
+                best_practice_trace.append(
+                    {
+                        "name": "search_best_practices",
+                        "arguments": {"topic": conflict["topic"]},
+                        "ok": outcome.result.ok,
+                    }
+                )
+                candidates = outcome.result.data.get("matches", []) if outcome.result.ok else []
+                conflict_citations = {
+                    option["citation_key"] for option in conflict["options"]
+                }
+                conflict["best_practices"] = [
+                    {
+                        **candidate,
+                        "match_reason": (
+                            "Same policy-conflict signature"
+                            if candidate["conflict_signature"] == conflict["conflict_id"]
+                            else "Same conflict topic with overlapping source policies"
+                        ),
+                    }
+                    for candidate in candidates
+                    if candidate["conflict_signature"] == conflict["conflict_id"]
+                    or conflict_citations.intersection(candidate["source_policy_citations"])
+                ][:5]
+        return {
+            "evidence_sufficiency": report,
+            "policy_conflicts": conflicts,
+            "policy_conflict_resolutions": [],
+            "best_practice_proposals": {},
+            "best_practice_save_results": [],
+            "mcp_call_history": best_practice_history,
+            "tool_trace": best_practice_trace,
+            "status": "running",
+        }
+
+    def route_policy_review(state: WorkflowState) -> str:
+        return "review_policy_conflicts" if state.get("policy_conflicts") else "safety_reviewer"
+
+    def route_after_policy_resolution(state: WorkflowState) -> str:
+        is_admin = "administrator" in state["actor_roles"] or "admin" in state["actor_roles"]
+        has_custom_resolution = any(
+            item["selection_type"] == "custom"
+            for item in state.get("policy_conflict_resolutions", [])
+        )
+        return "best_practice_writer" if is_admin and has_custom_resolution else "safety_reviewer"
+
+    def best_practice_node(state: WorkflowState) -> dict:
+        custom_resolutions = [
+            item
+            for item in state["policy_conflict_resolutions"]
+            if item["selection_type"] == "custom"
+        ]
+        custom_ids = {item["conflict_id"] for item in custom_resolutions}
+        conflicts = [
+            item for item in state["policy_conflicts"] if item["conflict_id"] in custom_ids
+        ]
+        allowed = {
+            option["citation_key"]
+            for conflict in conflicts
+            for option in conflict["options"]
+        }
+        patient_context = confirmed_patient_context(state["clinical_tool_results"])
+        patient_summary = patient_context.get("patient_summary") or {}
+        conditions = patient_summary.get("conditions", [])
+        result = model_call(
+            state=state,
+            role="best_practice_writer",
+            system_prompt=ROLE_PROMPTS["best_practice_writer"],
+            user_prompt=json.dumps(
+                {
+                    "policy_conflicts": conflicts,
+                    "administrator_custom_resolutions": custom_resolutions,
+                    "generalized_applicability_conditions": conditions,
+                    "allowed_citations": sorted(allowed),
+                    "instruction": (
+                        "Draft one generalized best practice per custom resolution. Exclude "
+                        "patient identity and preserve the exact conflict_id and citations."
+                    ),
+                },
+                indent=2,
+            ),
+            output_model=BestPracticeProposalSet,
+            allowed_citations=allowed,
+        )
+        proposals = result.output["proposals"]
+        if {item["conflict_id"] for item in proposals} != custom_ids:
+            raise ValueError("Gemini must return exactly one proposal per custom resolution.")
+        assert_best_practice_deidentified(
+            proposals,
+            forbidden_values=[
+                state["patient_id"],
+                str(patient_summary.get("full_name", "")),
+                str(patient_summary.get("birth_date", "")),
+            ],
+        )
+        return {"best_practice_proposals": result.output, **_model_update(result)}
+
+    def persist_best_practices_node(state: WorkflowState) -> dict:
+        context = ToolContext(
+            actor_id=state["actor_id"],
+            roles=frozenset(state["actor_roles"]),
+            request_id=state["workflow_id"],
+            confirmed_actions=frozenset({"save_best_practice"}),
+            authorized_patient_ids=frozenset({state["patient_id"]}),
+            correlation_id=str(current_correlation_id()),
+        )
+        results = []
+        history = []
+        traces = []
+        errors = []
+        for proposal in state["best_practice_proposals"]["proposals"]:
+            arguments = {
+                "best_practice": {
+                    "idempotency_key": (
+                        f"workflow:{state['workflow_id']}:best-practice:"
+                        f"{proposal['conflict_id']}"
+                    ),
+                    "topic": proposal["topic"],
+                    "conflict_signature": proposal["conflict_id"],
+                    "title": proposal["title"],
+                    "summary": proposal["summary"],
+                    "recommendation": proposal["recommendation"],
+                    "rationale": proposal["rationale"],
+                    "applicability_conditions": proposal["applicability_conditions"],
+                    "source_policy_citations": proposal["citations"],
+                    "generated_by_model": state["current_model"],
+                }
+            }
+            with span(
+                "best practice persistence",
+                run_type="tool",
+                metadata={"conflict_id": proposal["conflict_id"]},
+            ) as persistence_span:
+                outcome = mcp_client.call("save_best_practice", arguments, context)
+                persistence_span.set(ok=outcome.result.ok)
+            history.append(outcome.telemetry.model_dump(mode="json"))
+            traces.append(
+                {
+                    "name": "save_best_practice",
+                    "arguments": {
+                        "conflict_id": proposal["conflict_id"],
+                        "idempotency_key": arguments["best_practice"]["idempotency_key"],
+                    },
+                    "ok": outcome.result.ok,
+                }
+            )
+            if outcome.result.ok:
+                results.append(outcome.result.data)
+                record_audit(
+                    event_type="workflow.best_practice_stored",
+                    actor_id=state["actor_id"],
+                    roles=state["actor_roles"],
+                    patient_id=state["patient_id"],
+                    outcome="allowed",
+                    trace_id=state["workflow_id"],
+                    reason="Administrator approved a generalized FHIR best practice.",
+                    metadata={
+                        "best_practice_id": outcome.result.data["best_practice"][
+                            "best_practice_id"
+                        ],
+                        "conflict_id": proposal["conflict_id"],
+                    },
+                )
+            else:
+                errors.append(
+                    "save_best_practice: "
+                    + (outcome.result.error.message if outcome.result.error else "unknown error")
+                )
+        return {
+            "best_practice_save_results": results,
+            "mcp_call_history": history,
+            "tool_trace": traces,
+            "errors": errors,
+            "status": "running",
         }
 
     def safety_node(state: WorkflowState) -> dict:
@@ -537,6 +1043,17 @@ def build_workflow(
                         "approved_request": state["request"],
                         "approved_evidence": state["evidence_research"],
                         "approved_operations_plan": state["operations_plan"],
+                        "evidence_sufficiency": state["evidence_sufficiency"],
+                        "policy_conflicts": state.get("policy_conflicts", []),
+                        "human_policy_resolutions": state.get(
+                            "policy_conflict_resolutions", []
+                        ),
+                        "approved_best_practice_proposals": state.get(
+                            "best_practice_proposals", {}
+                        ),
+                        "best_practice_storage_results": state.get(
+                            "best_practice_save_results", []
+                        ),
                         "confirmed_patient_context": confirmed_context,
                         "instruction": (
                             "Identify issues and required corrections only. Successful typed "
@@ -551,93 +1068,106 @@ def build_workflow(
             )
         return {"safety_review": result.output, **_model_update(result)}
 
-    def final_node(state: WorkflowState) -> dict:
+    def clarification_node(state: WorkflowState) -> dict:
         allowed = set(state["evidence_research"]["allowed_citations"])
         confirmed_context = confirmed_patient_context(state["clinical_tool_results"])
-        result = None
-        total_prompt_tokens = 0
-        total_completion_tokens = 0
-        correction_errors: list[str] = []
-        for _attempt in range(2):
-            result = model_call(
-                state=state,
-                role="final_coordinator",
-                system_prompt=ROLE_PROMPTS["final_coordinator"],
-                user_prompt=json.dumps(
-                    {
-                        "approved_request": state["request"],
-                        "approved_evidence": state["evidence_research"],
-                        "approved_operations_plan": state["operations_plan"],
-                        "approved_safety_review": state["safety_review"],
-                        "confirmed_patient_context": confirmed_context,
-                        "correction_errors_from_prior_attempt": correction_errors,
-                        "instruction": (
-                            "Treat confirmed_patient_context as authoritative. Preserve every "
-                            "verified scheduled appointment and never describe successful tool "
-                            "data as missing."
-                        ),
-                        "allowed_citations": sorted(allowed),
-                    },
-                    indent=2,
-                ),
-                output_model=FinalPlan,
-                allowed_citations=allowed,
-            )
-            total_prompt_tokens += result.usage.prompt_tokens
-            total_completion_tokens += result.usage.completion_tokens
-            correction_errors = final_grounding_errors(result.output, confirmed_context)
-            if not correction_errors:
-                break
-        if result is None:
-            raise WorkflowModelError("Final coordinator returned no result.")
-        if correction_errors:
-            raise WorkflowModelError(
-                "Final draft contradicted confirmed tool results after one controlled retry: "
-                + "; ".join(correction_errors)
-            )
-        if _attempt:
-            result = result.model_copy(
-                update={
-                    "usage": result.usage.model_copy(
-                        update={
-                            "prompt_tokens": total_prompt_tokens,
-                            "completion_tokens": total_completion_tokens,
-                            "total_tokens": total_prompt_tokens + total_completion_tokens,
-                        }
-                    )
-                }
-            )
-        return {"final_plan": result.output, **_model_update(result)}
-
-    def save_node(state: WorkflowState) -> dict:
-        context = ToolContext(
-            actor_id=state["actor_id"],
-            roles=frozenset(state["actor_roles"]),
-            request_id=state["workflow_id"],
-            confirmed_actions=frozenset({"save_draft_plan"}),
-            authorized_patient_ids=frozenset({state["patient_id"]}),
-            correlation_id=str(current_correlation_id()),
-        )
-        with span("persistence", metadata={"operation": "save_draft_plan"}) as persistence_span:
-            result = save_draft_plan(
+        result = model_call(
+            state=state,
+            role="clarification_coordinator",
+            system_prompt=ROLE_PROMPTS["clarification_coordinator"],
+            user_prompt=json.dumps(
                 {
-                    "patient_id": state["patient_id"],
-                    "idempotency_key": f"workflow:{state['workflow_id']}:final-draft",
-                    "plan": {
-                        "request_text": state["request"],
-                        **state["final_plan"],
-                    },
+                    "approved_request": state["request"],
+                    "approved_evidence": state["evidence_research"],
+                    "approved_operations_plan": state["operations_plan"],
+                    "approved_safety_review": state["safety_review"],
+                    "evidence_sufficiency": state["evidence_sufficiency"],
+                    "human_policy_resolutions": state.get(
+                        "policy_conflict_resolutions", []
+                    ),
+                    "approved_best_practice_proposals": state.get(
+                        "best_practice_proposals", {}
+                    ),
+                    "confirmed_patient_context": confirmed_context,
+                    "instruction": "Ask only for material facts that remain unresolved.",
+                    "allowed_citations": sorted(allowed),
                 },
-                context,
+                indent=2,
+            ),
+            output_model=DischargeQuestionnaire,
+        )
+        questionnaire = dict(result.output)
+        existing_ids = {item["question_id"] for item in questionnaire["questions"]}
+        deterministic_questions = [
+            item
+            for item in evidence_gap_questions(state["evidence_sufficiency"])
+            if item["question_id"] not in existing_ids
+        ]
+        questionnaire["questions"] = (
+            questionnaire["questions"] + deterministic_questions
+        )[:12]
+        return {"discharge_questionnaire": questionnaire, **_model_update(result)}
+
+    def document_writer_node(state: WorkflowState) -> dict:
+        allowed = set(state["evidence_research"]["allowed_citations"])
+        confirmed_context = confirmed_patient_context(state["clinical_tool_results"])
+        result = model_call(
+            state=state,
+            role="discharge_document_writer",
+            system_prompt=ROLE_PROMPTS["discharge_document_writer"],
+            user_prompt=json.dumps(
+                {
+                    "approved_request": state["request"],
+                    "approved_evidence": state["evidence_research"],
+                    "approved_operations_plan": state["operations_plan"],
+                    "approved_safety_review": state["safety_review"],
+                    "evidence_sufficiency": state["evidence_sufficiency"],
+                    "policy_conflicts": state.get("policy_conflicts", []),
+                    "human_policy_resolutions": state.get(
+                        "policy_conflict_resolutions", []
+                    ),
+                    "approved_best_practice_proposals": state.get(
+                        "best_practice_proposals", {}
+                    ),
+                    "best_practice_storage_results": state.get(
+                        "best_practice_save_results", []
+                    ),
+                    "confirmed_patient_context": confirmed_context,
+                    "clarification_questions": state["discharge_questionnaire"]["questions"],
+                    "human_responses": state["clarification_responses"],
+                    "allowed_citations": sorted(allowed),
+                },
+                indent=2,
+            ),
+            output_model=DischargeDocumentDraft,
+            allowed_citations=allowed,
+        )
+        notes = decision_support_notes(
+            state.get("policy_conflicts", []),
+            state.get("policy_conflict_resolutions", []),
+        )
+        for stored in state.get("best_practice_save_results", []):
+            best_practice = stored["best_practice"]
+            notes.append(
+                "Gemini generated FHIR best practice "
+                f"{best_practice['best_practice_id']} from an administrator's corrected policy "
+                "conflict; the administrator reviewed and approved it before storage."
             )
-            persistence_span.set(ok=result.ok)
-        if not result.ok:
-            return {
-                "status": "error",
-                "errors": [f"save_draft_plan: {result.error.message}"],
-            }
+        draft = dict(result.output)
+        draft["decision_support_notes"] = notes
+        with span("persistence", metadata={"operation": "save_encrypted_discharge_document"}):
+            stored = save_document(
+                workflow=WorkflowRun.objects.get(pk=state["workflow_id"]),
+                actor_id=state["actor_id"],
+                draft=draft,
+                questionnaire=state["discharge_questionnaire"],
+                responses=state["clarification_responses"],
+                policy_conflicts=state.get("policy_conflicts", []),
+                policy_resolutions=state.get("policy_conflict_resolutions", []),
+            )
         return {
-            "saved_plan_id": result.data["plan_id"],
+            "discharge_document": stored.as_dict(),
+            **_model_update(result),
             "status": "completed",
         }
 
@@ -650,11 +1180,18 @@ def build_workflow(
     builder.add_node("review_evidence_research", _review_node("evidence_research"))
     builder.add_node("care_operations", operations_node)
     builder.add_node("review_operations_plan", _review_node("operations_plan"))
+    builder.add_node("governance_gate", governance_node)
+    builder.add_node("review_policy_conflicts", _review_policy_conflicts_node())
+    builder.add_node("best_practice_writer", best_practice_node)
+    builder.add_node(
+        "review_best_practice_proposal", _review_node("best_practice_proposal")
+    )
+    builder.add_node("persist_best_practices", persist_best_practices_node)
     builder.add_node("safety_reviewer", safety_node)
     builder.add_node("review_safety_review", _review_node("safety_review"))
-    builder.add_node("final_coordinator", final_node)
-    builder.add_node("review_final_plan", _review_node("final_plan"))
-    builder.add_node("save_draft", save_node)
+    builder.add_node("clarification_coordinator", clarification_node)
+    builder.add_node("review_discharge_questions", _review_questions_node())
+    builder.add_node("discharge_document_writer", document_writer_node)
 
     builder.add_edge(START, "review_patient_id")
     builder.add_edge("review_patient_id", "review_request")
@@ -664,12 +1201,31 @@ def build_workflow(
     builder.add_edge("evidence_researcher", "review_evidence_research")
     builder.add_edge("review_evidence_research", "care_operations")
     builder.add_edge("care_operations", "review_operations_plan")
-    builder.add_edge("review_operations_plan", "safety_reviewer")
+    builder.add_edge("review_operations_plan", "governance_gate")
+    builder.add_conditional_edges(
+        "governance_gate",
+        route_policy_review,
+        {
+            "review_policy_conflicts": "review_policy_conflicts",
+            "safety_reviewer": "safety_reviewer",
+        },
+    )
+    builder.add_conditional_edges(
+        "review_policy_conflicts",
+        route_after_policy_resolution,
+        {
+            "best_practice_writer": "best_practice_writer",
+            "safety_reviewer": "safety_reviewer",
+        },
+    )
+    builder.add_edge("best_practice_writer", "review_best_practice_proposal")
+    builder.add_edge("review_best_practice_proposal", "persist_best_practices")
+    builder.add_edge("persist_best_practices", "safety_reviewer")
     builder.add_edge("safety_reviewer", "review_safety_review")
-    builder.add_edge("review_safety_review", "final_coordinator")
-    builder.add_edge("final_coordinator", "review_final_plan")
-    builder.add_edge("review_final_plan", "save_draft")
-    builder.add_edge("save_draft", END)
+    builder.add_edge("review_safety_review", "clarification_coordinator")
+    builder.add_edge("clarification_coordinator", "review_discharge_questions")
+    builder.add_edge("review_discharge_questions", "discharge_document_writer")
+    builder.add_edge("discharge_document_writer", END)
     return builder.compile(checkpointer=checkpointer)
 
 
@@ -712,5 +1268,11 @@ def initial_workflow_state(
         tool_trace=[],
         retrieved_sources=[],
         retrieved_passages=[],
+        retrieved_evidence=[],
+        evidence_sufficiency={},
+        policy_conflicts=[],
+        policy_conflict_resolutions=[],
+        best_practice_proposals={},
+        best_practice_save_results=[],
         errors=[],
     )

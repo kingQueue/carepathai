@@ -125,6 +125,8 @@ ROLE_TASKS = {
     "evidence_researcher": TaskKind.EXTRACTION,
     "care_operations": TaskKind.DRAFTING,
     "safety_reviewer": TaskKind.REVIEW,
-    "final_coordinator": TaskKind.DRAFTING,
+    "clarification_coordinator": TaskKind.EXTRACTION,
+    "discharge_document_writer": TaskKind.DRAFTING,
+    "best_practice_writer": TaskKind.DRAFTING,
     "evaluation_judge": TaskKind.REVIEW,
 }

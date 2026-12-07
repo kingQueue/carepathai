@@ -12,12 +12,13 @@ def _extract_meta(text: str, label: str) -> str:
     return match.group(1).strip() if match else ""
 
 
-def parse_markdown_policy(file_path: Path) -> list[PolicyChunk]:
-    """Parse a hospital policy markdown document into semantic chunks."""
-    content = require_safe_document(file_path.read_text(encoding="utf-8"))
+def parse_policy_text(content: str, *, source_name: str) -> list[PolicyChunk]:
+    """Parse untrusted policy text after the prompt-injection safety boundary."""
+    content = require_safe_document(content)
+    source_stem = Path(source_name).stem
 
-    doc_id = _extract_meta(content, "Document ID") or file_path.stem
-    title = _extract_meta(content, "Title") or file_path.stem.replace("_", " ").title()
+    doc_id = _extract_meta(content, "Document ID") or source_stem
+    title = _extract_meta(content, "Title") or source_stem.replace("_", " ").title()
     citation_key = _extract_meta(content, "Citation Reference")
     if not citation_key:
         citation_match = re.search(r"\[(HVHS-[A-Z0-9\.\-\s§]+)\]", content)
@@ -67,3 +68,10 @@ def parse_markdown_policy(file_path: Path) -> list[PolicyChunk]:
         )
 
     return chunks
+
+
+def parse_markdown_policy(file_path: Path) -> list[PolicyChunk]:
+    """Parse a hospital policy markdown document into semantic chunks."""
+    return parse_policy_text(
+        file_path.read_text(encoding="utf-8"), source_name=file_path.name
+    )
