@@ -88,6 +88,7 @@ function renderPolicyConflicts(checkpoint) {
   const covered=(report.checks || []).filter((item)=>item.present).length;
   coverage.textContent=`Evidence gate: ${covered} of ${(report.checks || []).length} required categories verified.`; root.appendChild(coverage);
   for (const conflict of checkpoint.conflicts || []) {
+    const defaultResolution=conflict.default_resolution || conflict.prior_case_recommendation || {};
     const card=document.createElement("fieldset"); card.className="conflict-card"; card.dataset.conflictId=conflict.conflict_id;
     const legend=document.createElement("legend"); legend.textContent=conflict.label; card.appendChild(legend);
     const explanation=document.createElement("p"); explanation.className="question-text"; explanation.textContent=conflict.explanation; card.appendChild(explanation);
@@ -97,7 +98,7 @@ function renderPolicyConflicts(checkpoint) {
     for (const option of conflict.options) {
       const label=document.createElement("label"); label.className="policy-option";
       const radio=document.createElement("input"); radio.type="radio"; radio.name=`conflict-${conflict.conflict_id}`; radio.value=option.citation_key; radio.dataset.kind="policy";
-      if (conflict.prior_case_recommendation?.selection_type === "policy" && conflict.prior_case_recommendation.selected_citation === option.citation_key) radio.checked=true;
+      if (defaultResolution.selection_type === "policy" && defaultResolution.selected_citation === option.citation_key) radio.checked=true;
       const text=document.createElement("span"); const title=document.createElement("strong"); title.textContent=`${option.document_title} — ${option.section_title}`;
       const citation=document.createElement("small"); citation.textContent=option.citation_key; const directive=document.createElement("span"); directive.textContent=option.directive;
       text.append(title,citation,directive); label.append(radio,text); card.appendChild(label);
@@ -105,6 +106,7 @@ function renderPolicyConflicts(checkpoint) {
     for (const bestPractice of conflict.best_practices || []) {
       const label=document.createElement("label"); label.className="policy-option best-practice-option";
       const radio=document.createElement("input"); radio.type="radio"; radio.name=`conflict-${conflict.conflict_id}`; radio.value=bestPractice.best_practice_id; radio.dataset.kind="best_practice";
+      if (defaultResolution.selection_type === "best_practice" && defaultResolution.selected_best_practice_id === bestPractice.best_practice_id) radio.checked=true;
       const text=document.createElement("span"); const title=document.createElement("strong"); title.textContent=`Best practice: ${bestPractice.title}`;
       const identity=document.createElement("small"); identity.textContent=`${bestPractice.best_practice_id} · ${bestPractice.match_reason}`;
       const recommendation=document.createElement("span"); recommendation.textContent=bestPractice.recommendation;
@@ -115,7 +117,7 @@ function renderPolicyConflicts(checkpoint) {
     const customRadio=document.createElement("input"); customRadio.type="radio"; customRadio.name=`conflict-${conflict.conflict_id}`; customRadio.value="custom"; customRadio.dataset.kind="custom";
     const customWrap=document.createElement("span"); const customTitle=document.createElement("strong"); customTitle.textContent="Use approved custom direction";
     const custom=document.createElement("textarea"); custom.className="conflict-custom"; custom.maxLength=2000; custom.placeholder="Example: We follow primary care referral for cases with these conditions.";
-    if (conflict.prior_case_recommendation?.selection_type === "custom") { customRadio.checked=true; custom.value=conflict.prior_case_recommendation.custom_response || ""; }
+    if (defaultResolution.selection_type === "custom") { customRadio.checked=true; custom.value=defaultResolution.custom_response || ""; }
     custom.addEventListener("focus",()=>{ customRadio.checked=true; }); customWrap.append(customTitle,custom); customLabel.append(customRadio,customWrap); card.appendChild(customLabel);
     const itemError=document.createElement("p"); itemError.className="question-error"; itemError.setAttribute("role","alert"); itemError.hidden=true; card.appendChild(itemError);
     card.addEventListener("input",()=>{ card.classList.remove("has-error"); itemError.hidden=true; itemError.textContent=""; }); root.appendChild(card);

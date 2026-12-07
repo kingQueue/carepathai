@@ -29,6 +29,7 @@ from carepath.tools.schemas import ToolCallResult, ToolFailure
 from carepath.workflows.graph import (
     assert_best_practice_deidentified,
     build_workflow,
+    default_policy_resolution,
     final_grounding_errors,
     initial_workflow_state,
 )
@@ -37,6 +38,42 @@ from carepath.workflows.prompts import ROLE_PROMPTS
 from carepath.workflows.schemas import ClarificationQuestion, ModelUsage, RoleCallResult
 
 pytestmark = pytest.mark.django_db(transaction=True)
+
+
+def test_policy_conflict_default_is_always_a_displayed_choice():
+    conflict = {
+        "conflict_id": "conflict-default",
+        "options": [{"citation_key": "policy-a#followup"}],
+        "best_practices": [
+            {"best_practice_id": "bp-approved-12345678"}
+        ],
+    }
+    assert default_policy_resolution(conflict) == {
+        "conflict_id": "conflict-default",
+        "selection_type": "best_practice",
+        "selected_citation": "",
+        "selected_best_practice_id": "bp-approved-12345678",
+        "custom_response": "",
+    }
+
+    conflict["best_practices"] = []
+    assert default_policy_resolution(conflict)["selected_citation"] == (
+        "policy-a#followup"
+    )
+
+
+def test_policy_conflict_default_preserves_valid_prior_human_direction():
+    conflict = {
+        "conflict_id": "conflict-prior",
+        "options": [{"citation_key": "policy-a#followup"}],
+        "prior_case_recommendation": {
+            "selection_type": "custom",
+            "custom_response": "Use reviewed primary-care follow-up.",
+        },
+    }
+    resolution = default_policy_resolution(conflict)
+    assert resolution["selection_type"] == "custom"
+    assert resolution["custom_response"] == "Use reviewed primary-care follow-up."
 
 
 class FakeRoleClient:

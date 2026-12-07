@@ -264,22 +264,66 @@ def validate_policy_conflict_submission(conflicts: list[dict], edited_value: str
         ) from exc
 
 
+def default_policy_resolution(conflict: dict) -> dict:
+    """Return a visible, valid resolution for explicit human confirmation."""
+    prior = conflict.get("prior_case_recommendation") or {}
+    allowed_citations = {
+        option.get("citation_key", "") for option in conflict.get("options", [])
+    }
+    if (
+        prior.get("selection_type") == "policy"
+        and prior.get("selected_citation") in allowed_citations
+    ):
+        return {
+            "conflict_id": conflict["conflict_id"],
+            "selection_type": "policy",
+            "selected_citation": prior["selected_citation"],
+            "selected_best_practice_id": "",
+            "custom_response": "",
+        }
+    if (
+        prior.get("selection_type") == "custom"
+        and str(prior.get("custom_response", "")).strip()
+    ):
+        return {
+            "conflict_id": conflict["conflict_id"],
+            "selection_type": "custom",
+            "selected_citation": "",
+            "selected_best_practice_id": "",
+            "custom_response": prior["custom_response"].strip(),
+        }
+    best_practices = conflict.get("best_practices", [])
+    if best_practices:
+        return {
+            "conflict_id": conflict["conflict_id"],
+            "selection_type": "best_practice",
+            "selected_citation": "",
+            "selected_best_practice_id": best_practices[0]["best_practice_id"],
+            "custom_response": "",
+        }
+    options = conflict.get("options", [])
+    if not options:
+        raise ValueError("A policy conflict must contain at least one displayed option.")
+    return {
+        "conflict_id": conflict["conflict_id"],
+        "selection_type": "policy",
+        "selected_citation": options[0]["citation_key"],
+        "selected_best_practice_id": "",
+        "custom_response": "",
+    }
+
+
 def _review_policy_conflicts_node():
     def review(state: WorkflowState) -> dict:
         conflicts = state["policy_conflicts"]
-        default_resolutions = []
-        for conflict in conflicts:
-            prior = conflict.get("prior_case_recommendation") or {}
-            selection_type = prior.get("selection_type", "policy")
-            default_resolutions.append(
-                {
-                    "conflict_id": conflict["conflict_id"],
-                    "selection_type": selection_type,
-                    "selected_citation": prior.get("selected_citation", ""),
-                    "selected_best_practice_id": "",
-                    "custom_response": prior.get("custom_response", ""),
-                }
-            )
+        default_resolutions = [default_policy_resolution(item) for item in conflicts]
+        defaults_by_conflict = {
+            item["conflict_id"]: item for item in default_resolutions
+        }
+        displayed_conflicts = [
+            {**item, "default_resolution": defaults_by_conflict[item["conflict_id"]]}
+            for item in conflicts
+        ]
         usage = {
             "role": "deterministic_policy_review",
             "model": "deterministic-code",
@@ -297,7 +341,7 @@ def _review_policy_conflicts_node():
                 ),
                 "editable_value": json.dumps({"resolutions": default_resolutions}, indent=2),
                 "value_type": "policy_conflicts",
-                "conflicts": conflicts,
+                "conflicts": displayed_conflicts,
                 "evidence_sufficiency": state["evidence_sufficiency"],
                 "role": usage["role"],
                 "model": usage["model"],
