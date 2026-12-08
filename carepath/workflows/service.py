@@ -86,7 +86,9 @@ def create_workflow(
                 actor_roles=frozenset(actor_roles),
             )
             result = get_workflow_graph().invoke(state, config=_config(run))
-            return _project_graph_result(run, result)
+            projected = _project_graph_result(run, result)
+            root.set(workflow_status=projected.status)
+            return projected
 
 
 def resume_workflow(
@@ -96,13 +98,15 @@ def resume_workflow(
         raise ValueError("Only the 'continue' action is supported.")
 
     with workflow_context(run.id):
-        with span("workflow", metadata={"operation": "resume", "workflow_id": str(run.id)}):
-            return _resume_workflow(
+        with span("workflow", metadata={"operation": "resume", "workflow_id": str(run.id)}) as root:
+            projected = _resume_workflow(
                 run=run,
                 edited_value=edited_value,
                 action=action,
                 confirm_write=confirm_write,
             )
+            root.set(workflow_status=projected.status)
+            return projected
 
 
 def _resume_workflow(*, run, edited_value, action, confirm_write):

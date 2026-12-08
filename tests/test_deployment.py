@@ -53,6 +53,34 @@ def test_cheap_stack_is_scale_to_zero_and_contains_required_managed_services():
     assert 'google_secret_manager_secret_version" "document_kek' in terraform
 
 
+def test_cheap_stack_exports_traces_metrics_and_gates_releases():
+    main = read("deploy/terraform/cheap/main.tf")
+    observability = read("deploy/terraform/cheap/observability.tf")
+    deploy = read("deploy/scripts/deploy.ps1")
+    assert '"cloudtrace.googleapis.com"' in main
+    assert '"roles/cloudtrace.agent"' in main
+    assert re.search(r'CLOUD_TRACE_ENABLED\s*=\s*"true"', main)
+    assert re.search(r'SPAN_LOG_EXPORT\s*=\s*"true"', main)
+    assert "gcp-sa-vertex-eval" in main
+    for resource in (
+        'google_cloud_run_v2_job" "release_gate',
+        'google_bigquery_table" "release_gate_results',
+        'google_logging_metric" "workflow_step_latency',
+        'google_logging_metric" "mcp_tool_failures',
+        'google_logging_metric" "model_cost',
+        'google_monitoring_slo" "workflow_step_latency',
+        'google_monitoring_slo" "mcp_success',
+        'google_monitoring_alert_policy" "cost_per_workflow',
+        'google_monitoring_dashboard" "carepath',
+    ):
+        assert resource in observability
+    # The gate job shares the app's exact configuration and runs before the app is promoted.
+    assert "local.app_environment" in observability
+    gate = deploy.index("gcloud run jobs execute carepath-release-gate")
+    assert deploy.rindex('Assert-Exit "Release gate') > gate
+    assert deploy.index('Assert-Exit "Stack apply"') > gate
+
+
 def test_reference_stack_contains_every_stage14_component_and_cost_guard():
     terraform = read("deploy/terraform/full/main.tf")
     for module in ('module "frontend"', 'module "api"', 'module "ingestion"', 'module "mcp"'):

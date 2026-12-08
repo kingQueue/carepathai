@@ -164,6 +164,18 @@ LANGSMITH_PROJECT = env("LANGSMITH_PROJECT", default="carepath-stage12")
 LANGSMITH_ENDPOINT = env("LANGSMITH_ENDPOINT", default="https://api.smith.langchain.com")
 OBSERVABILITY_INJECT_DELAY_STEP = env("OBSERVABILITY_INJECT_DELAY_STEP", default="")
 OBSERVABILITY_INJECT_DELAY_SECONDS = env.float("OBSERVABILITY_INJECT_DELAY_SECONDS", default=2.0)
+# Google Cloud observability (carepath/observability/cloud.py). Off locally; the cloud stack
+# exports spans to Cloud Trace and writes one structured log line per span for log-based metrics.
+CLOUD_TRACE_ENABLED = env.bool("CLOUD_TRACE_ENABLED", default=False)
+CLOUD_TRACE_SERVICE_NAME = env("CLOUD_TRACE_SERVICE_NAME", default="carepath-demo")
+SPAN_LOG_EXPORT = env.bool("SPAN_LOG_EXPORT", default=False)
+# Release gate (carepath/evaluation/release_gate.py): the Vertex AI Gen AI evaluation service
+# location and judge model (blank = the service's default judge), the BigQuery table for results
+# (project.dataset.table, blank = no upload) and the release being evaluated.
+EVAL_VERTEX_LOCATION = env("EVAL_VERTEX_LOCATION", default="global")
+EVAL_JUDGE_MODEL = env("EVAL_JUDGE_MODEL", default="")
+EVAL_BQ_TABLE = env("EVAL_BQ_TABLE", default="")
+RELEASE_ID = env("RELEASE_ID", default="local")
 
 # Stage 13: model selection and pricing are configuration, while the policy and ceilings are code.
 COST_FLASH_LITE_MODEL = env("COST_FLASH_LITE_MODEL", default="gemini-3.1-flash-lite")

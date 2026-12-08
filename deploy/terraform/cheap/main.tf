@@ -2,8 +2,10 @@ locals {
   services = toset([
     "aiplatform.googleapis.com",
     "artifactregistry.googleapis.com",
+    "bigquery.googleapis.com",
     "billingbudgets.googleapis.com",
     "cloudbuild.googleapis.com",
+    "cloudtrace.googleapis.com",
     "compute.googleapis.com",
     "dlp.googleapis.com",
     "healthcare.googleapis.com",
@@ -53,6 +55,7 @@ resource "google_service_account" "mcp" {
 resource "google_project_iam_member" "app_roles" {
   for_each = toset([
     "roles/aiplatform.user",
+    "roles/cloudtrace.agent",
     "roles/dlp.user",
     "roles/logging.logWriter",
     "roles/monitoring.metricWriter",
@@ -237,22 +240,10 @@ resource "google_cloud_run_v2_service_iam_member" "carepath_invokes_mcp" {
   member   = "serviceAccount:${google_service_account.app.email}"
 }
 
-module "app" {
-  source          = "../modules/cloud_run_service"
-  project_id      = var.project_id
-  region          = var.region
-  name            = "carepath-demo"
-  image           = var.container_image
-  service_account = google_service_account.app.email
-  # No allUsers: Identity-Aware Proxy signs people in with Google and only enrolled accounts
-  # (var.iap_principals) get through. One instance keeps the per-person daily ceiling exact.
-  public         = false
-  iap_enabled    = true
-  vpc_subnetwork = google_compute_subnetwork.run_egress.id
-  min_instances  = 0
-  max_instances  = 1
-  memory         = "1Gi"
-  environment = {
+# Shared by the app service and the release-gate job so the gate exercises exactly the
+# configuration that ships.
+locals {
+  app_environment = {
     DJANGO_DEBUG                           = "false"
     DJANGO_ALLOWED_HOSTS                   = ".run.app"
     MODEL_PROVIDER                         = "vertex"
@@ -275,13 +266,35 @@ module "app" {
     BEST_PRACTICE_DLP                      = "gcp"
     MCP_ACTOR_ASSERTION_SIGNER             = google_service_account.app.email
     AUDIT_LOG_EXPORT                       = "true"
+    CLOUD_TRACE_ENABLED                    = "true"
+    CLOUD_TRACE_SERVICE_NAME               = "carepath-demo"
+    SPAN_LOG_EXPORT                        = "true"
   }
-  secret_environment = {
+  app_secret_environment = {
     DJANGO_SECRET_KEY             = { secret = google_secret_manager_secret.runtime["django-secret-key"].secret_id }
     MCP_INTERNAL_SECRET           = { secret = google_secret_manager_secret.runtime["mcp-internal-secret"].secret_id }
     DISCHARGE_DOCUMENT_KEK_B64    = { secret = google_secret_manager_secret.runtime["document-kek"].secret_id }
     CHECKPOINT_ENCRYPTION_KEY_B64 = { secret = google_secret_manager_secret.runtime["checkpoint-key"].secret_id }
   }
+}
+
+module "app" {
+  source          = "../modules/cloud_run_service"
+  project_id      = var.project_id
+  region          = var.region
+  name            = "carepath-demo"
+  image           = var.container_image
+  service_account = google_service_account.app.email
+  # No allUsers: Identity-Aware Proxy signs people in with Google and only enrolled accounts
+  # (var.iap_principals) get through. One instance keeps the per-person daily ceiling exact.
+  public             = false
+  iap_enabled        = true
+  vpc_subnetwork     = google_compute_subnetwork.run_egress.id
+  min_instances      = 0
+  max_instances      = 1
+  memory             = "1Gi"
+  environment        = local.app_environment
+  secret_environment = local.app_secret_environment
   depends_on = [
     google_project_service.apis,
     google_project_iam_member.app_roles,
@@ -375,4 +388,12 @@ resource "google_logging_project_sink" "audit" {
   destination            = "logging.googleapis.com/${google_logging_project_bucket_config.audit.id}"
   filter                 = "resource.type=\"cloud_run_revision\" AND jsonPayload.carepath_audit.event_type:*"
   unique_writer_identity = true
+}
+
+# The Gen AI evaluation service calls its judge (autorater) model as this service agent; its
+# default role does not include generateContent, so evaluateInstances fails with 403 without it.
+resource "google_project_iam_member" "eval_agent_calls_judge" {
+  project = var.project_id
+  role    = "roles/aiplatform.user"
+  member  = "serviceAccount:service-${data.google_project.current.number}@gcp-sa-vertex-eval.iam.gserviceaccount.com"
 }

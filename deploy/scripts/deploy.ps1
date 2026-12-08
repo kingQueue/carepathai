@@ -119,8 +119,22 @@ gcloud builds submit $McpRepoRoot --config $securityConfig --project $ProjectId 
   --substitutions "_IMAGE=$mcpImageRef"
 Assert-Exit "MCP security gate"
 
-terraform "-chdir=$stack" apply -input=false -auto-approve @commonVars `
-  "-var=container_image=$imageRef" "-var=mcp_container_image=$mcpImageRef"
+$imageVars = @("-var=container_image=$imageRef", "-var=mcp_container_image=$mcpImageRef")
+
+# Evaluation release gate (cheap pass): run the v2-cloud evaluation set through the new app
+# image before it serves anyone. Targeting the job also applies what it depends on, so the
+# internal MCP service moves to the new MCP image first and the gate tests the pair that will
+# ship. carepath-demo keeps serving the previous image unless the gate passes; the job exits
+# non-zero when any threshold in carepath/evaluation/release_gate.py is missed.
+if ($Pass -eq "cheap") {
+  terraform "-chdir=$stack" apply -input=false -auto-approve @commonVars @imageVars `
+    "-target=google_cloud_run_v2_job.release_gate"
+  Assert-Exit "Release gate job apply"
+  gcloud run jobs execute carepath-release-gate --region=$Region --project=$ProjectId --wait
+  Assert-Exit "Release gate (see the job's logs and BigQuery carepath_eval.release_gate_results)"
+}
+
+terraform "-chdir=$stack" apply -input=false -auto-approve @commonVars @imageVars
 Assert-Exit "Stack apply"
 
 if ($Pass -eq "full" -and $EnableDatabase) {

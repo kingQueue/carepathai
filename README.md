@@ -372,6 +372,50 @@ Existing secrets are replaced with new values on the first apply. Discharge docu
 best practices written earlier cannot be decrypted or verified afterwards. The document key
 version moves to `gcp-v2`, and an unsigned best practice is no longer returned.
 
+### Observability and the evaluation release gate (cheap stack)
+
+Locally nothing changes: `CLOUD_TRACE_ENABLED` and `SPAN_LOG_EXPORT` default to off, and the
+local span table and optional LangSmith mirror work as before.
+
+- **Traces.** Every `span()` (workflow step, model call, MCP tool call, retrieval,
+  persistence) is also exported to Cloud Trace with OpenTelemetry. Only an allowlist of
+  operational attributes leaves the process (`carepath/observability/cloud.py`
+  `EXPORTED_KEYS`): no patient IDs, prompts or document text.
+- **Span logs and metrics.** Each span writes one structured `carepath_span` log line linked
+  to its trace. Log-based metrics built from those lines are
+  `carepath_workflow_step_latency`, `carepath_mcp_tool_calls` / `_failures`,
+  `carepath_model_cost_usd` and `carepath_workflows_completed`.
+- **Dashboard, SLOs and alerts.** The **CarePath operations** dashboard shows the following:
+  - step latency at p50 and p95;
+  - MCP calls and failures;
+  - model spend by role;
+  - cost per completed workflow;
+  - span errors.
+
+  SLOs on the `carepath-demo` custom service, over a rolling 7 days:
+  - 95% of workflow steps finish within `slo_step_latency_ms` (45 s);
+  - 99% of MCP tool calls succeed.
+
+  Fast-burn alerts fire on both SLOs, plus a cost-per-completed-workflow alert
+  (`max_cost_per_workflow_usd`). Set `alert_email` to receive them by email. The job's own
+  traffic runs as `cloud_run_job` and is kept out of the SLOs.
+- **Release gate.** `deploy.ps1` builds and scans the images, then runs the Cloud Run job
+  `carepath-release-gate` before carepath-demo is promoted. The job uses the new app image,
+  the app's identity and the same configuration.
+  - It drives the four synthetic cases in `data/evaluations/v2-cloud/cases.json` through the
+    real workflow: Gemini on Vertex, the live MCP server and the FHIR store.
+  - The Vertex AI Gen AI evaluation service scores each draft for groundedness and clinical
+    safety, on a 1–5 rubric.
+  - One row per case goes to BigQuery `carepath_eval.release_gate_results`.
+  - The job exits non-zero below the thresholds in `carepath/evaluation/release_gate.py`
+    `GATE`, which stops the deploy. A missing judge score counts as a failure.
+  - Locally: `python manage.py release_gate --no-vertex`.
+- **Looker Studio.** Create a report with **Add data > BigQuery >
+  carepathai-516523 > carepath_eval > release_gate_results**. Useful charts:
+  - groundedness and clinical safety by `release` (time series on `generated_at`);
+  - `gate_passed` by release;
+  - `estimated_cost_usd` and `end_to_end_latency_ms` by `case_id`.
+
 ## Final discharge-document stage
 
 The final human checkpoint no longer exposes a raw plan JSON editor. The clarification role emits

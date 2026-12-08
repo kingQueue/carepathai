@@ -15,6 +15,12 @@ def main() -> None:
     django.setup()
     call_command("migrate", interactive=False, verbosity=1)
 
+    # The Cloud Run Job "carepath-release-gate" runs this image with the single argument
+    # "release-gate": score the release and exit non-zero when the gate fails.
+    if sys.argv[1:] == ["release-gate"]:
+        call_command("release_gate")
+        return
+
     port = os.environ.get("PORT", "8080")
     if not port.isdecimal() or not 1 <= int(port) <= 65535:
         raise RuntimeError("PORT must be an integer from 1 through 65535.")

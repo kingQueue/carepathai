@@ -15,6 +15,7 @@ from django.utils import timezone
 from langsmith import Client
 from langsmith.run_helpers import trace, tracing_context
 
+from carepath.observability import cloud
 from carepath.security.redaction import redact_sensitive
 
 _correlation_id: ContextVar[uuid.UUID | None] = ContextVar("correlation_id", default=None)
@@ -167,22 +168,55 @@ def span(
             if enabled
             else nullcontext(_NoopLangSmithRun(metadata=langsmith_metadata))
         )
-        with trace_context:
+        otel_tracer = cloud.tracer()
+        otel_context = (
+            otel_tracer.start_as_current_span(
+                name,
+                attributes={
+                    "carepath.run_type": run_type,
+                    "carepath.correlation_id": langsmith_metadata["correlation_id"],
+                },
+                record_exception=True,
+                set_status_on_exception=True,
+            )
+            if otel_tracer
+            else nullcontext(None)
+        )
+        with otel_context as otel_span, trace_context:
             with run_context as langsmith_run:
                 if delay_step == name:
                     time.sleep(max(settings.OBSERVABILITY_INJECT_DELAY_SECONDS, 0))
                 try:
                     yield handle
                 except Exception as exc:
+                    _finish_cloud(otel_span, name, run_type, started_perf, handle, error=exc)
                     _finish_local(local, started_perf, handle, error=exc)
                     raise
                 else:
                     safe_metadata = redact_sensitive(handle.metadata)
                     langsmith_run.metadata.update(safe_metadata)
                     langsmith_run.end(outputs={"metrics": safe_metadata})
+                    _finish_cloud(otel_span, name, run_type, started_perf, handle)
                     _finish_local(local, started_perf, handle)
     finally:
         _span_id.reset(span_token)
+        if parent_id is None:
+            cloud.flush()
+
+
+def _finish_cloud(otel_span, name, run_type, started_perf, handle, error=None) -> None:
+    metadata = redact_sensitive(handle.metadata)
+    cloud.set_attributes(otel_span, metadata)
+    cloud.log_span(
+        otel_span=otel_span,
+        name=name,
+        run_type=run_type,
+        duration_ms=(time.perf_counter() - started_perf) * 1000,
+        error=error,
+        correlation_id=str(current_correlation_id()),
+        workflow_id=str(_workflow_id.get()) if _workflow_id.get() else None,
+        metadata=metadata,
+    )
 
 
 def _finish_local(local, started_perf: float, handle: SpanHandle, error=None) -> None:

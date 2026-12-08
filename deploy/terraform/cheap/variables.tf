@@ -67,3 +67,21 @@ variable "audit_log_retention_days" {
   type    = number
   default = 365
 }
+
+variable "alert_email" {
+  type        = string
+  default     = ""
+  description = "Optional email for SLO and cost alerts; empty keeps alerts console-only."
+}
+
+variable "slo_step_latency_ms" {
+  type        = number
+  default     = 45000
+  description = "Latency SLO threshold for one workflow step (create or resume), in milliseconds."
+}
+
+variable "max_cost_per_workflow_usd" {
+  type        = number
+  default     = 0.05
+  description = "Alert when estimated Gemini spend per completed workflow exceeds this."
+}
