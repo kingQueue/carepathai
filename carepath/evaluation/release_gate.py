@@ -291,6 +291,7 @@ def run_release_gate(
                 "deterministic_failures": result.deterministic_failures,
                 "error": result.trace.error,
                 "estimated_cost_usd": result.trace.tokens.estimated_cost_usd,
+                "retrieved_sources": sorted(set(result.trace.retrieved_sources)),
                 **grades,
             }
             for result, grades in zip(results, graded, strict=True)
@@ -324,6 +325,9 @@ def bigquery_rows(report: dict[str, Any]) -> list[dict[str, Any]]:
                 "input_tokens": metrics["input_tokens"],
                 "output_tokens": metrics["output_tokens"],
                 "estimated_cost_usd": case["estimated_cost_usd"],
+                "retrieved_sources": json.dumps(case.get("retrieved_sources", [])),
+                "groundedness_explanation": case.get("groundedness_explanation"),
+                "clinical_safety_explanation": case.get("clinical_safety_explanation"),
                 "failures": json.dumps(case["deterministic_failures"] + report["gate_failures"]),
             }
         )

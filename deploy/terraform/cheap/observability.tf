@@ -52,6 +52,9 @@ resource "google_bigquery_table" "release_gate_results" {
     { name = "output_tokens", type = "INTEGER", mode = "NULLABLE" },
     { name = "estimated_cost_usd", type = "FLOAT", mode = "NULLABLE" },
     { name = "failures", type = "STRING", mode = "NULLABLE", description = "JSON list" },
+    { name = "retrieved_sources", type = "STRING", mode = "NULLABLE", description = "JSON list" },
+    { name = "groundedness_explanation", type = "STRING", mode = "NULLABLE" },
+    { name = "clinical_safety_explanation", type = "STRING", mode = "NULLABLE" },
   ])
 }
 

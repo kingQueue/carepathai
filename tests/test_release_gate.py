@@ -156,6 +156,10 @@ def test_bigquery_rows_are_streamed_with_idempotent_insert_ids(monkeypatch):
     first = body["rows"][0]
     assert first["insertId"] == f"{report['gate_run_id']}:{first['json']['case_id']}"
     assert first["json"]["gate_passed"] is True
+    # The judge's reasons and the retrieved sources travel with each row for diagnosis.
+    assert json.loads(first["json"]["retrieved_sources"])
+    assert "groundedness_explanation" in first["json"]
+    assert "clinical_safety_explanation" in first["json"]
 
 
 def test_bigquery_insert_errors_raise():
