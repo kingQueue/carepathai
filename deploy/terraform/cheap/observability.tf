@@ -333,12 +333,13 @@ resource "google_monitoring_dashboard" "carepath" {
       columns = 12
       tiles = [
         {
-          xPos = 0, yPos = 0, width = 6, height = 4
+          width = 6, height = 4
           widget = {
             title = "Workflow step latency p50 / p95 (ms)"
             xyChart = {
               dataSets = [for p in ["50", "95"] : {
                 plotType       = "LINE"
+                targetAxis     = "Y1"
                 legendTemplate = "p${p}"
                 timeSeriesQuery = {
                   timeSeriesFilter = {
@@ -355,12 +356,13 @@ resource "google_monitoring_dashboard" "carepath" {
           }
         },
         {
-          xPos = 6, yPos = 0, width = 6, height = 4
+          xPos = 6, width = 6, height = 4
           widget = {
             title = "MCP tool calls vs failures"
             xyChart = {
               dataSets = [for m in [google_logging_metric.mcp_tool_calls.name, google_logging_metric.mcp_tool_failures.name] : {
                 plotType       = "STACKED_BAR"
+                targetAxis     = "Y1"
                 legendTemplate = m
                 timeSeriesQuery = {
                   timeSeriesFilter = {
@@ -377,12 +379,13 @@ resource "google_monitoring_dashboard" "carepath" {
           }
         },
         {
-          xPos = 0, yPos = 4, width = 6, height = 4
+          yPos = 4, width = 6, height = 4
           widget = {
             title = "Model spend by role (USD per hour)"
             xyChart = {
               dataSets = [{
-                plotType = "STACKED_AREA"
+                plotType   = "STACKED_AREA"
+                targetAxis = "Y1"
                 timeSeriesQuery = {
                   prometheusQuery = "sum by (role) (increase(logging_googleapis_com:user_${google_logging_metric.model_cost.name}_sum[1h]))"
                 }
@@ -396,7 +399,8 @@ resource "google_monitoring_dashboard" "carepath" {
             title = "Cost per completed workflow (USD, 24 h window)"
             xyChart = {
               dataSets = [{
-                plotType = "LINE"
+                plotType   = "LINE"
+                targetAxis = "Y1"
                 timeSeriesQuery = {
                   prometheusQuery = "sum(increase(logging_googleapis_com:user_${google_logging_metric.model_cost.name}_sum[1d])) / sum(increase(logging_googleapis_com:user_${google_logging_metric.workflows_completed.name}[1d]))"
                 }
@@ -405,7 +409,7 @@ resource "google_monitoring_dashboard" "carepath" {
           }
         },
         {
-          xPos = 0, yPos = 8, width = 12, height = 4
+          yPos = 8, width = 12, height = 4
           widget = {
             title = "Span errors"
             logsPanel = {

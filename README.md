@@ -399,6 +399,9 @@ local span table and optional LangSmith mirror work as before.
   Fast-burn alerts fire on both SLOs, plus a cost-per-completed-workflow alert
   (`max_cost_per_workflow_usd`). Set `alert_email` to receive them by email. The job's own
   traffic runs as `cloud_run_job` and is kept out of the SLOs.
+  On a new project, Cloud Monitoring can reject the SLOs and the cost alert until the new
+  log-based metrics have propagated (up to about 10 minutes). If that happens, the first
+  deploy fails at the stack apply; run it again.
 - **Release gate.** `deploy.ps1` builds and scans the images, then runs the Cloud Run job
   `carepath-release-gate` before carepath-demo is promoted. The job uses the new app image,
   the app's identity and the same configuration.
