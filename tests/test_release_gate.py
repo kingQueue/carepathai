@@ -172,3 +172,36 @@ def test_bigquery_insert_errors_raise():
     session = FakeSession(FakeResponse(body={"insertErrors": [{"index": 0}]}))
     with pytest.raises(RuntimeError):
         release_gate.write_bigquery(report, "p.d.t", session)
+
+
+def test_command_records_results_even_when_local_report_is_unwritable(monkeypatch, tmp_path):
+    # Cloud Run images are read-only: the run must still reach BigQuery and the log line.
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    from carepath.management.commands import release_gate as command
+
+    report = {
+        "gate_run_id": "g",
+        "release": "r",
+        "passed": True,
+        "gate_failures": [],
+        "aggregate": {"case_count": 1},
+    }
+    written = []
+    monkeypatch.setattr(command, "run_release_gate", lambda *a, **k: report)
+    monkeypatch.setattr(command, "write_bigquery", lambda rep, table: written.append(table))
+    blocker = tmp_path / "blocked"
+    blocker.write_text("not a directory")
+    out, err = StringIO(), StringIO()
+    call_command(
+        "release_gate",
+        output=str(blocker / "report.json"),
+        bq_table="p.d.t",
+        stdout=out,
+        stderr=err,
+    )
+    assert written == ["p.d.t"]
+    assert json.loads(out.getvalue())["carepath_release_gate"]["passed"] is True
+    assert "Could not write local report" in err.getvalue()

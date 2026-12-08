@@ -40,12 +40,17 @@ class Command(BaseCommand):
             use_vertex=not options["no_vertex"],
             case_ids=set(options["case_ids"] or []),
         )
-        output = Path(options["output"])
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(json.dumps(report, indent=2), encoding="utf-8")
         table = options["bq_table"] or settings.EVAL_BQ_TABLE
         if table:
             write_bigquery(report, table)
+        # The local report is a convenience; in a container the image filesystem is read-only,
+        # and BigQuery plus the log line below are the record of the run.
+        output = Path(options["output"])
+        try:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        except OSError as exc:
+            self.stderr.write(f"Could not write local report {output}: {exc}")
         aggregate = report["aggregate"]
         # One JSON line, so the job's result is easy to find in Cloud Logging.
         self.stdout.write(
