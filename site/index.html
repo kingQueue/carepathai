@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>CarePath AI · Architecture on Google Cloud</title>
+  <meta name="description" content="CarePath AI: a human-in-the-loop agentic discharge-planning workflow and a private healthcare operations MCP server on Google Cloud. Synthetic data only.">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="alternate" type="text/plain" href="llms.txt" title="Agent-readable index">
+</head>
+<body>
+<header class="app-header">
+  <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">C</span>CarePath AI</a>
+  <nav class="nav" aria-label="Site">
+    <a href="./" aria-current="page">Overview</a>
+    <a href="#architecture">Architecture</a>
+    <a href="agents.html">Agent integration guide</a>
+    <a href="https://github.com/kingQueue/carepathai">Source</a>
+  </nav>
+</header>
+
+<main class="page-shell">
+  <section class="panel">
+    <div class="eyebrow">Agentic workflow · MCP · Google Cloud</div>
+    <h1>Discharge planning that an AI drafts and a person approves</h1>
+    <p class="lede">CarePath AI is a team of AI agents that drafts hospital discharge plans: it reads the patient record, checks medications and follow-ups, applies hospital policy and writes the discharge document. A clinician reviews and edits every step before anything is saved.</p>
+    <p class="notice">Every patient in this project is synthetic. No real health data is used, stored or shown.</p>
+    <div class="chips">
+      <span class="chip">Cloud Run</span><span class="chip">Vertex AI Gemini</span><span class="chip">Cloud Healthcare API (FHIR)</span>
+      <span class="chip">Identity-Aware Proxy</span><span class="chip">LangGraph</span><span class="chip">Model Context Protocol</span><span class="chip">Terraform</span>
+    </div>
+  </section>
+
+  <section class="panel" id="architecture" aria-labelledby="arch-title">
+    <div class="eyebrow">Cloud architecture</div>
+    <h2 id="arch-title">How the pieces connect</h2>
+    <p class="muted">Two Cloud Run services in one Google Cloud project (us-central1), deployed with Terraform. Both scale to zero when idle.</p>
+    <div class="diagram" role="img" aria-label="Architecture map. A user's browser reaches Identity-Aware Proxy, which forwards signed-in users to the CarePath Cloud Run service. CarePath calls Vertex AI Gemini, Cloud DLP, IAM Credentials, Secret Manager and a Cloud Storage policy bucket. Over a private VPC path it calls the healthcare-ops-mcp Cloud Run service, which has internal-only ingress and reads and writes the Cloud Healthcare API FHIR store. Cloud Build scans images into Artifact Registry; Cloud Logging copies audit events to a 365-day log bucket; a billing budget alerts at 10 dollars.">
+      <svg viewBox="0 0 1100 670" xmlns="http://www.w3.org/2000/svg" font-family="'Google Sans',Roboto,Arial,sans-serif">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5f6368"/></marker>
+          <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1a73e8"/></marker>
+          <filter id="lift" x="-5%" y="-5%" width="110%" height="120%"><feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#3c4043" flood-opacity=".14"/></filter>
+        </defs>
+
+        <!-- Project boundary -->
+        <rect x="180" y="16" width="904" height="640" rx="4" fill="#fff" stroke="#1a73e8" stroke-width="1.5" stroke-dasharray="6 4"/>
+        <rect x="196" y="6" width="300" height="22" fill="#f8f9fa"/>
+        <text x="204" y="22" font-size="13" font-weight="600" fill="#174ea6">Google Cloud project · us-central1</text>
+
+        <!-- Browser -->
+        <g filter="url(#lift)"><rect x="16" y="150" width="138" height="78" rx="3" fill="#fff" stroke="#dadce0"/></g>
+        <rect x="16" y="150" width="4" height="78" fill="#5f6368"/>
+        <text x="30" y="176" font-size="13.5" font-weight="600" fill="#202124">Clinician</text>
+        <text x="30" y="194" font-size="11.5" fill="#5f6368">Browser or an</text>
+        <text x="30" y="209" font-size="11.5" fill="#5f6368">agent client</text>
+
+        <!-- IAP -->
+        <g filter="url(#lift)"><rect x="206" y="150" width="146" height="78" rx="3" fill="#fff" stroke="#dadce0"/></g>
+        <rect x="206" y="150" width="4" height="78" fill="#f9ab00"/>
+        <text x="220" y="174" font-size="13.5" font-weight="600" fill="#202124">Identity-Aware</text>
+        <text x="220" y="191" font-size="13.5" font-weight="600" fill="#202124">Proxy</text>
+        <text x="220" y="210" font-size="11.5" fill="#5f6368">Google sign-in, enrolled</text>
+        <text x="220" y="224" font-size="11.5" fill="#5f6368">users only</text>
+
+        <!-- CarePath app -->
+        <g filter="url(#lift)"><rect x="392" y="96" width="262" height="186" rx="3" fill="#fff" stroke="#1a73e8" stroke-width="1.3"/></g>
+        <rect x="392" y="96" width="262" height="30" rx="3" fill="#e8f0fe"/>
+        <text x="406" y="116" font-size="13.5" font-weight="700" fill="#174ea6">Cloud Run · carepath-demo</text>
+        <text x="406" y="148" font-size="12.5" fill="#202124">Django REST API + workflow UI</text>
+        <text x="406" y="170" font-size="12.5" fill="#202124">LangGraph agents with human checkpoints</text>
+        <text x="406" y="192" font-size="12.5" fill="#202124">Checks IAP's signed header</text>
+        <text x="406" y="214" font-size="12.5" fill="#202124">Encrypted (AES-GCM) checkpoints</text>
+        <text x="406" y="236" font-size="12.5" fill="#202124">Prompt-injection and cost guards</text>
+        <text x="406" y="266" font-size="11" fill="#5f6368">Service account: carepath-cheap-app</text>
+
+        <!-- Right column services -->
+        <g font-size="11.5" fill="#5f6368">
+          <g filter="url(#lift)"><rect x="712" y="44" width="200" height="50" rx="3" fill="#fff" stroke="#dadce0"/></g>
+          <rect x="712" y="44" width="4" height="50" fill="#1a73e8"/>
+          <text x="726" y="64" font-size="13" font-weight="600" fill="#202124">Vertex AI · Gemini</text>
+          <text x="726" y="82">Structured agent roles</text>
+
+          <g filter="url(#lift)"><rect x="712" y="104" width="200" height="50" rx="3" fill="#fff" stroke="#dadce0"/></g>
+          <rect x="712" y="104" width="4" height="50" fill="#f9ab00"/>
+          <text x="726" y="124" font-size="13" font-weight="600" fill="#202124">Cloud DLP</text>
+          <text x="726" y="142">Blocks identifiers in saved text</text>
+
+          <g filter="url(#lift)"><rect x="712" y="164" width="200" height="50" rx="3" fill="#fff" stroke="#dadce0"/></g>
+          <rect x="712" y="164" width="4" height="50" fill="#f9ab00"/>
+          <text x="726" y="184" font-size="13" font-weight="600" fill="#202124">IAM Credentials</text>
+          <text x="726" y="202">signJwt caller assertions</text>
+
+          <g filter="url(#lift)"><rect x="712" y="224" width="200" height="50" rx="3" fill="#fff" stroke="#dadce0"/></g>
+          <rect x="712" y="224" width="4" height="50" fill="#f9ab00"/>
+          <text x="726" y="244" font-size="13" font-weight="600" fill="#202124">Secret Manager</text>
+          <text x="726" y="262">Keys, write-only from Terraform</text>
+
+          <g filter="url(#lift)"><rect x="712" y="284" width="200" height="50" rx="3" fill="#fff" stroke="#dadce0"/></g>
+          <rect x="712" y="284" width="4" height="50" fill="#188038"/>
+          <text x="726" y="304" font-size="13" font-weight="600" fill="#202124">Cloud Storage</text>
+          <text x="726" y="322">Hospital policy documents</text>
+        </g>
+
+        <!-- App -> right column -->
+        <g stroke="#5f6368" stroke-width="1.3" fill="none" marker-end="url(#arrow)">
+          <path d="M654 140 H684 V69 H710"/>
+          <path d="M684 129 H710"/>
+          <path d="M684 189 H710"/>
+          <path d="M654 200 H684 V309 H710"/>
+          <path d="M684 249 H710"/>
+        </g>
+
+        <!-- Browser -> IAP -> App -->
+        <path d="M154 189 H204" stroke="#1a73e8" stroke-width="2" fill="none" marker-end="url(#arrow-blue)"/>
+        <text x="162" y="181" font-size="10" fill="#5f6368">HTTPS</text>
+        <path d="M352 189 H390" stroke="#1a73e8" stroke-width="2" fill="none" marker-end="url(#arrow-blue)"/>
+
+        <!-- MCP service -->
+        <g filter="url(#lift)"><rect x="392" y="408" width="262" height="150" rx="3" fill="#fff" stroke="#1a73e8" stroke-width="1.3"/></g>
+        <rect x="392" y="408" width="262" height="30" rx="3" fill="#e8f0fe"/>
+        <text x="406" y="428" font-size="13.5" font-weight="700" fill="#174ea6">Cloud Run · healthcare-ops-mcp</text>
+        <text x="406" y="460" font-size="12.5" fill="#202124">MCP over Streamable HTTP at /mcp</text>
+        <text x="406" y="482" font-size="12.5" fill="#202124">6 tools: patient, meds, follow-ups,</text>
+        <text x="406" y="500" font-size="12.5" fill="#202124">appointments, best practices</text>
+        <text x="406" y="522" font-size="12.5" fill="#202124">Internal ingress only, IAM invoker</text>
+        <text x="406" y="546" font-size="11" fill="#5f6368">Service account: healthcare-ops-mcp</text>
+
+        <!-- App -> MCP private path -->
+        <path d="M523 282 V406" stroke="#1a73e8" stroke-width="2" fill="none" marker-end="url(#arrow-blue)"/>
+        <rect x="538" y="300" width="160" height="90" rx="3" fill="#f8f9fa" stroke="#dadce0" stroke-dasharray="4 3"/>
+        <text x="548" y="318" font-size="11.5" font-weight="600" fill="#202124">Private path</text>
+        <text x="548" y="334" font-size="11" fill="#5f6368">VPC carepath, Direct VPC</text>
+        <text x="548" y="349" font-size="11" fill="#5f6368">egress (10.8.0.0/26)</text>
+        <text x="548" y="365" font-size="11" fill="#5f6368">ID token + signed actor</text>
+        <text x="548" y="380" font-size="11" fill="#5f6368">JWT on every call</text>
+
+        <!-- FHIR -->
+        <g filter="url(#lift)"><rect x="712" y="440" width="200" height="86" rx="3" fill="#fff" stroke="#dadce0"/></g>
+        <rect x="712" y="440" width="4" height="86" fill="#188038"/>
+        <text x="726" y="462" font-size="13" font-weight="600" fill="#202124">Cloud Healthcare API</text>
+        <text x="726" y="480" font-size="11.5" fill="#5f6368">FHIR R4 store: synthetic</text>
+        <text x="726" y="495" font-size="11.5" fill="#5f6368">patients + signed best</text>
+        <text x="726" y="510" font-size="11.5" fill="#5f6368">practices (PlanDefinition)</text>
+        <path d="M654 483 H710" stroke="#5f6368" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+        <text x="660" y="474" font-size="10.5" fill="#5f6368">FHIR REST</text>
+
+        <!-- Ops & security band -->
+        <rect x="196" y="580" width="872" height="62" rx="3" fill="#f8f9fa" stroke="#dadce0"/>
+        <text x="206" y="598" font-size="11" font-weight="700" fill="#5f6368" letter-spacing=".06em">BUILD · AUDIT · COST</text>
+        <g font-size="11.5" fill="#202124">
+          <text x="206" y="624"><tspan font-weight="600">Cloud Build</tspan> scans images, deps, secrets</text>
+          <text x="450" y="624">→ <tspan font-weight="600">Artifact Registry</tspan> (by digest)</text>
+          <text x="660" y="624"><tspan font-weight="600">Logging</tspan> → 365-day audit bucket</text>
+          <text x="900" y="624"><tspan font-weight="600">Budget</tspan> alert at $10</text>
+        </g>
+        <path d="M555 578 V560" stroke="#5f6368" stroke-width="1" stroke-dasharray="3 3" fill="none" marker-end="url(#arrow)"/>
+
+        <!-- Outside: local option -->
+        <g filter="url(#lift)"><rect x="16" y="420" width="138" height="112" rx="3" fill="#fff" stroke="#dadce0" stroke-dasharray="4 3"/></g>
+        <text x="28" y="444" font-size="12.5" font-weight="600" fill="#202124">Local mode</text>
+        <text x="28" y="463" font-size="11" fill="#5f6368">Same code on a laptop:</text>
+        <text x="28" y="479" font-size="11" fill="#5f6368">Ollama Gemma model,</text>
+        <text x="28" y="495" font-size="11" fill="#5f6368">SQLite, local MCP,</text>
+        <text x="28" y="511" font-size="11" fill="#5f6368">demo bearer tokens</text>
+      </svg>
+    </div>
+    <div class="legend">
+      <span style="--c:#1a73e8">Compute and AI</span>
+      <span style="--c:#f9ab00">Security and identity</span>
+      <span style="--c:#188038">Data</span>
+      <span style="--c:#5f6368">People and operations</span>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="summary-title">
+    <div class="eyebrow">In plain terms</div>
+    <h2 id="summary-title">What it does and why it matters</h2>
+    <div class="card-grid">
+      <div class="card"><h3>A team of AI agents, one workflow</h3><p>A coordinator plans the work, a researcher finds the relevant policy, an operations agent checks medications and appointments, and a safety reviewer looks for gaps before the discharge document is written.</p></div>
+      <div class="card yellow"><h3>A person approves every step</h3><p>The workflow pauses after each agent so a clinician can read and edit its output. Nothing is saved until someone explicitly confirms it.</p></div>
+      <div class="card green"><h3>Speaks the healthcare standard</h3><p>Patient data comes from a FHIR store in the Cloud Healthcare API, the same standard hospital systems use, through a separate tool server any agent can call.</p></div>
+      <div class="card green"><h3>Learns from approved decisions</h3><p>When policies conflict and a clinician resolves it, an administrator can save the resolution as a signed best practice that later runs reuse.</p></div>
+      <div class="card yellow"><h3>Secure by default</h3><p>Google sign-in in front of the app, a tool server that is unreachable from the internet, encrypted workflow state, scans for personal data and prompt injection, and a year of audit logs.</p></div>
+      <div class="card red"><h3>Cheap to run</h3><p>Both services scale to zero, a fast low-cost Gemini model does the work, and there are per-user daily limits and a $10 budget alert.</p></div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="flow-title">
+    <div class="eyebrow">A request, start to finish</div>
+    <h2 id="flow-title">What happens when a clinician asks for a discharge plan</h2>
+    <ol class="steps">
+      <li>The clinician signs in with Google. Identity-Aware Proxy lets in only enrolled accounts, and the app maps each account to a role and the patients it may see.</li>
+      <li>They pick a synthetic patient and describe what they need. The patient and the request are each confirmed before any AI runs.</li>
+      <li>Gemini drafts a plan, and the researcher pulls cited evidence from the hospital policy documents.</li>
+      <li>The operations agent calls the tool server to read the patient summary, check medication allergies and find follow-up appointments.</li>
+      <li>If two policies disagree, the clinician picks one. An administrator can store that choice as a reusable best practice.</li>
+      <li>A safety review flags unsupported claims, the clinician answers any open questions, and the discharge document is written as an encrypted PDF.</li>
+    </ol>
+  </section>
+
+  <section class="panel" aria-labelledby="more-title">
+    <div class="eyebrow">Go further</div>
+    <h2 id="more-title">For builders</h2>
+    <p><a href="agents.html">Agent integration guide</a>: endpoints, tool schemas, sign-in and failure codes for connecting the MCP server or the whole workflow to another agent. Also in plain text at <a href="llms.txt">llms.txt</a>.</p>
+    <p>Source: <a href="https://github.com/kingQueue/carepathai">carepathai</a> (app, Terraform, evaluations) and <a href="https://github.com/kingQueue/healthcare_ops_mcp">healthcare_ops_mcp</a> (MCP server).</p>
+  </section>
+</main>
+<footer>CarePath AI is a portfolio project. Synthetic data only; not for clinical use.</footer>
+</body>
+</html>
