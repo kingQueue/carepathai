@@ -19,7 +19,7 @@ a:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
 .nav a:hover { color:var(--text); background:var(--grey-soft); }
 .nav a[aria-current="page"] { color:var(--blue-dark); background:var(--blue-soft); }
 
-.page-shell { width:min(100% - 32px,1120px); margin:24px auto 48px; display:grid; gap:16px; }
+.page-shell { width:min(100% - 32px,1120px); margin:24px auto 48px; display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
 .panel { padding:24px 28px; background:var(--surface); border:1px solid var(--border); border-radius:3px; box-shadow:0 1px 2px rgb(60 64 67 / 10%); }
 .eyebrow { margin-bottom:4px; color:var(--blue-dark); font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
 h1,h2,h3 { margin:0; font-weight:500; letter-spacing:-.01em; }
@@ -67,5 +67,7 @@ footer { color:var(--muted); font-size:13px; text-align:center; padding:8px 0 24
   .page-shell { width:min(100% - 20px,1120px); margin-top:10px; }
   .panel { padding:18px; }
   h1 { font-size:23px; }
+  /* Wide tables scroll inside their panel instead of widening the page. */
+  table { display:block; overflow-x:auto; }
 }
 .keep-codes td:nth-child(2) code, .keep-codes th code { white-space:nowrap; }
