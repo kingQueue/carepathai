@@ -362,7 +362,11 @@ Before the first deploy:
    - the MCP service must not answer public requests.
 
    Scripts cannot pass IAP here, because without an organization IAP will not allow-list
-   gcloud's OAuth client. Finish the check in a browser at `<url>/workflow`.
+   gcloud's OAuth client. Finish the check in a browser at `<url>/workflow`. To exercise the
+   governed best-practice path end to end (conflict, custom resolution, DLP-gated signed save,
+   verified read-back), paste `scripts/verify-best-practice-flow.browser.js` into the developer
+   console of that signed-in page. Locally, `scripts/verify-best-practice-flow.ps1` runs the
+   same flow with the administrator demo token.
 
 Existing secrets are replaced with new values on the first apply. Discharge documents and
 best practices written earlier cannot be decrypted or verified afterwards. The document key
