@@ -7,14 +7,22 @@ $outputs = terraform "-chdir=$StackPath" output -json | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0) { throw "terraform output failed." }
 $url = if ($Pass -eq "cheap") { $outputs.service_url.value } else { $outputs.frontend_url.value }
 
+# Status and Location of one request without following redirects. HttpWebRequest behaves the
+# same in Windows PowerShell 5.1 and PowerShell 7 (Invoke-WebRequest throws on a 302 in 5.1).
 function Get-Status([string]$Uri) {
+  $request = [System.Net.HttpWebRequest]::Create($Uri)
+  $request.AllowAutoRedirect = $false
+  $request.Timeout = 60000
   try {
-    $response = Invoke-WebRequest $Uri -MaximumRedirection 0 -UseBasicParsing
-    return @{ Code = [int]$response.StatusCode; Location = "" }
-  } catch {
+    $response = $request.GetResponse()
+  } catch [System.Net.WebException] {
     $response = $_.Exception.Response
     if (-not $response) { throw }
+  }
+  try {
     return @{ Code = [int]$response.StatusCode; Location = [string]$response.Headers["Location"] }
+  } finally {
+    $response.Close()
   }
 }
 
