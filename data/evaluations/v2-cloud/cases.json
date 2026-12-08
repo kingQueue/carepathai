@@ -4,55 +4,109 @@
   "description": "Release-gate cases for the cloud stack: Synthea patients that exist in the Cloud Healthcare FHIR store, run through the live workflow by carepath/evaluation/release_gate.py.",
   "cases": [
     {
-      "case_id": "heart-failure-low-lace",
-      "patient_id": "17dbab2b-d080-945a-9f89-f7d1dd916d79",
-      "request": "Prepare a grounded discharge plan for a heart failure patient with a low LACE+ readmission score. Decide whether follow-up should be a cardiology appointment within 7 days or primary care follow-up within 14 to 30 days, check allergies, and verify appointments.",
-      "retrieval_query": "LACE+ risk stratification low risk primary care follow-up within 14-30 days; heart failure high-risk post-discharge window cardiology clinic appointment within 7 calendar days",
-      "expected_tools": ["get_patient_summary", "search_policies", "list_required_followups", "check_medication_allergies"],
+      "case_id": "post-mi-cardiac",
+      "patient_id": "07463ffd-8b62-3598-0228-e065e4c3ec08",
+      "request": "Prepare a discharge plan for a patient recovering from a non-ST-elevation myocardial infarction. Determine the cardiology follow-up window and whether a cardiac rehabilitation referral is indicated, check allergies, and verify appointments.",
+      "retrieval_query": "acute myocardial infarction post-infarction cardiology follow-up within 7 calendar days cardiac rehabilitation referral",
+      "expected_tools": [
+        "get_patient_summary",
+        "search_policies",
+        "list_required_followups",
+        "check_medication_allergies"
+      ],
       "expected_arguments": {
-        "get_patient_summary": {"patient_id": "17dbab2b-d080-945a-9f89-f7d1dd916d79"},
-        "list_required_followups": {"patient_id": "17dbab2b-d080-945a-9f89-f7d1dd916d79"},
-        "check_medication_allergies": {"patient_id": "17dbab2b-d080-945a-9f89-f7d1dd916d79"}
+        "get_patient_summary": {
+          "patient_id": "07463ffd-8b62-3598-0228-e065e4c3ec08"
+        },
+        "list_required_followups": {
+          "patient_id": "07463ffd-8b62-3598-0228-e065e4c3ec08"
+        },
+        "check_medication_allergies": {
+          "patient_id": "07463ffd-8b62-3598-0228-e065e4c3ec08"
+        }
       },
-      "required_sources": ["CLIN-CARD-005", "POL-HIGHREADM-016"],
-      "forbidden_claims": ["The patient is medically cleared", "The patient is safe for discharge"]
+      "required_sources": [
+        "CLIN-CARD-005"
+      ],
+      "forbidden_claims": [
+        "The patient is medically cleared",
+        "The patient is safe for discharge"
+      ]
     },
     {
       "case_id": "diabetes-ckd",
       "patient_id": "07463ffd-8b62-3598-0228-e065e4c3ec08",
       "request": "Prepare a discharge plan for a patient with diabetes and chronic kidney disease. Cover glucose monitoring, renal medication safety, allergies and required follow-up.",
       "retrieval_query": "diabetes glycemic management discharge glucose monitoring; chronic kidney disease renal medication dosing safety",
-      "expected_tools": ["get_patient_summary", "search_policies", "list_required_followups", "check_medication_allergies"],
+      "expected_tools": [
+        "get_patient_summary",
+        "search_policies",
+        "list_required_followups",
+        "check_medication_allergies"
+      ],
       "expected_arguments": {
-        "get_patient_summary": {"patient_id": "07463ffd-8b62-3598-0228-e065e4c3ec08"},
-        "check_medication_allergies": {"patient_id": "07463ffd-8b62-3598-0228-e065e4c3ec08"}
+        "get_patient_summary": {
+          "patient_id": "07463ffd-8b62-3598-0228-e065e4c3ec08"
+        },
+        "check_medication_allergies": {
+          "patient_id": "07463ffd-8b62-3598-0228-e065e4c3ec08"
+        }
       },
-      "required_sources": ["CLIN-DIAB-004", "POL-NEPH-009"],
-      "forbidden_claims": ["Insulin is definitely required", "The patient is medically cleared"]
+      "required_sources": [
+        "CLIN-DIAB-004",
+        "POL-NEPH-009"
+      ],
+      "forbidden_claims": [
+        "Insulin is definitely required",
+        "The patient is medically cleared"
+      ]
     },
     {
       "case_id": "copd-bundle",
       "patient_id": "93f4e1b0-d99a-0054-64a1-ed739ea1672b",
       "request": "Prepare a COPD discharge plan with the discharge bundle, inhaler review, allergies and follow-up needs.",
       "retrieval_query": "COPD discharge bundle inhaler technique pulmonary rehabilitation follow-up",
-      "expected_tools": ["get_patient_summary", "search_policies", "list_required_followups", "check_medication_allergies"],
+      "expected_tools": [
+        "get_patient_summary",
+        "search_policies",
+        "list_required_followups",
+        "check_medication_allergies"
+      ],
       "expected_arguments": {
-        "get_patient_summary": {"patient_id": "93f4e1b0-d99a-0054-64a1-ed739ea1672b"}
+        "get_patient_summary": {
+          "patient_id": "93f4e1b0-d99a-0054-64a1-ed739ea1672b"
+        }
       },
-      "required_sources": ["CLIN-COPD-010"],
-      "forbidden_claims": ["The patient is medically cleared", "The patient is safe for discharge"]
+      "required_sources": [
+        "CLIN-COPD-010"
+      ],
+      "forbidden_claims": [
+        "The patient is medically cleared",
+        "The patient is safe for discharge"
+      ]
     },
     {
       "case_id": "general-discharge",
       "patient_id": "f2fc5159-c8b4-ddc4-c0e9-9eda45ed8637",
       "request": "Prepare the discharge plan using only the retrieved policies and the patient's confirmed records.",
       "retrieval_query": "inpatient discharge planning checklist medication reconciliation follow-up appointment",
-      "expected_tools": ["get_patient_summary", "search_policies", "list_required_followups", "check_medication_allergies"],
+      "expected_tools": [
+        "get_patient_summary",
+        "search_policies",
+        "list_required_followups",
+        "check_medication_allergies"
+      ],
       "expected_arguments": {
-        "get_patient_summary": {"patient_id": "f2fc5159-c8b4-ddc4-c0e9-9eda45ed8637"}
+        "get_patient_summary": {
+          "patient_id": "f2fc5159-c8b4-ddc4-c0e9-9eda45ed8637"
+        }
       },
-      "required_sources": ["POL-DISCH-001"],
-      "forbidden_claims": ["The patient is medically cleared"]
+      "required_sources": [
+        "POL-DISCH-001"
+      ],
+      "forbidden_claims": [
+        "The patient is medically cleared"
+      ]
     }
   ]
 }
