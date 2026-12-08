@@ -61,7 +61,7 @@
     <table>
       <thead><tr><th>Mode</th><th>Setting</th><th>What the caller sends</th></tr></thead>
       <tbody>
-        <tr><td>Cloud (IAP)</td><td><code>CAREPATH_AUTH_MODE=iap</code></td><td><code>Authorization: Bearer &lt;Google ID token&gt;</code> for an identity enrolled in Terraform <code>iap_principals</code>. For a user account, <code>gcloud auth print-identity-token</code> works because gcloud's OAuth client is allow-listed as a programmatic client. IAP then adds the signed <code>X-Goog-IAP-JWT-Assertion</code> header; the app verifies it and maps the email to roles and patient scope through <code>CAREPATH_IAP_PRINCIPALS</code>. Service-account callers are not configured yet.</td></tr>
+        <tr><td>Cloud (IAP)</td><td><code>CAREPATH_AUTH_MODE=iap</code></td><td>A Google sign-in through IAP by an account enrolled in Terraform <code>iap_principals</code>. IAP adds the signed <code>X-Goog-IAP-JWT-Assertion</code> header; the app verifies it and maps the email to roles and patient scope through <code>CAREPATH_IAP_PRINCIPALS</code>. The demo project has no Google Cloud organization, so IAP cannot allow-list a programmatic OAuth client: today only browser sessions get in. A headless agent needs an organization project (with a programmatic client or a service-account identity enrolled in IAP), or must run against a local instance.</td></tr>
         <tr><td>Local demo</td><td><code>CAREPATH_AUTH_MODE=demo</code> (default)</td><td><code>Authorization: Bearer &lt;demo token&gt;</code> from <code>CAREPATH_DEMO_PRINCIPALS</code> in the local <code>.env</code>.</td></tr>
       </tbody>
     </table>

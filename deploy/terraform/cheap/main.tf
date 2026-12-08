@@ -15,14 +15,10 @@ locals {
     "run.googleapis.com",
     "secretmanager.googleapis.com",
   ])
-  fhir_store_iam_id = replace(replace(replace(replace(
-    var.fhir_store_resource,
-    "projects/", ""
-  ), "/locations/", "/"), "/datasets/", "/"), "/fhirStores/", "/")
-  best_practice_fhir_store_iam_id = replace(replace(replace(replace(
-    var.best_practice_fhir_store_resource,
-    "projects/", ""
-  ), "/locations/", "/"), "/datasets/", "/"), "/fhirStores/", "/")
+  # The google-beta IAM resources accept the full resource name; the short
+  # "project/location/dataset/store" form fails to parse in provider 7.x.
+  fhir_store_iam_id               = var.fhir_store_resource
+  best_practice_fhir_store_iam_id = var.best_practice_fhir_store_resource
 }
 
 data "google_project" "current" { project_id = var.project_id }
@@ -351,16 +347,9 @@ resource "google_iap_web_cloud_run_service_iam_member" "enrolled_users" {
   member                 = "user:${each.key}"
 }
 
-# Lets enrolled people call the service from scripts with `gcloud auth print-identity-token`
-# (the Google Cloud CLI's OAuth client). They still need roles/iap.httpsResourceAccessor.
-resource "google_iap_settings" "app" {
-  name = "projects/${data.google_project.current.number}/iap_web/cloud_run-${var.region}/services/${module.app.name}"
-  access_settings {
-    oauth_settings {
-      programmatic_clients = ["32555940559.apps.googleusercontent.com"]
-    }
-  }
-}
+# No google_iap_settings programmatic-client allow-list: IAP rejects gcloud's OAuth client
+# (32555940559) unless the project is in the same organization, and this project has none.
+# Browser sign-in works; scripted callers need an organization or a service-account flow.
 
 # FHIR reads and writes (including best-practice saves) are recorded in Data Access audit logs.
 resource "google_project_iam_audit_config" "healthcare" {

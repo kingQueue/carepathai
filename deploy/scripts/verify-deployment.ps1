@@ -4,15 +4,42 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $outputs = terraform "-chdir=$StackPath" output -json | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw "terraform output failed." }
 $url = if ($Pass -eq "cheap") { $outputs.service_url.value } else { $outputs.frontend_url.value }
-$headers = @{}
-if ($Pass -eq "cheap") {
-  # The cheap service sits behind Identity-Aware Proxy; an enrolled account's gcloud identity
-  # token is accepted for programmatic calls (see google_iap_settings in the stack).
-  $headers.Authorization = "Bearer $((gcloud auth print-identity-token).Trim())"
+
+function Get-Status([string]$Uri) {
+  try {
+    $response = Invoke-WebRequest $Uri -MaximumRedirection 0 -UseBasicParsing
+    return @{ Code = [int]$response.StatusCode; Location = "" }
+  } catch {
+    $response = $_.Exception.Response
+    if (-not $response) { throw }
+    return @{ Code = [int]$response.StatusCode; Location = [string]$response.Headers["Location"] }
+  }
 }
-$response = Invoke-RestMethod "$url/api/v1/health" -Headers $headers
-if ($response.status -ne "ok") { throw "Health check failed for $url" }
+
+if ($Pass -eq "cheap") {
+  # The app sits behind Identity-Aware Proxy. Scripts cannot get through it in a project without
+  # an organization (IAP refuses to allow-list gcloud's OAuth client), so check from outside:
+  # anonymous callers must be sent to Google sign-in, and the MCP service must not answer at all.
+  $anonymous = Get-Status "$url/api/v1/health"
+  if ($anonymous.Code -ne 302 -or $anonymous.Location -notmatch '^https://accounts\.google\.com/') {
+    throw ("Expected IAP to redirect anonymous callers to Google sign-in, got HTTP " +
+      "$($anonymous.Code). A 502 that says 'Empty Google Account OAuth client' means IAP still " +
+      "needs a custom OAuth client (see README, Cloud security controls).")
+  }
+  $mcpUrl = $outputs.mcp_service_url.value
+  if ($mcpUrl) {
+    $mcp = Get-Status "$mcpUrl/healthz"
+    if ($mcp.Code -lt 400) { throw "The MCP service answered a public request (HTTP $($mcp.Code))." }
+  }
+  Write-Host "IAP redirects anonymous callers to sign-in; the MCP service is not publicly reachable."
+  Write-Host "Sign in at $url/workflow with an enrolled account to finish the check."
+} else {
+  $response = Invoke-RestMethod "$url/api/v1/health"
+  if ($response.status -ne "ok") { throw "Health check failed for $url" }
+}
+
 $minimum = if ($Pass -eq "cheap") {
   $outputs.minimum_instances.value
 } else {

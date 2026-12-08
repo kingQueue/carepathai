@@ -5,7 +5,9 @@ param(
   [string]$Region = "us-central1",
   [string]$BudgetEmail = "",
   [switch]$EnableDatabase,
-  [string]$McpRepoRoot = ""
+  [string]$McpRepoRoot = "",
+  # Skip Terraform's budget when one already exists (for example, created in the console).
+  [switch]$SkipBudget
 )
 
 $ErrorActionPreference = "Stop"
@@ -35,28 +37,49 @@ if ($LASTEXITCODE -ne 0) {
 }
 $billingId = $BillingAccount -replace "^billingAccounts/", ""
 gcloud billing projects link $ProjectId --billing-account=$billingId | Out-Null
+# $ErrorActionPreference does not stop on a failed native command in Windows PowerShell 5.1.
+function Assert-Exit([string]$Step) {
+  if ($LASTEXITCODE -ne 0) { throw "$Step failed with exit code $LASTEXITCODE." }
+}
+
 gcloud config set project $ProjectId | Out-Null
 gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com `
   --project=$ProjectId | Out-Null
+Assert-Exit "Enabling base APIs"
 
-terraform "-chdir=$bootstrap" init -backend=false -input=false
-terraform "-chdir=$bootstrap" apply -input=false -auto-approve `
-  -var="project_id=$ProjectId" -var="region=$Region"
-$stateBucket = terraform "-chdir=$bootstrap" output -raw state_bucket
-terraform "-chdir=$bootstrap" init -input=false -migrate-state -force-copy `
-  -backend-config="bucket=$stateBucket" `
-  -backend-config="prefix=carepath/bootstrap"
+# Bootstrap the state bucket once: apply with local state, then move that state into the bucket.
+$stateBucket = "$ProjectId-carepath-tfstate"
+gcloud storage buckets describe "gs://$stateBucket" --project=$ProjectId 2>$null | Out-Null
+if ($LASTEXITCODE -ne 0) {
+  $override = Join-Path $bootstrap "backend_override.tf"
+  Set-Content -Path $override -Encoding ascii -Value "terraform {`n  backend `"local`" {}`n}"
+  try {
+    terraform "-chdir=$bootstrap" init -input=false -reconfigure; Assert-Exit "Bootstrap init"
+    terraform "-chdir=$bootstrap" apply -input=false -auto-approve `
+      "-var=project_id=$ProjectId" "-var=region=$Region"
+    Assert-Exit "Bootstrap apply"
+  } finally {
+    Remove-Item $override -ErrorAction SilentlyContinue
+  }
+  terraform "-chdir=$bootstrap" init -input=false -migrate-state -force-copy `
+    "-backend-config=bucket=$stateBucket" `
+    "-backend-config=prefix=carepath/bootstrap"
+  Assert-Exit "Bootstrap state migration"
+  Remove-Item (Join-Path $bootstrap "terraform.tfstate*") -ErrorAction SilentlyContinue
+}
 
 terraform "-chdir=$stack" init -input=false -reconfigure `
-  -backend-config="bucket=$stateBucket" `
-  -backend-config="prefix=carepath/$Pass"
-terraform "-chdir=$stack" fmt -check
-terraform "-chdir=$stack" validate
+  "-backend-config=bucket=$stateBucket" `
+  "-backend-config=prefix=carepath/$Pass"
+Assert-Exit "Stack init"
+terraform "-chdir=$stack" fmt -check; Assert-Exit "terraform fmt"
+terraform "-chdir=$stack" validate; Assert-Exit "terraform validate"
 
+$budgetAccount = if ($SkipBudget) { "" } else { "billingAccounts/$billingId" }
 $commonVars = @(
   "-var=project_id=$ProjectId",
   "-var=region=$Region",
-  "-var=billing_account=billingAccounts/$billingId"
+  "-var=billing_account=$budgetAccount"
 )
 if ($Pass -eq "full") {
   $commonVars += "-var=budget_notification_email=$BudgetEmail"
@@ -65,16 +88,17 @@ if ($Pass -eq "full") {
 
 # Create only the API and image-repository foundation before the application image exists.
 terraform "-chdir=$stack" apply -input=false -auto-approve @commonVars `
-  -target=google_project_service.apis `
-  -target=google_artifact_registry_repository.containers
+  "-target=google_project_service.apis" `
+  "-target=google_artifact_registry_repository.containers"
+Assert-Exit "Foundation apply"
 
 $image = "$Region-docker.pkg.dev/$ProjectId/carepath/app:$((git -C $repoRoot rev-parse --short HEAD).Trim())"
 $mcpImage = "$Region-docker.pkg.dev/$ProjectId/carepath/healthcare-ops-mcp:$((git -C $McpRepoRoot rev-parse --short HEAD).Trim())"
-if ($Pass -eq "cheap" -and -not (Select-String -Path (Join-Path $stack "terraform.tfvars") -Pattern "iap_principals" -Quiet -ErrorAction SilentlyContinue)) {
+if ($Pass -eq "cheap" -and -not (Select-String -Path (Join-Path $stack "terraform.tfvars") -Pattern "^\s*iap_principals\s*=" -Quiet -ErrorAction SilentlyContinue)) {
   throw "Set iap_principals in deploy/terraform/cheap/terraform.tfvars (see terraform.tfvars.example)."
 }
-gcloud builds submit $repoRoot --tag $image --project $ProjectId
-gcloud builds submit $McpRepoRoot --tag $mcpImage --project $ProjectId
+gcloud builds submit $repoRoot --tag $image --project $ProjectId; Assert-Exit "App image build"
+gcloud builds submit $McpRepoRoot --tag $mcpImage --project $ProjectId; Assert-Exit "MCP image build"
 
 # Deploy the exact images that were built and scanned: resolve tags to immutable digests.
 function Resolve-ImageDigest([string]$Reference) {
@@ -90,14 +114,18 @@ $mcpImageRef = Resolve-ImageDigest $mcpImage
 $securityConfig = Join-Path $repoRoot "cloudbuild.security.yaml"
 gcloud builds submit $repoRoot --config $securityConfig --project $ProjectId `
   --substitutions "_IMAGE=$imageRef"
+Assert-Exit "App security gate"
 gcloud builds submit $McpRepoRoot --config $securityConfig --project $ProjectId `
   --substitutions "_IMAGE=$mcpImageRef"
+Assert-Exit "MCP security gate"
 
 terraform "-chdir=$stack" apply -input=false -auto-approve @commonVars `
-  -var="container_image=$imageRef" -var="mcp_container_image=$mcpImageRef"
+  "-var=container_image=$imageRef" "-var=mcp_container_image=$mcpImageRef"
+Assert-Exit "Stack apply"
 
 if ($Pass -eq "full" -and $EnableDatabase) {
   gcloud run jobs execute carepath-migrate --region=$Region --project=$ProjectId --wait
+  Assert-Exit "Database migration"
 }
 
 & (Join-Path $PSScriptRoot "verify-deployment.ps1") -Pass $Pass -StackPath $stack

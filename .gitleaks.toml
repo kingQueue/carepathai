@@ -1,0 +1,10 @@
+# Secret-scan config for cloudbuild.security.yaml (gitleaks loads it from the scanned folder).
+# Keeps every default rule; only policy citation keys such as "HVHS-MEDREC-2025.2" are allowed,
+# because the generic-api-key rule mistakes them for keys.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic policy citation identifiers"
+regexTarget = "line"
+regexes = ['''"citation_key"\s*:\s*"[A-Z0-9][A-Z0-9.-]+"''']

@@ -343,12 +343,26 @@ Every control below is switched on by the cheap Terraform stack only.
 
 Before the first deploy:
 
-1. Enable IAP once on `carepath-demo` in the Cloud Console. A project without an organization
-   needs this step to create the OAuth client; Terraform cannot create it.
+1. Give IAP a custom OAuth client. A project without an organization cannot use Google's
+   managed client, and Terraform cannot create one. In the Cloud Console:
+   - **Google Auth Platform > Branding**: create the consent screen (External).
+   - **Audience**: add each enrolled account as a test user.
+   - **Clients**: create a **Web application** client. Add the authorized redirect URI
+     `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect`.
+   - **Security > Identity-Aware Proxy**: on `carepath-demo`, open **Settings** and choose
+     **Custom OAuth**, with that client.
+
+   Until this is done, IAP answers 502 `Empty Google Account OAuth client ID(s)/secret(s)`.
 2. Copy `deploy/terraform/cheap/terraform.tfvars.example` to `terraform.tfvars`, which Git
    ignores, and list the Google accounts in `iap_principals`.
-3. To run the cloud smoke test as an enrolled administrator:
-   `scripts/verify-best-practice-flow.ps1 -BaseUrl <url> -UseIap`.
+3. Run `deploy/scripts/deploy-cheap.ps1`. If a budget already exists, add `-SkipBudget`.
+   The script stops at the first failed step.
+4. `verify-deployment.ps1` checks the cheap stack from outside:
+   - anonymous calls must be redirected to Google sign-in;
+   - the MCP service must not answer public requests.
+
+   Scripts cannot pass IAP here, because without an organization IAP will not allow-list
+   gcloud's OAuth client. Finish the check in a browser at `<url>/workflow`.
 
 Existing secrets are replaced with new values on the first apply. Discharge documents and
 best practices written earlier cannot be decrypted or verified afterwards. The document key
