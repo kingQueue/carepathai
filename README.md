@@ -3,6 +3,15 @@
 This is the non-AI foundation for the CarePath healthcare operations copilot. It uses only
 synthetic patients and creates deterministic discharge-plan shells that require human approval.
 
+## Project site and CI
+
+`site/` is a static GitHub Pages site: a Google Cloud architecture map with a plain-language
+summary (`index.html`) and an integration contract for agents (`agents.html`, indexed by
+`llms.txt`). `.github/workflows/pages.yml` publishes it when `site/` changes on `main`; set
+**Settings > Pages > Source** to **GitHub Actions** once. `.github/workflows/ci.yml` runs ruff,
+`manage.py check`, pytest, and `terraform validate` for the cheap stack on every push and pull
+request. CI needs no Google Cloud credentials.
+
 ## Release architecture
 
 CarePath runs locally with Ollama/Gemma and on Google Cloud with Vertex AI Gemini 3.1
