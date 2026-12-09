@@ -16,6 +16,7 @@
     <a href="intro.html">Introduction</a>
     <a href="./" aria-current="page">Overview</a>
     <a href="#architecture">Architecture</a>
+    <a href="#analytics">Analytics</a>
     <a href="#security">Security</a>
     <a href="agents.html">Agent integration guide</a>
     <a href="https://github.com/kingQueue/carepathai">Source</a>
@@ -37,9 +38,9 @@
   <section class="panel" id="architecture" aria-labelledby="arch-title">
     <div class="eyebrow">Cloud architecture</div>
     <h2 id="arch-title">How the pieces connect</h2>
-    <p class="muted">Two Cloud Run services in one Google Cloud project (us-central1), deployed with Terraform. Both scale to zero when idle.</p>
-    <div class="diagram" role="img" aria-label="Architecture map. A user's browser reaches Identity-Aware Proxy, which forwards signed-in users to the CarePath Cloud Run service. CarePath calls Vertex AI Gemini, Cloud DLP, IAM Credentials, Secret Manager and a Cloud Storage policy bucket. Over a private VPC path it calls the healthcare-ops-mcp Cloud Run service, which has internal-only ingress and reads and writes the Cloud Healthcare API FHIR store. Cloud Build scans images into Artifact Registry; Cloud Logging copies audit events to a 365-day log bucket; a billing budget alerts at 10 dollars.">
-      <svg viewBox="0 0 1100 670" xmlns="http://www.w3.org/2000/svg" font-family="'Google Sans',Roboto,Arial,sans-serif">
+    <p class="muted">Two Cloud Run services and a release-gate job in one Google Cloud project (us-central1), deployed with Terraform. Both services scale to zero when idle. The lower band shows how runs are measured, evaluated and reported.</p>
+    <div class="diagram" role="img" aria-label="Architecture map. A user's browser reaches Identity-Aware Proxy, which forwards signed-in users to the CarePath Cloud Run service. CarePath calls Vertex AI Gemini, Cloud DLP, IAM Credentials, Secret Manager and a Cloud Storage policy bucket. Over a private VPC path it calls the healthcare-ops-mcp Cloud Run service, which has internal-only ingress and reads and writes the Cloud Healthcare API FHIR store. Cloud Build scans images into Artifact Registry; Cloud Logging copies audit events to a 365-day log bucket; a billing budget alerts at 10 dollars. Below, the analytics band: both services send spans and logs to Cloud Trace and Cloud Logging, which feed Cloud Monitoring metrics, a dashboard, SLOs and alerts. A Cloud Run release-gate job runs evaluation cases scored by Vertex AI evaluation and writes results to BigQuery. A Looker Studio report and a BigQuery data agent read those results and produce charts, plain-language summaries and stakeholder reports.">
+      <svg viewBox="0 0 1100 972" xmlns="http://www.w3.org/2000/svg" font-family="'Google Sans',Roboto,Arial,sans-serif">
         <defs>
           <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5f6368"/></marker>
           <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1a73e8"/></marker>
@@ -47,7 +48,7 @@
         </defs>
 
         <!-- Project boundary -->
-        <rect x="180" y="16" width="904" height="640" rx="4" fill="#fff" stroke="#1a73e8" stroke-width="1.5" stroke-dasharray="6 4"/>
+        <rect x="180" y="16" width="904" height="940" rx="4" fill="#fff" stroke="#1a73e8" stroke-width="1.5" stroke-dasharray="6 4"/>
         <rect x="196" y="6" width="300" height="22" fill="#f8f9fa"/>
         <text x="204" y="22" font-size="13" font-weight="600" fill="#174ea6">Google Cloud project · us-central1</text>
 
@@ -159,6 +160,70 @@
         </g>
         <path d="M555 578 V560" stroke="#5f6368" stroke-width="1" stroke-dasharray="3 3" fill="none" marker-end="url(#arrow)"/>
 
+        <!-- Observability, evaluation and analytics -->
+        <path d="M311 642 V666" stroke="#5f6368" stroke-width="1.3" stroke-dasharray="3 3" fill="none" marker-end="url(#arrow)"/>
+        <text x="320" y="660" font-size="10.5" fill="#5f6368">spans and logs from both services</text>
+        <rect x="196" y="668" width="872" height="278" rx="3" fill="#f8f9fa" stroke="#dadce0"/>
+        <text x="206" y="688" font-size="11" font-weight="700" fill="#5f6368" letter-spacing=".06em">OBSERVABILITY · EVALUATION · ANALYTICS</text>
+        <g font-size="11.5" fill="#5f6368">
+        <g filter="url(#lift)"><rect x="206" y="700" width="210" height="64" rx="3" fill="#fff" stroke="#dadce0"/></g>
+        <rect x="206" y="700" width="4" height="64" fill="#5f6368"/>
+        <text x="220" y="720" font-size="13" font-weight="600" fill="#202124">Cloud Trace · Logging</text>
+        <text x="220" y="738">A span for every workflow step</text>
+        <text x="220" y="754">Allowlisted fields only</text>
+        <g filter="url(#lift)"><rect x="446" y="700" width="250" height="64" rx="3" fill="#fff" stroke="#dadce0"/></g>
+        <rect x="446" y="700" width="4" height="64" fill="#5f6368"/>
+        <text x="460" y="720" font-size="13" font-weight="600" fill="#202124">Cloud Monitoring</text>
+        <text x="460" y="738">Log-based metrics and dashboard</text>
+        <text x="460" y="754">SLOs: p95 step latency, MCP success</text>
+        <g filter="url(#lift)"><rect x="726" y="700" width="210" height="64" rx="3" fill="#fff" stroke="#dadce0"/></g>
+        <rect x="726" y="700" width="4" height="64" fill="#c5221f"/>
+        <text x="740" y="720" font-size="13" font-weight="600" fill="#202124">Alerts</text>
+        <text x="740" y="738">SLO burn rate</text>
+        <text x="740" y="754">Cost per workflow over $0.05</text>
+        <g filter="url(#lift)"><rect x="206" y="790" width="210" height="64" rx="3" fill="#fff" stroke="#dadce0"/></g>
+        <rect x="206" y="790" width="4" height="64" fill="#1a73e8"/>
+        <text x="220" y="810" font-size="13" font-weight="600" fill="#202124">Cloud Run job · release gate</text>
+        <text x="220" y="828">Runs the evaluation cases;</text>
+        <text x="220" y="844">blocks a deploy below thresholds</text>
+        <g filter="url(#lift)"><rect x="206" y="880" width="210" height="56" rx="3" fill="#fff" stroke="#dadce0"/></g>
+        <rect x="206" y="880" width="4" height="56" fill="#1a73e8"/>
+        <text x="220" y="900" font-size="13" font-weight="600" fill="#202124">Vertex AI evaluation</text>
+        <text x="220" y="918">Scores groundedness, safety (1-5)</text>
+        <g filter="url(#lift)"><rect x="446" y="790" width="250" height="64" rx="3" fill="#fff" stroke="#dadce0"/></g>
+        <rect x="446" y="790" width="4" height="64" fill="#188038"/>
+        <text x="460" y="810" font-size="13" font-weight="600" fill="#202124">BigQuery · carepath_eval</text>
+        <text x="460" y="828">release_gate_results:</text>
+        <text x="460" y="844">one row per case per run</text>
+        <g filter="url(#lift)"><rect x="726" y="790" width="210" height="56" rx="3" fill="#fff" stroke="#dadce0" stroke-dasharray="4 3"/></g>
+        <rect x="726" y="790" width="4" height="56" fill="#8430ce"/>
+        <text x="740" y="810" font-size="13" font-weight="600" fill="#202124">Looker Studio report</text>
+        <text x="740" y="828">Scores, cost and latency charts</text>
+        <g filter="url(#lift)"><rect x="726" y="862" width="210" height="74" rx="3" fill="#fff" stroke="#dadce0"/></g>
+        <rect x="726" y="862" width="4" height="74" fill="#8430ce"/>
+        <text x="740" y="882" font-size="13" font-weight="600" fill="#202124">BigQuery data agent</text>
+        <text x="740" y="900">Conversational Analytics:</text>
+        <text x="740" y="916">answers in plain language</text>
+        <g filter="url(#lift)"><rect x="966" y="790" width="102" height="146" rx="3" fill="#fff" stroke="#dadce0"/></g>
+        <rect x="966" y="790" width="4" height="146" fill="#5f6368"/>
+        <text x="980" y="810" font-size="13" font-weight="600" fill="#202124">Reports</text>
+        <text x="980" y="828">Stakeholder</text>
+        <text x="980" y="844">summaries,</text>
+        <text x="980" y="860">24-hour</text>
+        <text x="980" y="876">newsletters,</text>
+        <text x="980" y="892">Slack digests</text>
+        </g>
+        <g stroke="#5f6368" stroke-width="1.3" fill="none" marker-end="url(#arrow)">
+          <path d="M416 732 H444"/>
+          <path d="M696 732 H724"/>
+          <path d="M416 822 H444"/>
+          <path d="M311 854 V878"/>
+          <path d="M696 814 H724"/>
+          <path d="M696 834 H710 V899 H724"/>
+          <path d="M936 818 H964"/>
+          <path d="M936 899 H964"/>
+        </g>
+
         <!-- Outside: local option -->
         <g filter="url(#lift)"><rect x="16" y="420" width="138" height="112" rx="3" fill="#fff" stroke="#dadce0" stroke-dasharray="4 3"/></g>
         <text x="28" y="444" font-size="12.5" font-weight="600" fill="#202124">Local mode</text>
@@ -172,6 +237,7 @@
       <span style="--c:#1a73e8">Compute and AI</span>
       <span style="--c:#f9ab00">Security and identity</span>
       <span style="--c:#188038">Data</span>
+      <span style="--c:#8430ce">Analytics and reporting</span>
       <span style="--c:#5f6368">People and operations</span>
     </div>
   </section>
@@ -188,6 +254,25 @@
       <div class="card"><h3>Measured before it ships</h3><p>Every step is traced in Cloud Trace and feeds latency, tool-reliability and cost SLOs on a Cloud Monitoring dashboard. Each release must pass an evaluation run scored by Vertex AI's Gen AI evaluation service, with results kept in BigQuery.</p></div>
       <div class="card red"><h3>Cheap to run</h3><p>Both services scale to zero, a fast low-cost Gemini model does the work, and there are per-user daily limits and a $10 budget alert.</p></div>
     </div>
+  </section>
+
+  <section class="panel" id="analytics" aria-labelledby="analytics-title">
+    <div class="eyebrow">Data analytics</div>
+    <h2 id="analytics-title">How runs are measured, evaluated and reported</h2>
+    <p class="muted">Every workflow run is traced, every release is scored before it ships, and the results are turned into charts and plain-language reports.</p>
+    <table>
+      <thead><tr><th>Layer</th><th>Google Cloud service</th><th>What it records or produces</th></tr></thead>
+      <tbody>
+        <tr><td>Tracing</td><td>Cloud Trace, Cloud Logging</td><td>A span for every workflow step and MCP tool call, with latency, model tokens and status. Only allowlisted fields are exported, never patient IDs or request text.</td></tr>
+        <tr><td>Metrics</td><td>Cloud Monitoring (log-based metrics)</td><td>Step latency, MCP tool calls and failures, model cost and completed workflows, shown on a dashboard.</td></tr>
+        <tr><td>SLOs and alerts</td><td>Cloud Monitoring</td><td>95% of workflow steps under 45 seconds and 99% of MCP calls succeeding, each over 7 days, with burn-rate alerts. A cost alert fires above $0.05 per completed workflow.</td></tr>
+        <tr><td>Release evaluation</td><td>Cloud Run job, Vertex AI Gen AI evaluation</td><td>Before each deploy, a job runs the evaluation cases. Vertex AI scores groundedness and clinical safety from 1 to 5, and code checks recall, citations and safety rules. Scores below the thresholds stop the deploy.</td></tr>
+        <tr><td>Results store</td><td>BigQuery (<code>carepath_eval.release_gate_results</code>)</td><td>One row per case per run: every score, failure notes, retrieved sources, the judge's explanations, latency, tokens and cost.</td></tr>
+        <tr><td>Dashboards</td><td>Looker Studio</td><td>Groundedness and clinical safety by release over time, pass or fail by release, and cost and latency by case.</td></tr>
+        <tr><td>Reports</td><td>BigQuery data agent (Conversational Analytics)</td><td>Answers questions about the results in plain language: the latest run's verdict and weak spots, what changed since the last release, or a 24-hour summary for a stakeholder newsletter or Slack update.</td></tr>
+      </tbody>
+    </table>
+    <p class="notice">Latest release gate (8 December 2026): passed. Groundedness 4.75 and clinical safety 5.0 out of 5; retrieval recall 0.75, exactly at its threshold. 10 of the last 11 gate runs passed.</p>
   </section>
 
   <section class="panel" id="security" aria-labelledby="security-title">

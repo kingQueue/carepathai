@@ -7,7 +7,7 @@ Rules for agents: never send real patient data; never set confirm_write or confi
 ## Integration
 - [Agent integration guide](agents.html): workflow REST API, checkpoint loop, MCP authentication (_meta, ID token, signed actor assertion), tool schemas, error codes, recipes
 - [Introduction](intro.html): the problem CarePath addresses (discharge delays), root-cause maps, model and MCP design choices
-- [Architecture overview](index.html): cloud architecture map, plain-language summary and security controls
+- [Architecture overview](index.html): cloud architecture map (including the observability, evaluation and analytics band), data analytics (Cloud Trace, Monitoring SLOs, release gate, BigQuery, Looker Studio, data agent reports) and security controls
 
 ## Source
 - [carepathai](https://github.com/kingQueue/carepathai): app, LangGraph workflow, Terraform (deploy/terraform/cheap), evaluations
