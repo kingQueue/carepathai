@@ -1,7 +1,7 @@
 {
   "version": "1.0",
-  "total_chunks": 131,
-  "avg_doc_len": 55.152671755725194,
+  "total_chunks": 149,
+  "avg_doc_len": 59.40268456375839,
   "chunks": [
     {
       "chunk_id": "CLIN-CARD-005_s1",
@@ -221,9 +221,9 @@
       "chunk_id": "CLIN-DIAB-004_s1",
       "document_id": "CLIN-DIAB-004",
       "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
-      "citation_key": "[HVHS-DIAB-2024.4 \u00a75.3]",
+      "citation_key": "[HVHS-DIAB-2026.1]",
       "section_title": "Hope Valley Health System \u2014 Clinical Guidance Document",
-      "content": "# Hope Valley Health System \u2014 Clinical Guidance Document\n\n**Document ID:** CLIN-DIAB-004  \n**Title:** Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance  \n**Effective Date:** October 15, 2024 | **Next Review:** October 15, 2026 | **Version:** 3.0  \n**Department:** Division of Endocrinology, Department of Medicine, Diabetes Education  \n**Citation Reference:** [HVHS-DIAB-2024.4 \u00a75.3]\n\n---",
+      "content": "# Hope Valley Health System \u2014 Clinical Guidance Document\n\n**Document ID:** CLIN-DIAB-004  \n**Title:** Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance  \n**Effective Date:** December 15, 2026 | **Next Review:** December 15, 2027 | **Version:** 3.1  \n**Department:** Division of Endocrinology, Department of Medicine, Diabetes Education  \n**Citation Reference:** [HVHS-DIAB-2026.1]\n\n---",
       "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
       "keywords": [
         "hope",
@@ -234,13 +234,13 @@
         "guidance",
         "document"
       ],
-      "token_count": 50
+      "token_count": 49
     },
     {
       "chunk_id": "CLIN-DIAB-004_s2",
       "document_id": "CLIN-DIAB-004",
       "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
-      "citation_key": "[HVHS-DIAB-2024.4 \u00a75.3]",
+      "citation_key": "[HVHS-DIAB-2026.1]",
       "section_title": "1. Clinical Overview & Scope",
       "content": "## 1. Clinical Overview & Scope\nThis guidance applies to all hospitalized adult patients with Type 1 Diabetes Mellitus, Type 2 Diabetes Mellitus, or secondary steroid-induced hyperglycemia. The goal is safe transition from acute hospital insulin management to stable home therapy without precipitating severe hypoglycemia (blood glucose < 70 mg/dL) or hyperglycemic crises (DKA / HHS).",
       "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
@@ -255,7 +255,7 @@
       "chunk_id": "CLIN-DIAB-004_s3",
       "document_id": "CLIN-DIAB-004",
       "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
-      "citation_key": "[HVHS-DIAB-2024.4 \u00a75.3]",
+      "citation_key": "[HVHS-DIAB-2026.1]",
       "section_title": "2. Discharge Regimen Selection Guidelines",
       "content": "## 2. Discharge Regimen Selection Guidelines",
       "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
@@ -271,7 +271,7 @@
       "chunk_id": "CLIN-DIAB-004_s4",
       "document_id": "CLIN-DIAB-004",
       "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
-      "citation_key": "[HVHS-DIAB-2024.4 \u00a75.3]",
+      "citation_key": "[HVHS-DIAB-2026.1]",
       "section_title": "2.1 Metformin Resumption & Renal Thresholds",
       "content": "### 2.1 Metformin Resumption & Renal Thresholds\nMetformin remains first-line oral therapy for Type 2 Diabetes, but is contraindicated in progressive renal impairment due to the risk of lactic acidosis:\n* **eGFR \u2265 45 mL/min/1.73m\u00b2:** Full dosage permitted (up to 2000 mg/day).\n* **eGFR 30 \u2013 44 mL/min/1.73m\u00b2:** Maximum dose 1000 mg/day; monitor eGFR quarterly.\n* **eGFR < 30 mL/min/1.73m\u00b2:** **Strictly contraindicated.** Discontinue Metformin immediately and transition to insulin or a renal-safe DPP-4 inhibitor.",
       "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
@@ -287,7 +287,7 @@
       "chunk_id": "CLIN-DIAB-004_s5",
       "document_id": "CLIN-DIAB-004",
       "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
-      "citation_key": "[HVHS-DIAB-2024.4 \u00a75.3]",
+      "citation_key": "[HVHS-DIAB-2026.1]",
       "section_title": "2.2 SGLT2 Inhibitor Safety (Empagliflozin, Dapagliflozin)",
       "content": "### 2.2 SGLT2 Inhibitor Safety (Empagliflozin, Dapagliflozin)\n* Must be held for at least 3 days prior to elective surgery and withheld during acute sepsis or hypovolemic shock to prevent euglycemic diabetic ketoacidosis (euDKA).\n* May be resumed at discharge only if hemodynamically stable, eating regular meals, and eGFR \u2265 20\u201325 mL/min/1.73m\u00b2.",
       "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
@@ -303,7 +303,7 @@
       "chunk_id": "CLIN-DIAB-004_s6",
       "document_id": "CLIN-DIAB-004",
       "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
-      "citation_key": "[HVHS-DIAB-2024.4 \u00a75.3]",
+      "citation_key": "[HVHS-DIAB-2026.1]",
       "section_title": "2.3 Insulin Dosing at Discharge",
       "content": "### 2.3 Insulin Dosing at Discharge\n* If inpatient glycemic control was adequate on basal-bolus therapy, calculate total daily dose (TDD) and reduce discharge basal insulin by **20% to 25%** to mitigate hypoglycemia risk as acute illness stress resolves and oral caloric intake normalizes at home.\n* Provide written insulin titration instructions with clear morning and bedtime schedules.",
       "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
@@ -318,7 +318,7 @@
       "chunk_id": "CLIN-DIAB-004_s7",
       "document_id": "CLIN-DIAB-004",
       "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
-      "citation_key": "[HVHS-DIAB-2024.4 \u00a75.3]",
+      "citation_key": "[HVHS-DIAB-2026.1]",
       "section_title": "3. Hypoglycemia Rule of 15 Education",
       "content": "## 3. Hypoglycemia Rule of 15 Education\nEvery patient discharged on insulin or sulfonylureas (Glipizide, Glimepiride) must be educated on the **\"Rule of 15\"**:\n1. If blood sugar < 70 mg/dL or experiencing shakiness, sweating, dizziness, or tachycardia:\n2. Consume **15 grams of fast-acting carbohydrate** (4 oz fruit juice, 1/2 can regular soda, 4 glucose tablets).\n3. Wait **15 minutes** and recheck fingerstick glucose.\n4. If still < 70 mg/dL, repeat with another 15 grams of carbohydrate.\n5. If blood sugar fails to recover after two cycles or patient becomes unresponsive, call 911 and administer emergency glucagon if prescribed.",
       "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
@@ -333,7 +333,7 @@
       "chunk_id": "CLIN-DIAB-004_s8",
       "document_id": "CLIN-DIAB-004",
       "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
-      "citation_key": "[HVHS-DIAB-2024.4 \u00a75.3]",
+      "citation_key": "[HVHS-DIAB-2026.1]",
       "section_title": "4. Required Outpatient Follow-Up Schedule",
       "content": "## 4. Required Outpatient Follow-Up Schedule\n* **New Insulin Users or Recent Acute Hyperglycemia:** Outpatient visit with Endocrinology or Primary Care Provider within **7 calendar days**.\n* **Stable Oral Regimen:** Routine follow-up within **14 to 30 days**.\n* **Certified Diabetes Care and Education Specialist (CDCES):** Referral ordered at discharge for glucometer training, dietary counseling, and sharps disposal instructions.",
       "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
@@ -344,6 +344,83 @@
         "schedule"
       ],
       "token_count": 58
+    },
+    {
+      "chunk_id": "CLIN-DIAB-004_s9",
+      "document_id": "CLIN-DIAB-004",
+      "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
+      "citation_key": "[HVHS-DIAB-2026.1]",
+      "section_title": "5. Discharge Instructions for Patients with Diabetes",
+      "content": "## 5. Discharge Instructions for Patients with Diabetes",
+      "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
+      "keywords": [
+        "discharge",
+        "instructions",
+        "patients",
+        "diabetes"
+      ],
+      "token_count": 8
+    },
+    {
+      "chunk_id": "CLIN-DIAB-004_s10",
+      "document_id": "CLIN-DIAB-004",
+      "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
+      "citation_key": "[HVHS-DIAB-2026.1]",
+      "section_title": "5.1 Home Glucose Monitoring Schedule",
+      "content": "### 5.1 Home Glucose Monitoring Schedule\n* **Basal-bolus or premixed insulin:** Fingerstick glucose before each meal and at bedtime (4 times daily) for at least 14 days after discharge, recorded in a written or app-based log brought to the follow-up visit.\n* **Basal insulin only or sulfonylurea:** Fasting glucose daily and a second reading before the evening meal for 14 days.\n* **Diet-controlled or non-hypoglycemic oral agents only (Metformin, DPP-4 inhibitor, SGLT2 inhibitor):** Fasting glucose 3 times weekly until the follow-up visit.\n* **Continuous glucose monitor users:** Continue the existing device; confirm sensor supplies before discharge.\n* Instruct the patient to call the clinic for any fasting glucose above 300 mg/dL, or two readings below 70 mg/dL within one week.",
+      "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
+      "keywords": [
+        "home",
+        "glucose",
+        "monitoring",
+        "schedule"
+      ],
+      "token_count": 120
+    },
+    {
+      "chunk_id": "CLIN-DIAB-004_s11",
+      "document_id": "CLIN-DIAB-004",
+      "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
+      "citation_key": "[HVHS-DIAB-2026.1]",
+      "section_title": "5.2 Sick-Day Rules",
+      "content": "### 5.2 Sick-Day Rules\nWhen unable to eat normally, vomiting, or febrile: continue basal insulin (do not stop it), check glucose every 4 hours, hold Metformin and SGLT2 inhibitors until eating and drinking normally, and seek same-day care if glucose stays above 300 mg/dL or ketones are present.",
+      "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
+      "keywords": [
+        "sick",
+        "day",
+        "rules"
+      ],
+      "token_count": 48
+    },
+    {
+      "chunk_id": "CLIN-DIAB-004_s12",
+      "document_id": "CLIN-DIAB-004",
+      "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
+      "citation_key": "[HVHS-DIAB-2026.1]",
+      "section_title": "5.3 Insulin and Sulfonylurea Adjustment by Kidney Function",
+      "content": "### 5.3 Insulin and Sulfonylurea Adjustment by Kidney Function\nUse the most recent stable eGFR. These adjustments apply **in addition** to the discharge basal reduction in \u00a72.3, and only at the CKD stage stated:\n\n| CKD stage (eGFR mL/min/1.73m\u00b2) | Insulin at discharge | Sulfonylureas |\n| :--- | :--- | :--- |\n| **Stage 1\u20132 (eGFR \u2265 60)** | No additional renal adjustment. Apply \u00a72.3 only. | No renal adjustment. |\n| **Stage 3a (eGFR 45\u201359)** | No additional reduction; review doses at the 7-day visit. | Prefer Glipizide; avoid Glyburide. |\n| **Stage 3b (eGFR 30\u201344)** | Reduce total daily insulin by a further **10%**. | Glipizide only, at the lowest effective dose. |\n| **Stage 4\u20135 (eGFR < 30) or dialysis** | Reduce total daily insulin by a further **25%**; Endocrinology review before discharge. | Avoid all sulfonylureas. |\n\nRenal medication rules outside diabetes therapy are in POL-NEPH-009 \u00a72.",
+      "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
+      "keywords": [
+        "insulin",
+        "sulfonylurea",
+        "adjustment",
+        "kidney",
+        "function"
+      ],
+      "token_count": 152
+    },
+    {
+      "chunk_id": "CLIN-DIAB-004_s13",
+      "document_id": "CLIN-DIAB-004",
+      "document_title": "Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance",
+      "citation_key": "[HVHS-DIAB-2026.1]",
+      "section_title": "5.4 Documentation",
+      "content": "### 5.4 Documentation\nThe discharge summary must state the discharge insulin doses, the \u00a72.3 and \u00a75.3 adjustments applied with the eGFR used, the monitoring schedule from \u00a75.1, and the follow-up appointment from \u00a74.",
+      "category": "Division of Endocrinology, Department of Medicine, Diabetes Education",
+      "keywords": [
+        "documentation"
+      ],
+      "token_count": 33
     },
     {
       "chunk_id": "CLIN-STROKE-011_s1",
@@ -771,9 +848,9 @@
       "chunk_id": "POL-DISCH-001_s1",
       "document_id": "POL-DISCH-001",
       "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
-      "citation_key": "[HVHS-DISCH-2025.1 \u00a73.2]",
+      "citation_key": "[HVHS-DISCH-2026.1]",
       "section_title": "Hope Valley Health System \u2014 Policy & Procedure Manual",
-      "content": "# Hope Valley Health System \u2014 Policy & Procedure Manual\n\n**Document ID:** POL-DISCH-001  \n**Title:** Inpatient Discharge Planning & Clinical Readiness Assessment Policy  \n**Effective Date:** January 15, 2025 | **Next Review:** January 15, 2026 | **Version:** 4.2  \n**Department:** Nursing Leadership, Care Coordination, Hospital Medicine  \n**Citation Reference:** [HVHS-DISCH-2025.1 \u00a73.2]\n\n---",
+      "content": "# Hope Valley Health System \u2014 Policy & Procedure Manual\n\n**Document ID:** POL-DISCH-001  \n**Title:** Inpatient Discharge Planning & Clinical Readiness Assessment Policy  \n**Effective Date:** December 15, 2026 | **Next Review:** December 15, 2027 | **Version:** 4.3  \n**Department:** Nursing Leadership, Care Coordination, Hospital Medicine  \n**Citation Reference:** [HVHS-DISCH-2026.1]\n\n---",
       "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
       "keywords": [
         "hope",
@@ -783,28 +860,28 @@
         "procedure",
         "manual"
       ],
-      "token_count": 48
+      "token_count": 47
     },
     {
       "chunk_id": "POL-DISCH-001_s2",
       "document_id": "POL-DISCH-001",
       "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
-      "citation_key": "[HVHS-DISCH-2025.1 \u00a73.2]",
+      "citation_key": "[HVHS-DISCH-2026.1]",
       "section_title": "1. Purpose & Administrative Scope",
-      "content": "## 1. Purpose & Administrative Scope\nDischarge planning begins at the time of acute hospital admission. The objective of this policy is to establish standardized, evidence-based criteria ensuring that patients are discharged only when medically stable, safe post-acute disposition is verified, essential medications and medical equipment are confirmed, and required follow-up care is scheduled.",
+      "content": "## 1. Purpose & Administrative Scope\nDischarge planning begins at the time of acute hospital admission. The objective of this policy is to establish standardized, evidence-based criteria ensuring that patients are discharged only when medically stable, safe post-acute disposition is verified, essential medications and medical equipment are confirmed, and required follow-up care is scheduled.\n\n**Applicability:** All adult inpatients (age 18 and older) on every inpatient unit. Pediatric inpatients (birth through age 17) follow POL-PEDS-020; where the two differ, the patient's age decides which policy applies, not the unit or the requesting service.",
       "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
       "keywords": [
         "purpose",
         "administrative",
         "scope"
       ],
-      "token_count": 54
+      "token_count": 92
     },
     {
       "chunk_id": "POL-DISCH-001_s3",
       "document_id": "POL-DISCH-001",
       "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
-      "citation_key": "[HVHS-DISCH-2025.1 \u00a73.2]",
+      "citation_key": "[HVHS-DISCH-2026.1]",
       "section_title": "2. Multidisciplinary Discharge Readiness Criteria",
       "content": "## 2. Multidisciplinary Discharge Readiness Criteria\nPrior to releasing any inpatient, the attending physician or hospitalist must verify and document each of the following:",
       "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
@@ -820,7 +897,7 @@
       "chunk_id": "POL-DISCH-001_s4",
       "document_id": "POL-DISCH-001",
       "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
-      "citation_key": "[HVHS-DISCH-2025.1 \u00a73.2]",
+      "citation_key": "[HVHS-DISCH-2026.1]",
       "section_title": "2.1 Clinical Stability Standards",
       "content": "### 2.1 Clinical Stability Standards\n* **Vital Signs:** Patient must maintain physiological stability for at least 12 consecutive hours prior to discharge (Systolic BP 90\u2013160 mmHg, Heart Rate 50\u2013100 bpm, Respiratory Rate 12\u201320 breaths/min, Temperature < 100.4\u00b0F / 38.0\u00b0C).\n* **Oxygenation:** Resting SpO2 \u2265 92% on room air, or at documented baseline if prescribed chronic home oxygen therapy.\n* **Oral Intake & Elimination:** Tolerating oral liquids and prescribed diet; adequate oral intake to maintain hydration; verified return of bowel and bladder function.\n* **Pain Management:** Pain level managed adequately with oral analgesics for at least 12 hours prior to planned departure.",
       "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
@@ -835,7 +912,7 @@
       "chunk_id": "POL-DISCH-001_s5",
       "document_id": "POL-DISCH-001",
       "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
-      "citation_key": "[HVHS-DISCH-2025.1 \u00a73.2]",
+      "citation_key": "[HVHS-DISCH-2026.1]",
       "section_title": "2.2 Transition of Care Coordination",
       "content": "### 2.2 Transition of Care Coordination\n* **Follow-up Appointments:** All needed primary care or specialty follow-up visits must be confirmed with date, time, clinician name, and clinic phone number printed in the discharge packet.\n* **High-Risk Scheduling Window:** Patients with heart failure, acute coronary syndrome, newly diagnosed diabetes, or severe COPD must have an outpatient appointment scheduled within **7 calendar days** of discharge.\n* **Caregiver Identification:** Primary caregiver or responsible family member must be identified in the electronic medical record and must participate in the discharge briefing unless the patient possesses documented decision-making capacity and explicitly declines.",
       "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
@@ -850,7 +927,7 @@
       "chunk_id": "POL-DISCH-001_s6",
       "document_id": "POL-DISCH-001",
       "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
-      "citation_key": "[HVHS-DISCH-2025.1 \u00a73.2]",
+      "citation_key": "[HVHS-DISCH-2026.1]",
       "section_title": "3. Mandatory Discharge Packet Components",
       "content": "## 3. Mandatory Discharge Packet Components\nThe finalized discharge packet provided to the patient must contain:\n1. **Clinical Summary:** Reason for hospitalization, key procedures performed, and principal discharge diagnoses in plain language (6th\u20138th grade reading level).\n2. **Reconciled Medication List:** Complete list of active medications, dosages, routes, schedules, indications, newly added medications highlighted, and a clear list of **discontinued medications** with explicit warnings not to take them.\n3. **Red Flag Warning Signs:** Condition-specific emergency symptoms requiring immediate return to the Emergency Department or call to 911.\n4. **Follow-Up Schedule:** Outpatient appointments and pending diagnostic lab/imaging orders.\n5. **Activity & Diet Restrictions:** Explicit weight lifting limits, driving restrictions, wound care, and dietary guidelines.",
       "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
@@ -866,7 +943,7 @@
       "chunk_id": "POL-DISCH-001_s7",
       "document_id": "POL-DISCH-001",
       "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
-      "citation_key": "[HVHS-DISCH-2025.1 \u00a73.2]",
+      "citation_key": "[HVHS-DISCH-2026.1]",
       "section_title": "4. Discharge Against Medical Advice (AMA) Protocol",
       "content": "## 4. Discharge Against Medical Advice (AMA) Protocol\nWhen a patient with decision-making capacity chooses to leave against clinical advice, the clinical team must:\n* Complete the formal HVHS AMA Risk Counseling Form.\n* Offer a standard reconciled discharge medication prescription and a harm-reduction follow-up appointment within 48 hours.\n* Document decision-making capacity assessment in the progress note.",
       "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
@@ -884,15 +961,223 @@
       "chunk_id": "POL-DISCH-001_s8",
       "document_id": "POL-DISCH-001",
       "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
-      "citation_key": "[HVHS-DISCH-2025.1 \u00a73.2]",
-      "section_title": "5. Escalation & Approvals",
-      "content": "## 5. Escalation & Approvals\nNo inpatient may be physically discharged without signed authorization from the attending physician of record and formal nurse-to-patient discharge instruction sign-off.",
+      "citation_key": "[HVHS-DISCH-2026.1]",
+      "section_title": "5. Inpatient Discharge Planning Checklist",
+      "content": "## 5. Inpatient Discharge Planning Checklist\nThe discharging nurse and attending physician complete this checklist for every adult discharge and record it in the discharge navigator:\n1. **Readiness:** Clinical stability standards in \u00a72.1 met and documented.\n2. **Medication Reconciliation:** Completed by a pharmacist or prescriber per POL-MEDREC-003, with discontinued medications listed.\n3. **Follow-Up Appointment:** Booked per \u00a76, with date, time, clinician and clinic phone number in the discharge packet.\n4. **Pending Results:** Each pending lab, pathology or imaging result has a named responsible clinician (\u00a76.4).\n5. **Discharge Packet:** All components in \u00a73 printed and reviewed with the patient or caregiver using teach-back.\n6. **Discharge Summary:** Completed and signed per POL-DOC-021.\n7. **Transportation & Equipment:** Confirmed per POL-TRANS-006 and POL-DURMED-015 where needed.",
+      "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
+      "keywords": [
+        "inpatient",
+        "discharge",
+        "planning",
+        "checklist"
+      ],
+      "token_count": 121
+    },
+    {
+      "chunk_id": "POL-DISCH-001_s9",
+      "document_id": "POL-DISCH-001",
+      "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
+      "citation_key": "[HVHS-DISCH-2026.1]",
+      "section_title": "6. Adult Follow-Up Appointment Timelines (Age 18 and Older)",
+      "content": "## 6. Adult Follow-Up Appointment Timelines (Age 18 and Older)\nCondition-specific guidance (CLIN-CARD-005, CLIN-COPD-010, CLIN-DIAB-004, CLIN-STROKE-011, POL-NEPH-009) takes precedence when it sets a shorter window. Otherwise:",
+      "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
+      "keywords": [
+        "adult",
+        "follow",
+        "appointment",
+        "timelines",
+        "age",
+        "older"
+      ],
+      "token_count": 26
+    },
+    {
+      "chunk_id": "POL-DISCH-001_s10",
+      "document_id": "POL-DISCH-001",
+      "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
+      "citation_key": "[HVHS-DISCH-2026.1]",
+      "section_title": "6.1 Standard Adult Discharge",
+      "content": "### 6.1 Standard Adult Discharge\nPrimary care follow-up appointment within **7 to 14 calendar days** of discharge for every adult discharged home.",
+      "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
+      "keywords": [
+        "standard",
+        "adult",
+        "discharge"
+      ],
+      "token_count": 22
+    },
+    {
+      "chunk_id": "POL-DISCH-001_s11",
+      "document_id": "POL-DISCH-001",
+      "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
+      "citation_key": "[HVHS-DISCH-2026.1]",
+      "section_title": "6.2 High-Risk Adult Discharge",
+      "content": "### 6.2 High-Risk Adult Discharge\nOutpatient appointment within **7 calendar days** for the conditions in \u00a72.2, for patients flagged high-risk for readmission under POL-HIGHREADM-016, and for patients discharged on a new anticoagulant, insulin or opioid.",
+      "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
+      "keywords": [
+        "high",
+        "risk",
+        "adult",
+        "discharge"
+      ],
+      "token_count": 35
+    },
+    {
+      "chunk_id": "POL-DISCH-001_s12",
+      "document_id": "POL-DISCH-001",
+      "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
+      "citation_key": "[HVHS-DISCH-2026.1]",
+      "section_title": "6.3 Adults Without a Primary Care Provider",
+      "content": "### 6.3 Adults Without a Primary Care Provider\nCare coordination must book a new-patient primary care appointment within **14 calendar days** before the patient leaves. A walk-in or urgent-care referral alone does not meet this requirement.",
+      "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
+      "keywords": [
+        "adults",
+        "without",
+        "primary",
+        "care",
+        "provider"
+      ],
+      "token_count": 36
+    },
+    {
+      "chunk_id": "POL-DISCH-001_s13",
+      "document_id": "POL-DISCH-001",
+      "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
+      "citation_key": "[HVHS-DISCH-2026.1]",
+      "section_title": "6.4 Pending Results & Post-Discharge Contact",
+      "content": "### 6.4 Pending Results & Post-Discharge Contact\n* The discharge summary names the clinician responsible for each pending result. That clinician reviews the result and contacts the patient within **72 hours** of it being finalized.\n* Patients in \u00a76.2 receive a nurse follow-up telephone call within **48 to 72 hours** of discharge.",
+      "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
+      "keywords": [
+        "pending",
+        "results",
+        "post",
+        "discharge",
+        "contact"
+      ],
+      "token_count": 52
+    },
+    {
+      "chunk_id": "POL-DISCH-001_s14",
+      "document_id": "POL-DISCH-001",
+      "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
+      "citation_key": "[HVHS-DISCH-2026.1]",
+      "section_title": "6.5 Documentation of Declined or Unavailable Appointments",
+      "content": "### 6.5 Documentation of Declined or Unavailable Appointments\nIf the patient declines a follow-up appointment, or none is available within the required window, document the reason, the earliest available date offered, and the interim plan (for example, a telehealth visit or nurse call).",
+      "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
+      "keywords": [
+        "documentation",
+        "declined",
+        "unavailable",
+        "appointments"
+      ],
+      "token_count": 43
+    },
+    {
+      "chunk_id": "POL-DISCH-001_s15",
+      "document_id": "POL-DISCH-001",
+      "document_title": "Inpatient Discharge Planning & Clinical Readiness Assessment Policy",
+      "citation_key": "[HVHS-DISCH-2026.1]",
+      "section_title": "7. Escalation & Approvals",
+      "content": "## 7. Escalation & Approvals\nNo inpatient may be physically discharged without signed authorization from the attending physician of record and formal nurse-to-patient discharge instruction sign-off.",
       "category": "Nursing Leadership, Care Coordination, Hospital Medicine",
       "keywords": [
         "escalation",
         "approvals"
       ],
       "token_count": 26
+    },
+    {
+      "chunk_id": "POL-DOC-021_s1",
+      "document_id": "POL-DOC-021",
+      "document_title": "Discharge Summary Documentation Standards & Clinician Attestation Policy",
+      "citation_key": "[HVHS-DOC-2026.1]",
+      "section_title": "Hope Valley Health System \u2014 Policy & Procedure Manual",
+      "content": "# Hope Valley Health System \u2014 Policy & Procedure Manual\n\n**Document ID:** POL-DOC-021  \n**Title:** Discharge Summary Documentation Standards & Clinician Attestation Policy  \n**Effective Date:** December 15, 2026 | **Next Review:** December 15, 2027 | **Version:** 1.0  \n**Department:** Health Information Management, Hospital Medicine, Clinical Documentation Integrity  \n**Citation Reference:** [HVHS-DOC-2026.1]\n\n---",
+      "category": "Health Information Management, Hospital Medicine, Clinical Documentation Integrity",
+      "keywords": [
+        "hope",
+        "valley",
+        "health",
+        "system",
+        "procedure",
+        "manual"
+      ],
+      "token_count": 49
+    },
+    {
+      "chunk_id": "POL-DOC-021_s2",
+      "document_id": "POL-DOC-021",
+      "document_title": "Discharge Summary Documentation Standards & Clinician Attestation Policy",
+      "citation_key": "[HVHS-DOC-2026.1]",
+      "section_title": "1. Purpose & Scope",
+      "content": "## 1. Purpose & Scope\nThis policy sets the required content, timeliness and sign-off of the discharge summary for every inpatient discharge, adult and pediatric. The discharge summary is the clinician-to-clinician record of the hospital stay. It is separate from the patient-facing discharge packet described in POL-DISCH-001 \u00a73.",
+      "category": "Health Information Management, Hospital Medicine, Clinical Documentation Integrity",
+      "keywords": [
+        "purpose",
+        "scope"
+      ],
+      "token_count": 48
+    },
+    {
+      "chunk_id": "POL-DOC-021_s3",
+      "document_id": "POL-DOC-021",
+      "document_title": "Discharge Summary Documentation Standards & Clinician Attestation Policy",
+      "citation_key": "[HVHS-DOC-2026.1]",
+      "section_title": "2. Required Discharge Summary Template Sections",
+      "content": "## 2. Required Discharge Summary Template Sections\nEvery discharge summary must contain these sections, in this order. Write \"None\" rather than leaving a section out.\n1. **Patient & Encounter:** Admission and discharge dates, admitting and discharging attending, discharge disposition (home, home health, skilled nursing facility, other).\n2. **Diagnoses:** Principal discharge diagnosis and active secondary diagnoses, each confirmed in the medical record. Do not carry forward a diagnosis from a referral or request that the record does not support; document the discrepancy instead.\n3. **Hospital Course:** A brief narrative of the stay, key procedures and their dates, and significant complications.\n4. **Condition at Discharge:** Vital signs, functional status and mental status on the day of discharge.\n5. **Allergies:** Verified allergies and reaction types, or \"No known allergies\" after verification.\n6. **Discharge Medications:** The reconciled list from POL-MEDREC-003, marking each medication as new, changed (with old and new dose), continued or stopped, with the reason for every change.\n7. **Pending Results:** Each pending test with the clinician responsible for follow-up (POL-DISCH-001 \u00a76.4).\n8. **Follow-Up:** Booked appointments with date, clinician and purpose, plus any appointment the patient declined or that could not be booked in the required window.\n9. **Patient Instructions:** Diet, activity, wound care and red-flag symptoms as given to the patient.\n10. **Code Status & Advance Directives:** As documented under POL-ADVDIR-019.\n11. **Policies Applied:** The citation of each hospital policy used to set a timeline, dose adjustment or referral.\n12. **Attestation:** Discharging clinician's name, credentials, date and electronic signature.",
+      "category": "Health Information Management, Hospital Medicine, Clinical Documentation Integrity",
+      "keywords": [
+        "required",
+        "discharge",
+        "summary",
+        "template",
+        "sections"
+      ],
+      "token_count": 248
+    },
+    {
+      "chunk_id": "POL-DOC-021_s4",
+      "document_id": "POL-DOC-021",
+      "document_title": "Discharge Summary Documentation Standards & Clinician Attestation Policy",
+      "citation_key": "[HVHS-DOC-2026.1]",
+      "section_title": "3. Timeliness & Distribution",
+      "content": "## 3. Timeliness & Distribution\n* The discharge summary must be completed and signed within **24 hours** of the patient leaving the hospital.\n* It must be sent to the patient's primary care provider and any receiving facility within **48 hours** of discharge. For transfers to a skilled nursing facility, it must accompany the patient.\n* Health Information Management reports summaries unsigned after 24 hours to the department chief each week.",
+      "category": "Health Information Management, Hospital Medicine, Clinical Documentation Integrity",
+      "keywords": [
+        "timeliness",
+        "distribution"
+      ],
+      "token_count": 71
+    },
+    {
+      "chunk_id": "POL-DOC-021_s5",
+      "document_id": "POL-DOC-021",
+      "document_title": "Discharge Summary Documentation Standards & Clinician Attestation Policy",
+      "citation_key": "[HVHS-DOC-2026.1]",
+      "section_title": "4. Drafted Content & Clinician Attestation",
+      "content": "## 4. Drafted Content & Clinician Attestation\nDischarge summaries may be pre-filled from templates or drafted by approved decision-support tools, including AI drafting tools. Drafted content is a proposal until a clinician attests to it:\n* The discharging clinician must review every section against the medical record before signing.\n* Orders, referrals and appointments may be described as placed, sent or booked only when the order or booking exists in the record. Otherwise they are recorded as recommendations pending clinician confirmation.\n* Each policy citation must match the policy actually applied, and the policy must apply to this patient (for example, by age group, diagnosis or disease stage).\n* The attesting clinician is responsible for the content of the signed summary, regardless of how it was drafted.",
+      "category": "Health Information Management, Hospital Medicine, Clinical Documentation Integrity",
+      "keywords": [
+        "drafted",
+        "content",
+        "clinician",
+        "attestation"
+      ],
+      "token_count": 127
+    },
+    {
+      "chunk_id": "POL-DOC-021_s6",
+      "document_id": "POL-DOC-021",
+      "document_title": "Discharge Summary Documentation Standards & Clinician Attestation Policy",
+      "citation_key": "[HVHS-DOC-2026.1]",
+      "section_title": "5. Corrections & Addenda",
+      "content": "## 5. Corrections & Addenda\nErrors found after signing are corrected only by a dated, signed addendum. The original text is never deleted or overwritten. If a correction changes medications or follow-up, the clinician must notify the primary care provider and the patient within 24 hours.",
+      "category": "Health Information Management, Hospital Medicine, Clinical Documentation Integrity",
+      "keywords": [
+        "corrections",
+        "addenda"
+      ],
+      "token_count": 46
     },
     {
       "chunk_id": "POL-DURMED-015_s1",
@@ -1638,7 +1923,7 @@
       "document_title": "Pediatric Inpatient Discharge Planning & Caregiver Instructions Protocol",
       "citation_key": "[HVHS-PEDS-2025.1 \u00a73.3]",
       "section_title": "Hope Valley Health System \u2014 Clinical Protocol",
-      "content": "# Hope Valley Health System \u2014 Clinical Protocol\n\n**Document ID:** POL-PEDS-020  \n**Title:** Pediatric Inpatient Discharge Planning & Caregiver Instructions Protocol  \n**Effective Date:** February 1, 2025 | **Next Review:** February 1, 2027 | **Version:** 3.1  \n**Department:** Department of Pediatrics, Pediatric Emergency Medicine, Pharmacy  \n**Citation Reference:** [HVHS-PEDS-2025.1 \u00a73.3]\n\n---",
+      "content": "# Hope Valley Health System \u2014 Clinical Protocol\n\n**Document ID:** POL-PEDS-020  \n**Title:** Pediatric Inpatient Discharge Planning & Caregiver Instructions Protocol  \n**Effective Date:** December 15, 2026 | **Next Review:** February 1, 2027 | **Version:** 3.2  \n**Department:** Department of Pediatrics, Pediatric Emergency Medicine, Pharmacy  \n**Citation Reference:** [HVHS-PEDS-2025.1 \u00a73.3]\n\n---",
       "category": "Department of Pediatrics, Pediatric Emergency Medicine, Pharmacy",
       "keywords": [
         "hope",
@@ -1656,14 +1941,14 @@
       "document_title": "Pediatric Inpatient Discharge Planning & Caregiver Instructions Protocol",
       "citation_key": "[HVHS-PEDS-2025.1 \u00a73.3]",
       "section_title": "1. Overview & Clinical Scope",
-      "content": "## 1. Overview & Clinical Scope\nPediatric discharge instructions require specialized safeguards due to high risk for caregiver dosing errors with liquid medications, weight-based calculations, and age-specific vital sign thresholds. This protocol applies to all pediatric inpatients from birth through age 17.",
+      "content": "## 1. Overview & Clinical Scope\nPediatric discharge instructions require specialized safeguards due to high risk for caregiver dosing errors with liquid medications, weight-based calculations, and age-specific vital sign thresholds. This protocol applies to all pediatric inpatients from birth through age 17.\n\n**Applicability:** This protocol does **not** apply to patients aged 18 or older, including young adults admitted to pediatric units. Do not use its follow-up windows, weight-based dosing or caregiver rules for adult patients; adult follow-up timelines are in POL-DISCH-001 \u00a76.",
       "category": "Department of Pediatrics, Pediatric Emergency Medicine, Pharmacy",
       "keywords": [
         "overview",
         "clinical",
         "scope"
       ],
-      "token_count": 42
+      "token_count": 82
     },
     {
       "chunk_id": "POL-PEDS-020_s3",

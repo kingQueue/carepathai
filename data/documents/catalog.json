@@ -3,10 +3,10 @@
     "id": "POL-DISCH-001",
     "title": "Inpatient Discharge Planning & Readiness Assessment Policy",
     "category": "Operations & Care Coordination",
-    "citation_key": "HVHS-DISCH-2025.1",
+    "citation_key": "HVHS-DISCH-2026.1",
     "file_name": "POL-DISCH-001_inpatient_discharge_planning.md",
     "file_path": "data/documents/POL-DISCH-001_inpatient_discharge_planning.md",
-    "summary": "Mandatory multidisciplinary criteria for inpatient discharge readiness, 24-hour advance discharge notice, caregiver engagement, and clinical stability indicators.",
+    "summary": "Adult discharge readiness criteria, discharge planning checklist, adult follow-up appointment timelines (standard 7-14 days, high-risk 7 days, no-PCP 14 days), pending results ownership, caregiver engagement and AMA protocol.",
     "keywords": [
       "discharge criteria",
       "readiness assessment",
@@ -14,7 +14,11 @@
       "caregiver",
       "AMA",
       "transportation",
-      "follow-up"
+      "follow-up",
+      "checklist",
+      "adult follow-up timeline",
+      "pending results",
+      "primary care provider"
     ]
   },
   {
@@ -57,10 +61,10 @@
     "id": "CLIN-DIAB-004",
     "title": "Clinical Practice Guidance: Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up",
     "category": "Endocrinology & Clinical Guidelines",
-    "citation_key": "HVHS-DIAB-2024.4",
+    "citation_key": "HVHS-DIAB-2026.1",
     "file_name": "CLIN-DIAB-004_diabetes_glycemic_management.md",
     "file_path": "data/documents/CLIN-DIAB-004_diabetes_glycemic_management.md",
-    "summary": "Evidence-based clinical guidelines for transitioning diabetic patients from inpatient insulin infusions to outpatient oral and subcutaneous regimens, hypoglycemia education, and renal dosing.",
+    "summary": "Evidence-based clinical guidelines for transitioning diabetic patients from inpatient insulin infusions to outpatient oral and subcutaneous regimens, hypoglycemia education, and renal dosing; discharge glucose monitoring schedule, sick-day rules, and insulin and sulfonylurea adjustment by CKD stage.",
     "keywords": [
       "diabetes",
       "insulin",
@@ -68,7 +72,11 @@
       "metformin",
       "eGFR",
       "glucose monitoring",
-      "endocrinology"
+      "endocrinology",
+      "glucose monitoring",
+      "sick-day rules",
+      "CKD stage",
+      "renal insulin adjustment"
     ]
   },
   {
@@ -349,7 +357,7 @@
     "citation_key": "HVHS-PEDS-2025.1",
     "file_name": "POL-PEDS-020_pediatric_discharge_instructions.md",
     "file_path": "data/documents/POL-PEDS-020_pediatric_discharge_instructions.md",
-    "summary": "Pediatric-specific discharge requirements, weight-based liquid medication measurement verification, oral dosing syringe instruction, caregiver teach-back, and primary pediatrician follow-up.",
+    "summary": "Pediatric-specific discharge requirements, weight-based liquid medication measurement verification, oral dosing syringe instruction, caregiver teach-back, and primary pediatrician follow-up. Applies to patients from birth through age 17 only.",
     "keywords": [
       "pediatric",
       "weight based dosing",
@@ -358,6 +366,24 @@
       "pediatrician follow-up",
       "liquid medication",
       "fever guidance"
+    ]
+  },
+  {
+    "id": "POL-DOC-021",
+    "title": "Discharge Summary Documentation Standards & Clinician Attestation Policy",
+    "category": "Health Information Management",
+    "citation_key": "HVHS-DOC-2026.1",
+    "file_name": "POL-DOC-021_discharge_summary_documentation.md",
+    "file_path": "data/documents/POL-DOC-021_discharge_summary_documentation.md",
+    "summary": "Required discharge summary template sections, 24-hour completion and 48-hour distribution, clinician review and attestation of drafted or AI-generated content, and corrections by addendum.",
+    "keywords": [
+      "discharge summary",
+      "documentation",
+      "template",
+      "attestation",
+      "AI drafting",
+      "pending results",
+      "addendum"
     ]
   }
 ]

@@ -2,9 +2,9 @@
 
 **Document ID:** CLIN-DIAB-004  
 **Title:** Inpatient to Outpatient Glycemic Management & Diabetes Follow-Up Guidance  
-**Effective Date:** October 15, 2024 | **Next Review:** October 15, 2026 | **Version:** 3.0  
+**Effective Date:** December 15, 2026 | **Next Review:** December 15, 2027 | **Version:** 3.1  
 **Department:** Division of Endocrinology, Department of Medicine, Diabetes Education  
-**Citation Reference:** [HVHS-DIAB-2024.4 §5.3]
+**Citation Reference:** [HVHS-DIAB-2026.1]
 
 ---
 
@@ -39,3 +39,31 @@ Every patient discharged on insulin or sulfonylureas (Glipizide, Glimepiride) mu
 * **New Insulin Users or Recent Acute Hyperglycemia:** Outpatient visit with Endocrinology or Primary Care Provider within **7 calendar days**.
 * **Stable Oral Regimen:** Routine follow-up within **14 to 30 days**.
 * **Certified Diabetes Care and Education Specialist (CDCES):** Referral ordered at discharge for glucometer training, dietary counseling, and sharps disposal instructions.
+
+## 5. Discharge Instructions for Patients with Diabetes
+
+### 5.1 Home Glucose Monitoring Schedule
+* **Basal-bolus or premixed insulin:** Fingerstick glucose before each meal and at bedtime (4 times daily) for at least 14 days after discharge, recorded in a written or app-based log brought to the follow-up visit.
+* **Basal insulin only or sulfonylurea:** Fasting glucose daily and a second reading before the evening meal for 14 days.
+* **Diet-controlled or non-hypoglycemic oral agents only (Metformin, DPP-4 inhibitor, SGLT2 inhibitor):** Fasting glucose 3 times weekly until the follow-up visit.
+* **Continuous glucose monitor users:** Continue the existing device; confirm sensor supplies before discharge.
+* Instruct the patient to call the clinic for any fasting glucose above 300 mg/dL, or two readings below 70 mg/dL within one week.
+
+### 5.2 Sick-Day Rules
+When unable to eat normally, vomiting, or febrile: continue basal insulin (do not stop it), check glucose every 4 hours, hold Metformin and SGLT2 inhibitors until eating and drinking normally, and seek same-day care if glucose stays above 300 mg/dL or ketones are present.
+
+### 5.3 Insulin and Sulfonylurea Adjustment by Kidney Function
+Use the most recent stable eGFR. These adjustments apply **in addition** to the discharge basal reduction in §2.3, and only at the CKD stage stated:
+
+| CKD stage (eGFR mL/min/1.73m²) | Insulin at discharge | Sulfonylureas |
+| :--- | :--- | :--- |
+| **Stage 1–2 (eGFR ≥ 60)** | No additional renal adjustment. Apply §2.3 only. | No renal adjustment. |
+| **Stage 3a (eGFR 45–59)** | No additional reduction; review doses at the 7-day visit. | Prefer Glipizide; avoid Glyburide. |
+| **Stage 3b (eGFR 30–44)** | Reduce total daily insulin by a further **10%**. | Glipizide only, at the lowest effective dose. |
+| **Stage 4–5 (eGFR < 30) or dialysis** | Reduce total daily insulin by a further **25%**; Endocrinology review before discharge. | Avoid all sulfonylureas. |
+
+Renal medication rules outside diabetes therapy are in POL-NEPH-009 §2.
+
+### 5.4 Documentation
+The discharge summary must state the discharge insulin doses, the §2.3 and §5.3 adjustments applied with the eGFR used, the monitoring schedule from §5.1, and the follow-up appointment from §4.
+

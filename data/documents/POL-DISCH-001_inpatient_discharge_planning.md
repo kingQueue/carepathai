@@ -2,14 +2,16 @@
 
 **Document ID:** POL-DISCH-001  
 **Title:** Inpatient Discharge Planning & Clinical Readiness Assessment Policy  
-**Effective Date:** January 15, 2025 | **Next Review:** January 15, 2026 | **Version:** 4.2  
+**Effective Date:** December 15, 2026 | **Next Review:** December 15, 2027 | **Version:** 4.3  
 **Department:** Nursing Leadership, Care Coordination, Hospital Medicine  
-**Citation Reference:** [HVHS-DISCH-2025.1 §3.2]
+**Citation Reference:** [HVHS-DISCH-2026.1]
 
 ---
 
 ## 1. Purpose & Administrative Scope
 Discharge planning begins at the time of acute hospital admission. The objective of this policy is to establish standardized, evidence-based criteria ensuring that patients are discharged only when medically stable, safe post-acute disposition is verified, essential medications and medical equipment are confirmed, and required follow-up care is scheduled.
+
+**Applicability:** All adult inpatients (age 18 and older) on every inpatient unit. Pediatric inpatients (birth through age 17) follow POL-PEDS-020; where the two differ, the patient's age decides which policy applies, not the unit or the requesting service.
 
 ## 2. Multidisciplinary Discharge Readiness Criteria
 Prior to releasing any inpatient, the attending physician or hospitalist must verify and document each of the following:
@@ -39,5 +41,34 @@ When a patient with decision-making capacity chooses to leave against clinical a
 * Offer a standard reconciled discharge medication prescription and a harm-reduction follow-up appointment within 48 hours.
 * Document decision-making capacity assessment in the progress note.
 
-## 5. Escalation & Approvals
+## 5. Inpatient Discharge Planning Checklist
+The discharging nurse and attending physician complete this checklist for every adult discharge and record it in the discharge navigator:
+1. **Readiness:** Clinical stability standards in §2.1 met and documented.
+2. **Medication Reconciliation:** Completed by a pharmacist or prescriber per POL-MEDREC-003, with discontinued medications listed.
+3. **Follow-Up Appointment:** Booked per §6, with date, time, clinician and clinic phone number in the discharge packet.
+4. **Pending Results:** Each pending lab, pathology or imaging result has a named responsible clinician (§6.4).
+5. **Discharge Packet:** All components in §3 printed and reviewed with the patient or caregiver using teach-back.
+6. **Discharge Summary:** Completed and signed per POL-DOC-021.
+7. **Transportation & Equipment:** Confirmed per POL-TRANS-006 and POL-DURMED-015 where needed.
+
+## 6. Adult Follow-Up Appointment Timelines (Age 18 and Older)
+Condition-specific guidance (CLIN-CARD-005, CLIN-COPD-010, CLIN-DIAB-004, CLIN-STROKE-011, POL-NEPH-009) takes precedence when it sets a shorter window. Otherwise:
+
+### 6.1 Standard Adult Discharge
+Primary care follow-up appointment within **7 to 14 calendar days** of discharge for every adult discharged home.
+
+### 6.2 High-Risk Adult Discharge
+Outpatient appointment within **7 calendar days** for the conditions in §2.2, for patients flagged high-risk for readmission under POL-HIGHREADM-016, and for patients discharged on a new anticoagulant, insulin or opioid.
+
+### 6.3 Adults Without a Primary Care Provider
+Care coordination must book a new-patient primary care appointment within **14 calendar days** before the patient leaves. A walk-in or urgent-care referral alone does not meet this requirement.
+
+### 6.4 Pending Results & Post-Discharge Contact
+* The discharge summary names the clinician responsible for each pending result. That clinician reviews the result and contacts the patient within **72 hours** of it being finalized.
+* Patients in §6.2 receive a nurse follow-up telephone call within **48 to 72 hours** of discharge.
+
+### 6.5 Documentation of Declined or Unavailable Appointments
+If the patient declines a follow-up appointment, or none is available within the required window, document the reason, the earliest available date offered, and the interim plan (for example, a telehealth visit or nurse call).
+
+## 7. Escalation & Approvals
 No inpatient may be physically discharged without signed authorization from the attending physician of record and formal nurse-to-patient discharge instruction sign-off.

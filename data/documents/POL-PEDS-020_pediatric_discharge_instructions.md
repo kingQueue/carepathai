@@ -2,7 +2,7 @@
 
 **Document ID:** POL-PEDS-020  
 **Title:** Pediatric Inpatient Discharge Planning & Caregiver Instructions Protocol  
-**Effective Date:** February 1, 2025 | **Next Review:** February 1, 2027 | **Version:** 3.1  
+**Effective Date:** December 15, 2026 | **Next Review:** February 1, 2027 | **Version:** 3.2  
 **Department:** Department of Pediatrics, Pediatric Emergency Medicine, Pharmacy  
 **Citation Reference:** [HVHS-PEDS-2025.1 §3.3]
 
@@ -10,6 +10,8 @@
 
 ## 1. Overview & Clinical Scope
 Pediatric discharge instructions require specialized safeguards due to high risk for caregiver dosing errors with liquid medications, weight-based calculations, and age-specific vital sign thresholds. This protocol applies to all pediatric inpatients from birth through age 17.
+
+**Applicability:** This protocol does **not** apply to patients aged 18 or older, including young adults admitted to pediatric units. Do not use its follow-up windows, weight-based dosing or caregiver rules for adult patients; adult follow-up timelines are in POL-DISCH-001 §6.
 
 ## 2. Pediatric Medication Safety & Dispensing Rules
 
