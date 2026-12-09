@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>CarePath AI · Introduction</title>
+  <meta name="description" content="Why CarePath AI exists: hospital wait times traced back to discharge paperwork, and the design choices behind the agents, the model and the MCP tool server.">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="alternate" type="text/plain" href="llms.txt" title="Agent-readable index">
+</head>
+<body>
+<header class="app-header">
+  <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">C</span>CarePath AI</a>
+  <nav class="nav" aria-label="Site">
+    <a href="intro.html" aria-current="page">Introduction</a>
+    <a href="./">Overview</a>
+    <a href="./#architecture">Architecture</a>
+    <a href="./#security">Security</a>
+    <a href="agents.html">Agent integration guide</a>
+    <a href="https://github.com/kingQueue/carepathai">Source</a>
+  </nav>
+</header>
+
+<main class="page-shell">
+  <section class="panel">
+    <div class="eyebrow">Introduction</div>
+    <h1>Why CarePath AI exists</h1>
+    <div class="story">
+      <p class="lede">I'm a former PayPal engineer. Since 2023 I've lived with chronic illness as a result of long COVID. After countless trips to the hospital, endless doctor visits and enough medications to start my own pharmacy, I kept running into the same failures in the hospital system.</p>
+      <p>When I analyzed those experiences, I realized that fixing these problems benefits everyone involved: the providers, the practice and the patients.</p>
+      <blockquote>Yes, we really can have our cake and eat it too. (Just don't tell the endocrinologist.)</blockquote>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="problem-title">
+    <div class="eyebrow">The problem (well, one of them)</div>
+    <h2 id="problem-title">Long waits at the hospital</h2>
+    <p class="muted">Asking "why?" until the answer stops changing leads to a bottleneck.</p>
+    <div class="logic-map">
+      <ol class="chain" aria-label="Root cause of hospital wait times">
+        <li><div class="node start">Long waits at the hospital</div></li>
+        <li><div class="link" aria-hidden="true"><span>why?</span></div><div class="node">There are no free beds</div></li>
+        <li><div class="link" aria-hidden="true"><span>why?</span></div><div class="node">Patients who are ready to go home are still in their beds</div></li>
+        <li><div class="link" aria-hidden="true"><span>why?</span></div><div class="node root">They're waiting on discharge paperwork<small>The bottleneck</small></div></li>
+      </ol>
+    </div>
+    <p class="map-caption">We've found the bottleneck. Next: what makes discharge slow?</p>
+  </section>
+
+  <section class="panel" aria-labelledby="discharge-title">
+    <div class="eyebrow">Digging deeper</div>
+    <h2 id="discharge-title">Why does discharge take so long?</h2>
+    <p class="muted">Two causes, each with its own fix.</p>
+    <div class="logic-map">
+      <ol class="chain" aria-label="Causes of slow discharge and their fixes">
+        <li><div class="node start">Discharge takes too long</div></li>
+        <li>
+          <div class="branches">
+            <ol class="chain" aria-label="First cause">
+              <li><div class="link" aria-hidden="true"><span>why?</span></div><div class="node">Information is looked up by hand</div></li>
+              <li><div class="link" aria-hidden="true"><span>why?</span></div><div class="node root">Policies and paperwork are reviewed manually</div></li>
+              <li><div class="link" aria-hidden="true"><span>fix</span></div><div class="node fix">AI agents find the policy that applies and draft the paperwork for a clinician to approve</div></li>
+            </ol>
+            <ol class="chain" aria-label="Second cause">
+              <li><div class="link" aria-hidden="true"><span>what else?</span></div><div class="node root">Waiting on lab results upstream</div></li>
+              <li><div class="link" aria-hidden="true"><span>fix</span></div><div class="node fix">A shared tool server (MCP) the lab's own application can call</div></li>
+            </ol>
+          </div>
+        </li>
+      </ol>
+    </div>
+    <p class="map-caption">The goal: less manual policy searching, and less time waiting for lab reports.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="plan-title">
+    <div class="eyebrow">Laying out the flow</div>
+    <h2 id="plan-title">What we need</h2>
+    <ol class="plan">
+      <li><strong>Fake patients</strong><br><span class="muted">50 FHIR R4 patients generated with Synthea</span></li>
+      <li><strong>Fake policies</strong><br><span class="muted">Synthetic hospital policy documents</span></li>
+      <li><strong>Fake best practices</strong><br><span class="muted">Submitted by clinicians to improve results over time</span></li>
+      <li><strong>Storage for all of it</strong><br><span class="muted">Cloud Healthcare FHIR store, Cloud Storage, BigQuery</span></li>
+      <li><strong>The right AI model</strong><br><span class="muted">Sized for the job, not the hype</span></li>
+      <li><strong>Data ingestion and metrics</strong><br><span class="muted">To improve performance over time</span></li>
+      <li><strong>Observability</strong><br><span class="muted">For SLOs and reliability</span></li>
+    </ol>
+    <p>Every document is split into chunks so retrieval can hand the model only the sections that matter. Retrieval uses keyword search today; adding Vertex AI embeddings for hybrid search is the next step.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="model-title">
+    <div class="eyebrow">Picking a model</div>
+    <h2 id="model-title">Gemini Flash-Lite, not a medical model</h2>
+    <p>Gemini 3.1 Flash-Lite on Vertex AI is very good at reading the retrieved policy chunks and patient facts and turning them into a cited draft, quickly and cheaply.</p>
+    <p>MedGemma, Google's medical model, is overkill for this use case. It's also an open model we would have to host ourselves, so the cost trade-off isn't there.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="mcp-title">
+    <div class="eyebrow">Creating an MCP</div>
+    <h2 id="mcp-title">Why a tool server?</h2>
+    <p class="muted">Remember the upstream lab results that slow down discharge paperwork. The lab needs its own application, and it needs to reach the same tools.</p>
+    <div class="logic-map">
+      <ol class="chain" aria-label="Reasons for building an MCP server">
+        <li><div class="node start">Build an MCP tool server</div></li>
+        <li><div class="link" aria-hidden="true"><span>why?</span></div><div class="node answer">Several apps may need to call the same tools</div></li>
+        <li><div class="link" aria-hidden="true"><span>why else?</span></div><div class="node answer">As the app grows, it may need a tool outside its own skills</div></li>
+        <li><div class="link" aria-hidden="true"><span>why not just an API?</span></div><div class="node answer">Agents discover tools as they run, and that takes more context than a plain API provides</div></li>
+        <li><div class="link" aria-hidden="true"><span>why put lab and discharge tools together?</span></div><div class="node fix">They use the same data source and end in one combined document</div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="analytics-title">
+    <div class="eyebrow">Making analytics user friendly</div>
+    <h2 id="analytics-title">Data with context, not just data</h2>
+    <p>I genuinely dislike being handed data with little context. So instead of reports full of endless rows, CarePath has an agent whose only context is the data behind our Looker Studio report. It summarizes the results in plain language.</p>
+    <p>That matters most for non-technical teams and stakeholders, who often get analytics updates pushed to them or posted in a messaging app like Slack. A good use case: a newsletter built from a 24-hour summary of the analytics.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="future-title">
+    <div class="eyebrow">Future development</div>
+    <h2 id="future-title">The lab side</h2>
+    <p>There's no agentic flow on the lab side yet. The MCP server already exists, so lab tools can be added to it to support one.</p>
+    <p><a href="./">See the architecture and security overview</a></p>
+  </section>
+</main>
+<footer>CarePath AI is a portfolio project. Synthetic data only; not for clinical use.</footer>
+</body>
+</html>

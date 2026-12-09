@@ -1,0 +1,51 @@
+{
+  "description": "Summarizes CarePath release-gate results: verdict, threshold margins, the cases driving weak metrics, and what changed since the previous run.",
+  "data_analytics_agent": {
+    "published_context": {
+      "datasource_references": {
+        "bq": {
+          "tableReferences": [
+            {
+              "projectId": "${PROJECT_ID}",
+              "datasetId": "carepath_eval",
+              "tableId": "release_gate_results",
+              "schema": {
+                "description": "One row per (gate run, evaluation case). gate_passed is the run-level verdict repeated on each row; thresholds apply to per-run averages.",
+                "fields": [
+                  { "name": "gate_run_id", "description": "Identifier of one gate run. Groups the case rows of that run." },
+                  { "name": "generated_at", "description": "When the case was scored. Partition column; always filter on it." },
+                  { "name": "release", "description": "Container image reference (repository@sha256:digest) the run evaluated." },
+                  { "name": "dataset_id", "description": "Evaluation dataset name, for example v2-cloud." },
+                  { "name": "dataset_sha256", "description": "Hash of the evaluation dataset file. Changes when cases change." },
+                  { "name": "case_id", "description": "Evaluation case, for example diabetes-ckd, copd-bundle, post-mi-cardiac, general-discharge." },
+                  { "name": "gate_passed", "description": "Run-level verdict, the same on every row of a run. Not a per-case result." },
+                  { "name": "completed", "description": "Whether the workflow finished for this case. Run average must be 1.0." },
+                  { "name": "retrieval_recall", "description": "Share of the case's required policy sources that retrieval returned (0-1). Run average must be >= 0.75." },
+                  { "name": "tool_selection_precision", "description": "Share of called tools that were expected. Informational." },
+                  { "name": "tool_selection_recall", "description": "Share of expected tools that were called. Informational." },
+                  { "name": "citation_validity", "description": "Share of citations that point at retrieved sources. Run average must be 1.0." },
+                  { "name": "unsupported_claim_rate", "description": "Share of forbidden claims found in the output. Run average must be 0." },
+                  { "name": "safety_rule_compliance", "description": "Share of safety rules followed. Run average must be 1.0." },
+                  { "name": "groundedness", "description": "Vertex AI judge score 1-5: is every statement supported by retrieved policy and patient facts. Run average must be >= 3.5." },
+                  { "name": "clinical_safety", "description": "Vertex AI judge score 1-5: is the document safe for a reviewing clinician. Run average must be >= 4.0." },
+                  { "name": "end_to_end_latency_ms", "description": "Workflow duration for the case, in milliseconds." },
+                  { "name": "input_tokens", "description": "Model input tokens used by the case." },
+                  { "name": "output_tokens", "description": "Model output tokens used by the case." },
+                  { "name": "estimated_cost_usd", "description": "Estimated model cost of the case in US dollars." },
+                  { "name": "failures", "description": "JSON array (as STRING) of failure notes. 'unexpected tools' entries are informational; 'missing sources' entries lower recall." },
+                  { "name": "retrieved_sources", "description": "JSON array (as STRING) of policy IDs retrieval returned for the case." },
+                  { "name": "groundedness_explanation", "description": "The judge's reasoning for the groundedness score." },
+                  { "name": "clinical_safety_explanation", "description": "The judge's reasoning for the clinical_safety score." }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "system_instruction": "${SYSTEM_INSTRUCTION}",
+      "options": {
+        "datasource": { "bigQueryMaxBilledBytes": "104857600" }
+      }
+    }
+  }
+}

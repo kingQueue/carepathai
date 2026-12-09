@@ -53,6 +53,22 @@ def test_cheap_stack_is_scale_to_zero_and_contains_required_managed_services():
     assert 'google_secret_manager_secret_version" "document_kek' in terraform
 
 
+def test_release_gate_data_agent_describes_every_result_column():
+    agent = json.loads(read("deploy/data-agents/release-gate-analyst.json"))
+    context = agent["data_analytics_agent"]["published_context"]
+    (table,) = context["datasource_references"]["bq"]["tableReferences"]
+    described = [field["name"] for field in table["schema"]["fields"]]
+    observability = read("deploy/terraform/cheap/observability.tf")
+    schema = observability.split("release_gate_results", 1)[1].split("])", 1)[0]
+    columns = re.findall(r'name\s*=\s*"(\w+)",\s*type', schema)
+    assert columns and described == columns
+    assert (table["datasetId"], table["tableId"]) == ("carepath_eval", "release_gate_results")
+    assert context["options"]["datasource"]["bigQueryMaxBilledBytes"] == "104857600"
+    main = read("deploy/terraform/cheap/main.tf")
+    assert '"geminidataanalytics.googleapis.com"' in main
+    assert '"cloudaicompanion.googleapis.com"' in main
+
+
 def test_cheap_stack_exports_traces_metrics_and_gates_releases():
     main = read("deploy/terraform/cheap/main.tf")
     observability = read("deploy/terraform/cheap/observability.tf")

@@ -418,6 +418,15 @@ local span table and optional LangSmith mirror work as before.
   - groundedness and clinical safety by `release` (time series on `generated_at`);
   - `gate_passed` by release;
   - `estimated_cost_usd` and `end_to_end_latency_ms` by `case_id`.
+- **Release-gate analyst (data agent).** A Conversational Analytics data agent over the same
+  table answers questions in plain language ("summarize the latest gate run", "write a 24-hour
+  summary for stakeholders"). Its definition is in `deploy/data-agents/`: column descriptions in
+  `release-gate-analyst.json`, rules and answer format in `release-gate-analyst.instructions.yaml`.
+  The Terraform provider has no data-agent resource yet, so publish it with
+  `deploy/scripts/publish-data-agent.ps1 -ProjectId <project> [-Ask "<question>"]`, which creates
+  or updates it. Each query is capped at 100 MiB scanned. Chat with it in BigQuery Studio
+  (**Agents**) or from Looker Studio. Agents are free during Google's trial through
+  2026-12-31; after that they bill per token (about $3 per million input tokens).
 
 ## Final discharge-document stage
 

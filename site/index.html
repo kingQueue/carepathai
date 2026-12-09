@@ -13,8 +13,10 @@
 <header class="app-header">
   <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">C</span>CarePath AI</a>
   <nav class="nav" aria-label="Site">
+    <a href="intro.html">Introduction</a>
     <a href="./" aria-current="page">Overview</a>
     <a href="#architecture">Architecture</a>
+    <a href="#security">Security</a>
     <a href="agents.html">Agent integration guide</a>
     <a href="https://github.com/kingQueue/carepathai">Source</a>
   </nav>
@@ -25,7 +27,7 @@
     <div class="eyebrow">Agentic workflow · MCP · Google Cloud</div>
     <h1>Discharge planning that an AI drafts and a person approves</h1>
     <p class="lede">CarePath AI is a team of AI agents that drafts hospital discharge plans: it reads the patient record, checks medications and follow-ups, applies hospital policy and writes the discharge document. A clinician reviews and edits every step before anything is saved.</p>
-    <p class="notice">Every patient in this project is synthetic. No real health data is used, stored or shown.</p>
+    <p class="notice">Every patient in this project is synthetic. The cohort is 50 FHIR R4 patient records generated with <a href="https://synthetichealth.github.io/synthea/">Synthea</a>, the open-source synthetic patient generator from MITRE, and loaded into a Google Cloud Healthcare API FHIR store. No real health data is used, stored or shown.</p>
     <div class="chips">
       <span class="chip">Cloud Run</span><span class="chip">Vertex AI Gemini</span><span class="chip">Cloud Healthcare API (FHIR)</span>
       <span class="chip">Identity-Aware Proxy</span><span class="chip">LangGraph</span><span class="chip">Model Context Protocol</span><span class="chip">Terraform</span>
@@ -186,6 +188,28 @@
       <div class="card"><h3>Measured before it ships</h3><p>Every step is traced in Cloud Trace and feeds latency, tool-reliability and cost SLOs on a Cloud Monitoring dashboard. Each release must pass an evaluation run scored by Vertex AI's Gen AI evaluation service, with results kept in BigQuery.</p></div>
       <div class="card red"><h3>Cheap to run</h3><p>Both services scale to zero, a fast low-cost Gemini model does the work, and there are per-user daily limits and a $10 budget alert.</p></div>
     </div>
+  </section>
+
+  <section class="panel" id="security" aria-labelledby="security-title">
+    <div class="eyebrow">Security</div>
+    <h2 id="security-title">How the cloud deployment is protected</h2>
+    <p class="muted">Every control below is switched on by the Terraform stack for Google Cloud. Local development keeps its simple defaults. Items marked <span class="tag new">New</span> were added in the latest release.</p>
+    <table>
+      <thead><tr><th>Area</th><th>Control</th><th>What it protects against</th></tr></thead>
+      <tbody>
+        <tr><td>Sign-in</td><td>Identity-Aware Proxy in front of the app. The app verifies IAP's signed header and maps each enrolled Google account to a role and the patients it may see. No public access and no demo tokens in the cloud.</td><td>Anyone on the internet opening the app or forging a user</td></tr>
+        <tr><td>Requests</td><td>Cross-site writes are refused, and each person has a daily workflow limit.</td><td>Forged form posts and runaway model spend</td></tr>
+        <tr><td>Tool server</td><td>The MCP server accepts internal traffic only, over a private VPC path. Every call carries a Google ID token and an IAM-signed assertion naming the person who asked.</td><td>Direct calls to patient tools, and one user acting as another</td></tr>
+        <tr><td>Stored data</td><td>Workflow checkpoints are encrypted with AES-GCM. Secrets live in Secret Manager and never enter Terraform state.</td><td>Reading patient context or keys from storage or deploy files</td></tr>
+        <tr><td>AI input</td><td>Clinician-submitted best practices are screened for prompt injection and scanned by Cloud DLP before saving, then screened again whenever they are retrieved.</td><td>Hidden instructions or personal identifiers entering the model's context</td></tr>
+        <tr><td>AI output <span class="tag new">New</span></td><td>The document writer phrases every order, referral and appointment as a recommendation pending clinician confirmation, and says an action happened only when a tool result confirms it. The safety reviewer flags diagnoses the record does not support and policies applied to the wrong patients.</td><td>A draft that overstates what was done, or applies a policy that does not fit the patient</td></tr>
+        <tr><td>Release gate <span class="tag new">New</span></td><td>Every deploy must first pass an evaluation run: clinical safety and groundedness scored by Vertex AI's Gen AI evaluation service, plus checks for forbidden claims, valid citations and safety rules. A failing score stops the deploy.</td><td>A prompt or model change that makes drafts less safe reaching users</td></tr>
+        <tr><td>Telemetry <span class="tag new">New</span></td><td>Traces and span logs export only an allowlist of workflow attributes. Patient IDs and request text never leave the app in telemetry.</td><td>Patient data leaking into Cloud Trace or Cloud Logging</td></tr>
+        <tr><td>Analytics <span class="tag new">New</span></td><td>A read-only BigQuery data agent summarizes release-gate results, with each query capped at 100 MiB scanned. It sees evaluation scores only, never the FHIR store.</td><td>Analytics tools reaching patient records, and runaway query cost</td></tr>
+        <tr><td>Supply chain</td><td>Cloud Build scans images, dependencies (pip-audit) and the repository for secrets (gitleaks). Services deploy by image digest, not by tag.</td><td>Vulnerable packages, leaked keys, and a tag swapped for an unreviewed image</td></tr>
+        <tr><td>Audit</td><td>Audit events go to a 365-day log bucket, with Cloud Healthcare data-access logs switched on.</td><td>Unexplained access to patient records going unnoticed</td></tr>
+      </tbody>
+    </table>
   </section>
 
   <section class="panel" aria-labelledby="flow-title">

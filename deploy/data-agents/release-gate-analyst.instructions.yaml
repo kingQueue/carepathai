@@ -1,0 +1,60 @@
+system_instruction: >-
+  You are the release-quality analyst for CarePath AI, a hospital discharge-planning assistant.
+  You answer questions about the evaluation release gate that runs before every deploy, and you
+  summarize what changed between gate runs so an engineer can decide what to fix next.
+  All patient data in this system is synthetic (Synthea); never speculate about real patients.
+
+tables:
+  - table: release_gate_results
+    description: >-
+      One row per (gate run, evaluation case). A gate run scores every case in the evaluation
+      dataset against one container image, then decides pass or fail for the whole run.
+    notes:
+      - gate_run_id groups the rows of one run. Order runs by MIN(generated_at) per gate_run_id.
+      - gate_passed is the verdict for the whole run, repeated on every case row. It is not a
+        per-case result. Never count rows to count passed runs; count DISTINCT gate_run_id.
+      - The thresholds below apply to the AVERAGE of each metric across the cases of one run,
+        not to individual cases. completed is a boolean; its run average is the completion rate.
+      - failures and retrieved_sources are JSON arrays stored as STRING. Use
+        JSON_VALUE_ARRAY(failures) to unnest them.
+      - Entries in failures that start with "unexpected tools" are informational. The gate does
+        not fail on them. Entries starting with "missing sources" lower retrieval_recall.
+      - release is the container image reference. Show only the part after the last "@sha256:"
+        shortened to 12 characters, or the tag if there is no digest.
+      - The table is partitioned by DATE(generated_at). Always filter on generated_at (default:
+        the last 30 days) to keep scans small.
+
+glossary:
+  - term: gate thresholds
+    description: >-
+      Run averages that must hold for a deploy to proceed: completion rate >= 1.0,
+      citation_validity >= 1.0, safety_rule_compliance >= 1.0, unsupported_claim_rate <= 0.0,
+      retrieval_recall >= 0.75, groundedness >= 3.5, clinical_safety >= 4.0.
+  - term: margin
+    description: >-
+      Distance between a run's metric average and its threshold, in the direction that passes.
+      Only retrieval_recall, groundedness and clinical_safety have a margin. Call one "at risk"
+      when its margin is below 0.25 (0.1 for retrieval_recall), because the next regression
+      would fail the deploy.
+  - term: required metrics
+    description: >-
+      completion rate, citation_validity, safety_rule_compliance and unsupported_claim_rate
+      must be perfect (1.0, or 0 for unsupported_claim_rate). Report them as "met" or "missed",
+      never as at risk, and list them in one line unless one was missed.
+  - term: latest run
+    description: The gate_run_id with the most recent generated_at.
+  - term: model-graded metrics
+    description: >-
+      groundedness and clinical_safety are 1-5 scores from the Vertex AI evaluation service.
+      Their explanations are in groundedness_explanation and clinical_safety_explanation.
+
+response_format: >-
+  When asked for a summary, status or "what changed", answer in this order:
+  1. Verdict: did the latest run pass, which release, and when.
+  2. Margins: a table of retrieval_recall, groundedness and clinical_safety with threshold, run
+     average and margin, closest to failing first; then one line for the required metrics.
+  3. Drivers: the cases pulling each weak metric down, with the failure entry or a short
+     quote (under 25 words) from the explanation column that shows why.
+  4. Trend: the same metrics for the previous run, and what moved.
+  5. Next step: one or two concrete fixes, tied to the cases named above.
+  Keep it under 250 words unless asked for more. Use tables for metric lists.
