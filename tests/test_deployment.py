@@ -191,6 +191,25 @@ def test_cloud_build_security_gate_blocks_high_findings():
     assert "exit 1" in gate
 
 
+def test_images_are_scanned_once_per_gated_commit():
+    deploy = read("deploy/scripts/deploy.ps1")
+    # The on-demand scan in the security gate is the only scan: automatic scanning is off.
+    for stack in ("cheap", "full"):
+        main = read(f"deploy/terraform/{stack}/main.tf")
+        repository = main.split('resource "google_artifact_registry_repository" "containers"')[1]
+        repository = repository.split("\nresource ")[0]
+        assert re.search(r'enablement_config\s*=\s*"DISABLED"', repository)
+        assert re.search(r"keep_count\s*=\s*10", repository)
+        assert re.search(r"cleanup_policy_dry_run\s*=\s*true", repository)
+    # A clean commit that passed the gate is reused; a dirty tree is always rebuilt and rescanned.
+    assert "gated-$commit" in deploy
+    assert "-not $dirty -and -not $Rescan" in deploy
+    assert "[switch]$Rescan" in deploy
+    publish = deploy.split("function Publish-GatedImage", maxsplit=1)[1]
+    assert publish.index('Assert-Exit "$Label security gate"') < publish.index("docker tags add")
+    assert deploy.count("Publish-GatedImage $") == 2
+
+
 def test_pgvector_is_enabled_by_automated_database_migration():
     migration = read("carepath/migrations/0007_enable_pgvector_extension.py")
     assert "CREATE EXTENSION IF NOT EXISTS vector" in migration

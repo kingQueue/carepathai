@@ -39,7 +39,33 @@ resource "google_artifact_registry_repository" "containers" {
   location      = var.region
   repository_id = "carepath"
   format        = "DOCKER"
-  depends_on    = [google_project_service.apis]
+
+  # deploy.ps1 scans each new image on demand and blocks on Critical/High findings, so
+  # automatic scanning would bill a second scan of the same image.
+  vulnerability_scanning_config {
+    enablement_config = "DISABLED"
+  }
+
+  # Keep the 10 newest images of each package (the running and rollback digests are among
+  # them) and delete anything older than 30 days. Dry run until the reported deletions look right.
+  cleanup_policy_dry_run = true
+  cleanup_policies {
+    id     = "keep-recent"
+    action = "KEEP"
+    most_recent_versions {
+      keep_count = 10
+    }
+  }
+  cleanup_policies {
+    id     = "delete-older-than-30-days"
+    action = "DELETE"
+    condition {
+      tag_state  = "ANY"
+      older_than = "2592000s"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
 }
 
 resource "google_service_account" "app" {

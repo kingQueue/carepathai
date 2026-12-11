@@ -54,7 +54,33 @@ resource "google_artifact_registry_repository" "containers" {
   location      = var.region
   repository_id = "carepath"
   format        = "DOCKER"
-  depends_on    = [google_project_service.apis]
+
+  # deploy.ps1 scans each new image on demand and blocks on Critical/High findings, so
+  # automatic scanning would bill a second scan of the same image.
+  vulnerability_scanning_config {
+    enablement_config = "DISABLED"
+  }
+
+  # Keep the 10 newest images of each package (the running and rollback digests are among
+  # them) and delete anything older than 30 days. Dry run until the reported deletions look right.
+  cleanup_policy_dry_run = true
+  cleanup_policies {
+    id     = "keep-recent"
+    action = "KEEP"
+    most_recent_versions {
+      keep_count = 10
+    }
+  }
+  cleanup_policies {
+    id     = "delete-older-than-30-days"
+    action = "DELETE"
+    condition {
+      tag_state  = "ANY"
+      older_than = "2592000s"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
 }
 
 resource "google_service_account" "services" {
@@ -408,12 +434,12 @@ module "mcp" {
   min_instances   = 0
   max_instances   = 3
   environment = {
-    MCP_SERVER_HOST              = "0.0.0.0"
-    PATIENT_DATA_BACKEND         = var.fhir_store_resource == "" ? "local" : "gcp_fhir"
-    FHIR_STORE_RESOURCE          = var.fhir_store_resource
+    MCP_SERVER_HOST                   = "0.0.0.0"
+    PATIENT_DATA_BACKEND              = var.fhir_store_resource == "" ? "local" : "gcp_fhir"
+    FHIR_STORE_RESOURCE               = var.fhir_store_resource
     BEST_PRACTICE_FHIR_STORE_RESOURCE = var.best_practice_fhir_store_resource
-    FHIR_DATA_CLASSIFICATION     = "synthetic"
-    FHIR_REQUEST_TIMEOUT_SECONDS = "15"
+    FHIR_DATA_CLASSIFICATION          = "synthetic"
+    FHIR_REQUEST_TIMEOUT_SECONDS      = "15"
   }
   secret_environment = {
     MCP_INTERNAL_SECRET = { secret = google_secret_manager_secret.runtime["mcp-internal-secret"].secret_id }

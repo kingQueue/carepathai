@@ -7,7 +7,9 @@ param(
   [switch]$EnableDatabase,
   [string]$McpRepoRoot = "",
   # Skip Terraform's budget when one already exists (for example, created in the console).
-  [switch]$SkipBudget
+  [switch]$SkipBudget,
+  # Rebuild and rescan images even when the commit already passed the security gate.
+  [switch]$Rescan
 )
 
 $ErrorActionPreference = "Stop"
@@ -92,32 +94,58 @@ terraform "-chdir=$stack" apply -input=false -auto-approve @commonVars `
   "-target=google_artifact_registry_repository.containers"
 Assert-Exit "Foundation apply"
 
-$image = "$Region-docker.pkg.dev/$ProjectId/carepath/app:$((git -C $repoRoot rev-parse --short HEAD).Trim())"
-$mcpImage = "$Region-docker.pkg.dev/$ProjectId/carepath/healthcare-ops-mcp:$((git -C $McpRepoRoot rev-parse --short HEAD).Trim())"
 if ($Pass -eq "cheap" -and -not (Select-String -Path (Join-Path $stack "terraform.tfvars") -Pattern "^\s*iap_principals\s*=" -Quiet -ErrorAction SilentlyContinue)) {
   throw "Set iap_principals in deploy/terraform/cheap/terraform.tfvars (see terraform.tfvars.example)."
 }
-gcloud builds submit $repoRoot --tag $image --project $ProjectId; Assert-Exit "App image build"
-gcloud builds submit $McpRepoRoot --tag $mcpImage --project $ProjectId; Assert-Exit "MCP image build"
-
 # Deploy the exact images that were built and scanned: resolve tags to immutable digests.
-function Resolve-ImageDigest([string]$Reference) {
-  $digest = (gcloud artifacts docker images describe $Reference --project $ProjectId `
-    --format="value(image_summary.digest)").Trim()
-  if ($digest -notmatch '^sha256:[0-9a-f]{64}$') { throw "Could not resolve a digest for $Reference" }
-  return ($Reference -replace ':[^:/]+$', '') + "@" + $digest
+function Find-ImageDigest([string]$Reference) {
+  # Windows PowerShell 5.1 turns a native command's stderr into a terminating error under Stop.
+  $ErrorActionPreference = "Continue"
+  $digest = gcloud artifacts docker images describe $Reference --project $ProjectId `
+    --format="value(image_summary.digest)" 2>$null
+  if ($LASTEXITCODE -ne 0 -or "$digest".Trim() -notmatch '^sha256:[0-9a-f]{64}$') { return $null }
+  return ($Reference -replace ':[^:/]+$', '') + "@" + "$digest".Trim()
 }
-$imageRef = Resolve-ImageDigest $image
-$mcpImageRef = Resolve-ImageDigest $mcpImage
+function Resolve-ImageDigest([string]$Reference) {
+  $resolved = Find-ImageDigest $Reference
+  if (-not $resolved) { throw "Could not resolve a digest for $Reference" }
+  return $resolved
+}
 
-# Security gate: dependency audit, secret scan and image vulnerability scan, per repository.
+# Build an image, then run the security gate on it: dependency audit, secret scan and image
+# vulnerability scan. A clean commit that passed is tagged gated-<commit>, and later deploys of
+# that commit reuse the gated digest instead of building and scanning it again (-Rescan forces
+# both). A working tree with uncommitted changes is always built and scanned, and never tagged.
+$registry = "$Region-docker.pkg.dev/$ProjectId/carepath"
 $securityConfig = Join-Path $repoRoot "cloudbuild.security.yaml"
-gcloud builds submit $repoRoot --config $securityConfig --project $ProjectId `
-  --substitutions "_IMAGE=$imageRef"
-Assert-Exit "App security gate"
-gcloud builds submit $McpRepoRoot --config $securityConfig --project $ProjectId `
-  --substitutions "_IMAGE=$mcpImageRef"
-Assert-Exit "MCP security gate"
+function Publish-GatedImage([string]$SourceRoot, [string]$Name, [string]$Label) {
+  $commit = (git -C $SourceRoot rev-parse --short HEAD).Trim()
+  $dirty = [bool](git -C $SourceRoot status --porcelain)
+  $gatedTag = "$registry/${Name}:gated-$commit"
+  if (-not $dirty -and -not $Rescan) {
+    $gated = Find-ImageDigest $gatedTag
+    if ($gated) {
+      Write-Host "$Label image for $commit already passed the security gate; reusing $gated"
+      return $gated
+    }
+  }
+  $image = "$registry/${Name}:$commit"
+  gcloud builds submit $SourceRoot --tag $image --project $ProjectId | Out-Host
+  Assert-Exit "$Label image build"
+  $reference = Resolve-ImageDigest $image
+  gcloud builds submit $SourceRoot --config $securityConfig --project $ProjectId `
+    --substitutions "_IMAGE=$reference" | Out-Host
+  Assert-Exit "$Label security gate"
+  if ($dirty) {
+    Write-Warning "$Label source has uncommitted changes, so this image is not tagged as gated."
+  } else {
+    gcloud artifacts docker tags add $reference $gatedTag --project $ProjectId | Out-Host
+    Assert-Exit "Tagging the $Label image as gated"
+  }
+  return $reference
+}
+$imageRef = Publish-GatedImage $repoRoot "app" "App"
+$mcpImageRef = Publish-GatedImage $McpRepoRoot "healthcare-ops-mcp" "MCP"
 
 $imageVars = @("-var=container_image=$imageRef", "-var=mcp_container_image=$mcpImageRef")
 
