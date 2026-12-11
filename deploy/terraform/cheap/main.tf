@@ -286,6 +286,7 @@ locals {
     POLICY_SOURCE_BACKEND                  = var.policy_bucket_name == "" ? "local" : "gcs"
     SOURCE_DOCUMENT_BUCKET                 = var.policy_bucket_name
     POLICY_DOCUMENT_PREFIX                 = var.policy_document_prefix
+    RETRIEVAL_MODE                         = var.retrieval_mode
     DISCHARGE_DOCUMENT_KEY_VERSION         = "gcp-v${local.secret_versions.document}"
     CAREPATH_AUTH_MODE                     = "iap"
     IAP_AUDIENCE                           = "/projects/${data.google_project.current.number}/locations/${var.region}/services/carepath-demo"

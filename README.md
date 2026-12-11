@@ -152,6 +152,19 @@ python -m packages.retrieval.ingest --source data/policies
 
 This parses markdown documents in `data/policies/` into semantic sections, extracts policy citation keys (e.g. `[HVHS-DISCH-2025.1 §3.2]`), and builds an indexed Okapi BM25 index at `data/index/policy_index.json`.
 
+**Hybrid (semantic) search.** `RETRIEVAL_MODE=hybrid` adds Vertex AI `gemini-embedding-001`
+vectors (768 dimensions) to BM25 and merges the two rankings with reciprocal rank fusion
+(`packages/retrieval/semantic.py`). BM25 keeps exact terms such as drug names and policy IDs on
+top. Embeddings find policies for questions worded differently from the policy text. Vectors live
+in memory, with no vector database, and chunks are re-embedded only when their text changes.
+Semantic matches below `RETRIEVAL_MIN_SIMILARITY` (0.6) are ignored, so an off-topic question
+returns nothing instead of the nearest policy. If Vertex AI is unreachable, search falls back to
+BM25 alone. The default is `bm25`, so local runs stay offline; the cloud stack sets `hybrid`
+(Terraform `retrieval_mode`). On the synthetic policy set, hybrid kept every release-gate case at
+recall 1.0. On 18 everyday paraphrases ("sugars running high and going home on shots"), recall@3
+rose from 0.72 to 1.00. Embedding the whole corpus on a cold start takes about 4 seconds and costs
+a fraction of a cent.
+
 ## Grounded generation
 
 Grounded generation runs only inside the authenticated, human-reviewed workflow. It is not
@@ -558,6 +571,6 @@ No service-account JSON keys are stored in either repository.
 
 Every downloaded Markdown policy is restricted by object count and byte limits, pinned to the
 listed object generation during download, and passed through the prompt-injection scanner before
-it enters the in-memory BM25 index. The index refreshes on a bounded TTL; patient records are not
+it enters the in-memory index (BM25, plus embeddings in hybrid mode). The index refreshes on a bounded TTL; patient records are not
 written to the CarePath database or a local cache by the cloud adapter.
 

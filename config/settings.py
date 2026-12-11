@@ -203,6 +203,13 @@ POLICY_DOCUMENT_PREFIX = env("POLICY_DOCUMENT_PREFIX", default="policies/")
 POLICY_MAX_DOCUMENTS = env.int("POLICY_MAX_DOCUMENTS", default=100)
 POLICY_MAX_DOCUMENT_BYTES = env.int("POLICY_MAX_DOCUMENT_BYTES", default=1_000_000)
 POLICY_CACHE_TTL_SECONDS = env.int("POLICY_CACHE_TTL_SECONDS", default=300)
+# Policy retrieval ranking (packages/retrieval/semantic.py): "bm25" (default, offline) or "hybrid",
+# which adds Vertex AI embeddings and merges both rankings. Hybrid falls back to BM25 when
+# Vertex AI is unavailable. Semantic matches below the similarity floor are ignored.
+RETRIEVAL_MODE = env("RETRIEVAL_MODE", default="bm25").strip().lower()
+EMBEDDING_MODEL = env("EMBEDDING_MODEL", default="gemini-embedding-001")
+EMBEDDING_DIMENSIONS = env.int("EMBEDDING_DIMENSIONS", default=768)
+RETRIEVAL_MIN_SIMILARITY = env.float("RETRIEVAL_MIN_SIMILARITY", default=0.6)
 
 # Final discharge JSON is encrypted in the application before database persistence. Local DEBUG
 # derives a disposable key from DJANGO_SECRET_KEY; production must supply a versioned 32-byte key

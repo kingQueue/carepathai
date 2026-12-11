@@ -1,8 +1,11 @@
+import json
 import time
 from pathlib import Path
 
 from packages.retrieval.engine import BM25Engine
 from packages.retrieval.gcs import GCSBucketPolicySource, GCSRetrievalConfig
+from packages.retrieval.models import PolicyChunk
+from packages.retrieval.semantic import build_engine
 
 _ENGINE_CACHE: BM25Engine | None = None
 _ENGINE_LOADED_AT = 0.0
@@ -13,7 +16,7 @@ def retrieval_cache_is_warm() -> bool:
 
 
 def get_retrieval_engine(index_path: Path | None = None, reload: bool = False) -> BM25Engine:
-    """Returns a cached, in-memory BM25Engine instance for sub-millisecond search queries."""
+    """Return the cached in-memory engine: BM25, or BM25 plus embeddings (RETRIEVAL_MODE)."""
     global _ENGINE_CACHE, _ENGINE_LOADED_AT
     from django.conf import settings
 
@@ -32,8 +35,7 @@ def get_retrieval_engine(index_path: Path | None = None, reload: bool = False) -
                 max_document_bytes=settings.POLICY_MAX_DOCUMENT_BYTES,
             )
         )
-        engine = BM25Engine()
-        engine.fit(source.load_chunks())
+        engine = build_engine(source.load_chunks())
         _ENGINE_CACHE = engine
         _ENGINE_LOADED_AT = time.monotonic()
         return engine
@@ -51,6 +53,8 @@ def get_retrieval_engine(index_path: Path | None = None, reload: bool = False) -
             source = Path("data/documents")
         ingest_policies(source, index_path, verbose=False)
 
-    _ENGINE_CACHE = BM25Engine.load(index_path)
+    with open(index_path, encoding="utf-8") as f:
+        payload = json.load(f)
+    _ENGINE_CACHE = build_engine([PolicyChunk.from_dict(d) for d in payload.get("chunks", [])])
     _ENGINE_LOADED_AT = time.monotonic()
     return _ENGINE_CACHE

@@ -40,6 +40,16 @@ variable "policy_document_prefix" {
   type    = string
   default = "policies/"
 }
+variable "retrieval_mode" {
+  # "hybrid" adds Vertex AI embeddings to BM25 policy search; "bm25" is lexical only.
+  # Both run through the release gate before the app is promoted.
+  type    = string
+  default = "hybrid"
+  validation {
+    condition     = contains(["bm25", "hybrid"], var.retrieval_mode)
+    error_message = "retrieval_mode must be \"bm25\" or \"hybrid\"."
+  }
+}
 variable "fhir_store_resource" {
   type        = string
   default     = ""
