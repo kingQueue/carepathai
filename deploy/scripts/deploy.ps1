@@ -13,6 +13,17 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+# The Cloud SDK's gcloud.ps1 wrapper, which PowerShell prefers over gcloud.cmd, turns gcloud's
+# ordinary stderr messages ("Updated property ...") into terminating errors under Stop. Call the
+# native gcloud.cmd instead; steps still fail on gcloud's exit code through Assert-Exit.
+$gcloudNative = Get-Command gcloud.cmd -CommandType Application -ErrorAction SilentlyContinue |
+  Select-Object -First 1
+if ($gcloudNative) {
+  function gcloud {
+    $ErrorActionPreference = "Continue"
+    & $gcloudNative.Source @args
+  }
+}
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 if (-not $McpRepoRoot) {
   $McpRepoRoot = Join-Path (Split-Path $repoRoot -Parent) "healthcare_ops_mcp"
