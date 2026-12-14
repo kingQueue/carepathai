@@ -3,7 +3,7 @@
 # Match the runtime's Python/ABI exactly. Build tools and pip never reach the
 # final image. Chainguard's development variant supplies pip and a shell only
 # for this stage.
-FROM cgr.dev/chainguard/python:latest-dev AS builder
+FROM cgr.dev/chainguard/python:latest-dev@sha256:770967807b8a7425e6e5eddd9ba71209adb4daa43ce42cdc3da798c5fe38e220 AS builder
 
 USER root
 
@@ -24,7 +24,7 @@ COPY . .
 RUN PYTHONPATH=/opt/python python manage.py collectstatic --noinput
 
 # Minimal Wolfi runtime: non-root by default, with no shell or package manager.
-FROM cgr.dev/chainguard/python:latest AS runtime
+FROM cgr.dev/chainguard/python:latest@sha256:e2b394f10b8db6a3c7952c75d9aea097e8137db4c3fe21441e5c51ac015db02c AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

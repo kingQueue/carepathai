@@ -70,6 +70,7 @@ try {
   $env:POLICY_SOURCE_BACKEND = "gcs"
   $env:SOURCE_DOCUMENT_BUCKET = "carepath_ai_policy_bucket"
   $env:POLICY_DOCUMENT_PREFIX = "policies/"
+  $env:RETRIEVAL_MODE = "hybrid"
   $env:MCP_SERVER_URL = "http://127.0.0.1:8001/mcp"
   $env:MCP_AUTH_MODE = "internal"
   $env:MCP_CLIENT_TIMEOUT_SECONDS = "20"

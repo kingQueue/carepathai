@@ -16,6 +16,23 @@ steps:
     id: secret-scan
     args: ["dir", ".", "--redact", "--no-banner", "--exit-code", "1"]
 
+  # Base images must be pinned by digest (scripts/pin_base_images.py), so a build is
+  # reproducible and a new upstream image arrives only through a reviewed commit.
+  - name: python:3.12-slim
+    id: base-image-pin
+    entrypoint: bash
+    args:
+      - -euo
+      - pipefail
+      - -c
+      - |
+        unpinned="$$(grep -E '^FROM ' Dockerfile | grep -Ev '@sha256:[0-9a-f]{64}' || true)"
+        if [[ -n "$${unpinned}" ]]; then
+          echo "Deployment blocked: base images must be pinned by digest."
+          echo "$${unpinned}"
+          exit 1
+        fi
+
   - name: gcr.io/google.com/cloudsdktool/google-cloud-cli:slim
     id: vulnerability-gate
     entrypoint: bash

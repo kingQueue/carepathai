@@ -352,7 +352,7 @@ Every control below is switched on by the cheap Terraform stack only.
 | MCP trust | MCP ingress is internal-only, reached through Direct VPC egress with Private Google Access. Each call carries a 5-minute actor assertion signed by the app's service account with IAM `signJwt` (`MCP_ACTOR_ASSERTION_SIGNER`). The MCP server checks that it matches the call's actor, roles and patient scope. |
 | Audit | Application audit events are written as structured logs (`AUDIT_LOG_EXPORT`) to a log bucket kept for 365 days. Cloud Healthcare Data Access logs are on. |
 | Secrets | Generated as ephemeral values and written write-only, so no secret value is stored in Terraform state (Terraform >= 1.11). |
-| Supply chain | Logs and SQLite files are excluded from uploads. Images are deployed by digest after `cloudbuild.security.yaml` passes: pip-audit, gitleaks, and the image vulnerability scan, run once per commit (`gated-<commit>` tag). |
+| Supply chain | Logs and SQLite files are excluded from uploads. Images are deployed by digest after `cloudbuild.security.yaml` passes: pip-audit, gitleaks, a check that every base image is pinned by digest, and the image vulnerability scan, run once per commit (`gated-<commit>` tag). |
 
 Before the first deploy:
 
@@ -381,6 +381,23 @@ Before the first deploy:
    policy bucket. The repository's cleanup policy (keep the 10 newest images per package, delete
    older than 30 days) starts in dry-run mode; set `cleanup_policy_dry_run = false` once its
    logged deletions look right.
+
+   **Base images** are pinned by digest in both Dockerfiles, and the security gate rejects an
+   unpinned `FROM`. To take a newer Chainguard image (for example, one that fixes a CVE the gate
+   reported), run `python scripts/pin_base_images.py Dockerfile ..\healthcare_ops_mcp\Dockerfile`,
+   commit, and deploy. **Deployed images** are not rescanned automatically. Run
+   `scripts/scan-deployed-images.ps1` by hand, for example before a demo, to check them against
+   vulnerabilities published since they were built (about $0.26 per image).
+
+   **Policies** are published with `python scripts/publish_policies.py`: it dry-runs by default
+   and uploads with `--apply`. It refuses to publish when any of these checks fails:
+   - a file fails the prompt-injection scan;
+   - a file lacks a Document ID or Citation Reference;
+   - two files share a Document ID;
+   - a release-gate case would no longer find its required policy.
+
+   It uploads only new or changed files, each with a generation precondition, and never deletes
+   anything. The policy bucket has object versioning on, so a replaced policy can be restored.
 4. `verify-deployment.ps1` checks the cheap stack from outside:
    - anonymous calls must be redirected to Google sign-in;
    - the MCP service must not answer public requests.
