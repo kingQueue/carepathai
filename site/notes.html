@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>CarePath AI · Developer notes</title>
+  <meta name="description" content="A running log of what's being built on CarePath AI and why: security, semantic search, and data pipelines for legacy data and systems that don't fit agentic workflows.">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="alternate" type="text/plain" href="llms.txt" title="Agent-readable index">
+</head>
+<body>
+<header class="app-header">
+  <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">C</span>CarePath AI</a>
+  <nav class="nav" aria-label="Site">
+    <a href="intro.html">Introduction</a>
+    <a href="./">Overview</a>
+    <a href="./#demo">Demo</a>
+    <a href="./#architecture">Architecture</a>
+    <a href="./#analytics">Analytics</a>
+    <a href="./#security">Security</a>
+    <a href="agents.html">Agent integration guide</a>
+    <a href="notes.html" aria-current="page">Developer notes</a>
+    <a href="https://github.com/kingQueue/carepathai">Source</a>
+  </nav>
+</header>
+
+<main class="page-shell">
+  <section class="panel">
+    <div class="eyebrow">Developer notes</div>
+    <h1>Developer notes</h1>
+    <p class="lede">A running log of what I'm working on, why, and what's next.</p>
+  </section>
+
+  <article class="panel log-entry" aria-labelledby="log-2026-12-14">
+    <div class="eyebrow"><time datetime="2026-12-14">14 December 2026</time></div>
+    <h2 id="log-2026-12-14">What does a perfect deployed system need to do?</h2>
+    <p>I want to keep building on CarePath. Before adding more features, I took some time to step back and work out what a deployed system really needs to be able to do. Passing a demo isn't the bar; the bar is a system a hospital could trust every day. My list:</p>
+    <ul>
+      <li><strong>Keep patient data safe</strong>, with every service holding only the access it needs.</li>
+      <li><strong>Ship only what's been checked:</strong> code, dependencies, container images and the policies the AI reads.</li>
+      <li><strong>Find the right policy</strong> however a clinician words the question.</li>
+      <li><strong>Prove quality before every release</strong>, and keep measuring it after launch.</li>
+      <li><strong>Work with the data hospitals actually have</strong>, including decades-old systems.</li>
+      <li><strong>Fail safe</strong>, and tell people when it does.</li>
+    </ul>
+    <p>Measured against that list, three areas need the most work right now.</p>
+
+    <h3>Improving security</h3>
+    <p>Most of this round was about making sure only checked things reach production:</p>
+    <ul>
+      <li><strong>Every image is scanned once, by the release gate.</strong> Each image is scanned for vulnerabilities before release and tagged once it passes, so a re-deploy doesn't pay to scan it again.</li>
+      <li><strong>Base images are pinned to an exact version,</strong> so builds are reproducible and an upstream change can't slip in unnoticed. The gate already proved itself: it blocked a release because of a High-severity vulnerability in the base image, before anything shipped.</li>
+      <li><strong>Policies are published through checks:</strong> a prompt-injection scan, duplicate-document detection, and a test that every release-gate case still finds its policy. The policy bucket now keeps every old version, so any change can be undone.</li>
+      <li><strong>Deployed images can be rescanned on demand,</strong> so I can check them against newly published vulnerabilities before a demo.</li>
+    </ul>
+    <p><strong>Next:</strong> stronger prompt-injection screening, customer-managed encryption keys, and the paperwork a real deployment needs (a business associate agreement with Google).</p>
+
+    <h3>Improving semantic search</h3>
+    <p>Keyword search works when the question uses the policy's own words. Clinicians don't talk like policy documents. "Sugars running high and going home on shots" should find the diabetes policy, even though it shares almost no words with it.</p>
+    <p>So search is now <strong>hybrid</strong>: keyword ranking (BM25) plus meaning-based ranking with Google's <code>gemini-embedding-001</code> model, merged into one list. On a test set of everyday questions, finding the right policy in the top three went from <strong>72% to 100%</strong>, and the release-gate cases stayed at 100%.</p>
+    <ul>
+      <li>Off-topic questions get no answer instead of the nearest policy.</li>
+      <li>If the embedding service is down, search falls back to keywords.</li>
+      <li>Embedding the whole policy set costs a fraction of a cent.</li>
+    </ul>
+    <p>It goes live with the next deploy.</p>
+    <p><strong>Next:</strong> make search aware of the patient (adult versus pediatric policies), and grow the test set so small regressions show up.</p>
+
+    <h3>Creating data pipelines for legacy data</h3>
+    <p>Real hospitals don't run on clean FHIR. Their data comes from many places:</p>
+    <ul>
+      <li>HL7 v2 messages;</li>
+      <li>nightly CSV exports;</li>
+      <li>scanned documents;</li>
+      <li>systems older than some of the staff.</li>
+    </ul>
+    <p>CarePath already validates incoming FHIR records through an anti-corruption layer. Malformed records are rejected with field-level errors, and tricky cases like duplicate patients and conflicting prescriptions are handled. The next step is pipelines that take legacy formats, convert them to FHIR R4, validate them, and load them into the Cloud Healthcare API store. Records that can't be converted cleanly go to a quarantine for a person to review, never silently into the record.</p>
+
+    <h3>Working with systems that don't play well with agentic workflows</h3>
+    <p>Some systems were never built to be called by an AI agent: no API, batch-only, slow, unreliable, or locked behind a person's sign-in. An agent calling those directly is a recipe for timeouts and half-finished actions. My approach is to put a pipeline in between:</p>
+    <ul>
+      <li><strong>Reads:</strong> data arrives through scheduled exports or file drops into Cloud Storage. It's validated and normalized there, then offered to agents through the MCP server as small, typed, read-only tools. Every answer carries a timestamp, so the agent knows how fresh the data is.</li>
+      <li><strong>Writes:</strong> anything that changes another system goes onto a queue, is confirmed by a person, and is retried safely. An agent never fires a write into a system that can't handle it.</li>
+    </ul>
+    <p>This is the same human-in-the-loop principle behind the rest of CarePath: the AI drafts and a person approves.</p>
+  </article>
+
+  <section class="panel">
+    <p><a href="./">See the architecture and security overview</a> · <a href="intro.html">Read the introduction</a></p>
+  </section>
+</main>
+<footer>CarePath AI is a portfolio project. Synthetic data only; not for clinical use.</footer>
+</body>
+</html>
