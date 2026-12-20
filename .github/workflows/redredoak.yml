@@ -27,10 +27,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # Pinned to a commit (main, which has the AI audit; the v1 tag predates it).
+      # Pinned to a commit: fix/web-rule-false-positives (Django WEB001/WEB002 fixes); repin after it merges.
       - name: Red Red Oak
         id: oak
-        uses: kingQueue/Red-Red-Oak@6d5b4249ff6fa50151e5099b567a1f6d3665300a
+        uses: kingQueue/Red-Red-Oak@490f69e1ee481d9e4995d9f837cf196aa943cdd8
         with:
           mode: scan
           dockerfile: Dockerfile
