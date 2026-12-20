@@ -1,0 +1,44 @@
+name: Red Red Oak
+
+# Container scan of the app image (Trivy, blocks HIGH/CRITICAL with a fix available,
+# root-cause report in the job summary) plus the AI/agent code audit and the
+# malicious-dependency check. Scan mode only: nothing is changed or pushed.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: redredoak-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Container scan and AI audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Pinned to a commit (main, which has the AI audit; the v1 tag predates it).
+      - name: Red Red Oak
+        id: oak
+        uses: kingQueue/Red-Red-Oak@6d5b4249ff6fa50151e5099b567a1f6d3665300a
+        with:
+          mode: scan
+          dockerfile: Dockerfile
+          ai-audit: "true"
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: redredoak-reports
+          path: ${{ runner.temp }}/redredoak-reports/
+          retention-days: 7
