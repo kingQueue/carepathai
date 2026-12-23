@@ -148,9 +148,46 @@ function renderEvidence(report) {
   }
 }
 
+function feedbackStep(step) {
+  const card=document.createElement("fieldset"); card.className="question-card"; card.dataset.stepId=step.step_id;
+  const legend=document.createElement("legend"); legend.textContent=`${step.role.replaceAll("_"," ")}${step.kind === "feedback_retry" ? " · second answer" : ""}`; card.appendChild(legend);
+  const model=document.createElement("p"); model.className="field-help"; model.textContent=`${step.model}${step.kind === "self_check_retry" ? " · corrected by the model's own check" : ""}`; card.appendChild(model);
+  const details=document.createElement("details"); details.open=step.kind === "feedback_retry"; const summary=document.createElement("summary"); summary.textContent="Show the answer";
+  const output=document.createElement("pre"); try { output.textContent=JSON.stringify(JSON.parse(step.output),null,2); } catch { output.textContent=step.output; }
+  details.append(summary,output); card.appendChild(details);
+  const buttons=document.createElement("div"); buttons.className="verdict-row"; buttons.setAttribute("role","group"); buttons.setAttribute("aria-label","Was this answer correct?");
+  const status=document.createElement("span"); status.className="field-help"; status.setAttribute("role","status");
+  const choices=[["Yes",true],["No",false]].map(([text,value])=>{
+    const button=document.createElement("button"); button.type="button"; button.className="verdict-button"; button.textContent=text; button.setAttribute("aria-pressed",String(step.human_correct === value));
+    button.addEventListener("click",()=>sendFeedback(card,choices,status,value)); buttons.appendChild(button); return button;
+  });
+  if (step.human_correct !== null) status.textContent="Saved";
+  buttons.appendChild(status); card.appendChild(buttons); return card;
+}
+
+async function sendFeedback(card,choices,status,correct) {
+  byId("feedback-error").textContent=""; choices.forEach((button)=>{ button.disabled=true; });
+  status.textContent=correct ? "Saving…" : "Saving. The model is checking its answer and trying again…";
+  try {
+    const data=await requestJson(`/api/v1/workflows/${workflowId}/feedback`,{method:"POST",headers:{"Content-Type":"application/json",...authHeaders()},body:JSON.stringify({step_id:card.dataset.stepId,correct})});
+    choices[0].setAttribute("aria-pressed",String(correct)); choices[1].setAttribute("aria-pressed",String(!correct));
+    status.textContent=data.retry_failed ? "Saved, but the model could not try again." : data.retried_step ? "Saved. Check the second answer below." : "Saved";
+    if (data.retried_step) card.after(feedbackStep(data.retried_step));
+  } catch (error) { status.textContent=""; byId("feedback-error").textContent=errorText(error); }
+  finally { choices.forEach((button)=>{ button.disabled=false; }); }
+}
+
+async function loadFeedback() {
+  try {
+    const data=await requestJson(`/api/v1/workflows/${workflowId}/feedback`,{headers:{...authHeaders()}});
+    byId("feedback-steps").replaceChildren(...data.steps.map(feedbackStep)); byId("feedback-card").hidden=!data.steps.length;
+  } catch (error) { byId("feedback-card").hidden=false; byId("feedback-error").textContent=errorText(error); }
+}
+
 function render(data) {
   hideLoading(); if (data.error) { byId("workflow-error").textContent=errorText(data.error); return; }
   byId("start-card").hidden=true; byId("security-card").hidden=false;
+  workflowId=data.id; byId("prompt-card").hidden=!data.security?.custom_prompts_allowed;
   byId("security-actor").textContent=data.security?.actor_id || "pending";
   byId("security-roles").textContent=(data.security?.roles || []).join(", ");
   byId("security-patient").textContent=data.security?.patient_access_verified ? "Verified; patient ID locked" : "pending";
@@ -165,9 +202,9 @@ function render(data) {
     const documentInfo=data.document || data.state?.discharge_document || {};
     byId("omitted-count").textContent=String(documentInfo.omitted_item_count || 0);
     byId("document-storage").textContent=documentInfo.storage_backend === "aes256gcm-database" ? `AES-256-GCM · key ${documentInfo.key_version || "versioned"}` : "Protected";
-    return;
+    loadFeedback(); return;
   }
-  if (data.status === "error") { byId("workflow-card").hidden=true; byId("complete-card").hidden=false; byId("download-button").hidden=true; byId("download-error").textContent="The workflow ended before a document was created."; return; }
+  if (data.status === "error") { byId("workflow-card").hidden=true; byId("complete-card").hidden=false; byId("download-button").hidden=true; byId("download-error").textContent="The workflow ended before a document was created."; loadFeedback(); return; }
   const checkpoint=data.checkpoint; byId("workflow-card").hidden=false;
   currentCheckpoint=checkpoint.checkpoint;
   byId("checkpoint-title").textContent=`Review: ${checkpoint.checkpoint.replaceAll("_"," ")}`;
@@ -204,6 +241,14 @@ byId("continue-button").addEventListener("click",async()=>{
     const editedValue=checkpoint === "discharge_questions" ? collectQuestionResponses() : checkpoint === "policy_conflicts" ? collectPolicyResolutions() : byId("review-value").value;
     const data=await requestJson(`/api/v1/workflows/${workflowId}/resume`,{method:"POST",headers:{"Content-Type":"application/json",...authHeaders()},body:JSON.stringify({action:"continue",edited_value:editedValue,confirm_write:["discharge_questions","policy_conflicts","best_practice_proposal"].includes(checkpoint)})}); render(data);
   } catch (error) { hideLoading(); byId("workflow-error").textContent=errorText(error); } finally { button.disabled=false; }
+});
+
+byId("custom-button").addEventListener("click",async()=>{
+  const button=byId("custom-button"); const answer=byId("custom-answer"); button.disabled=true; button.textContent="Running…"; byId("custom-error").textContent=""; answer.hidden=true;
+  try {
+    const data=await requestJson(`/api/v1/workflows/${workflowId}/prompts`,{method:"POST",headers:{"Content-Type":"application/json",...authHeaders()},body:JSON.stringify({prompt:byId("custom-prompt").value,include_workflow_context:byId("custom-context").checked})});
+    answer.textContent=data.answer; answer.hidden=false; if (!byId("feedback-card").hidden) loadFeedback();
+  } catch (error) { byId("custom-error").textContent=errorText(error); } finally { button.disabled=false; button.textContent="Run prompt"; }
 });
 
 byId("download-button").addEventListener("click",async()=>{

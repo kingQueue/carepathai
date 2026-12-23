@@ -18,6 +18,7 @@ locals {
     "monitoring.googleapis.com",
     "run.googleapis.com",
     "secretmanager.googleapis.com",
+    "storage.googleapis.com",
   ])
   # The google-beta IAM resources accept the full resource name; the short
   # "project/location/dataset/store" form fails to parse in provider 7.x.
@@ -298,6 +299,10 @@ locals {
     CLOUD_TRACE_ENABLED                    = "true"
     CLOUD_TRACE_SERVICE_NAME               = "carepath-demo"
     SPAN_LOG_EXPORT                        = "true"
+    INFERENCE_LOG_BUCKET                   = google_storage_bucket.inference_logs.name
+    INFERENCE_LOG_SAMPLE_RATE              = tostring(var.inference_log_sample_rate)
+    INFERENCE_LOG_SOURCE                   = "cloud"
+    INFERENCE_SELF_CHECK                   = tostring(var.inference_self_check)
   }
   app_secret_environment = {
     DJANGO_SECRET_KEY             = { secret = google_secret_manager_secret.runtime["django-secret-key"].secret_id }
@@ -334,6 +339,7 @@ module "app" {
     google_service_account_iam_member.app_signs_actor_assertions,
     google_cloud_run_v2_service_iam_member.carepath_invokes_mcp,
     google_storage_bucket_iam_member.app_policy_reader,
+    google_storage_bucket_iam_member.app_writes_inference_logs,
   ]
 }
 

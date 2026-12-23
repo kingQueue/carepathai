@@ -22,7 +22,7 @@ from carepath.costs.optimization import (
     deduplicate_evidence,
     get_embedding_cache,
 )
-from carepath.costs.policy import ROLE_TASKS, RoutingPolicy
+from carepath.costs.policy import ROLE_TASKS, CostLimitExceeded, RoutingPolicy
 from carepath.documents.service import save_document
 from carepath.mcp.client import (
     CarePathMCPClient,
@@ -32,6 +32,8 @@ from carepath.mcp.client import (
 from carepath.mcp.schemas import MCPDiscoveryResult
 from carepath.models import WorkflowRun
 from carepath.observability import current_correlation_id, span
+from carepath.observability.inference_log import genai_attributes, record_inference, set_self_check
+from carepath.observability.inference_log import logger as inference_logger
 from carepath.security.audit import record_audit
 from carepath.security.dlp import require_no_sensitive_data
 from carepath.security.prompt_injection import scan_untrusted_document
@@ -50,6 +52,7 @@ from carepath.workflows.governance import (
 )
 from carepath.workflows.model import (
     RoleModelClient,
+    WorkflowModelError,
     configured_role_client,
 )
 from carepath.workflows.prompts import ROLE_PROMPTS
@@ -64,6 +67,11 @@ from carepath.workflows.schemas import (
     OperationsPlan,
     ReviewDecision,
     SafetyReview,
+)
+from carepath.workflows.self_check import (
+    SELF_CHECK_ROLE,
+    retry_prompt,
+    run_check,
 )
 from packages.retrieval.service import retrieval_cache_is_warm
 
@@ -424,7 +432,10 @@ def _model_update(result) -> dict:
         "current_role": result.role,
         "current_model": result.model,
         "last_model_usage": usage,
-        "token_usage_history": [usage],
+        "token_usage_history": [
+            *(item.model_dump(mode="json") for item in result.other_usages),
+            usage,
+        ],
         "status": "running",
     }
 
@@ -531,7 +542,157 @@ def build_workflow(
         max_total_tokens=settings.COST_WORKFLOW_MAX_TOTAL_TOKENS,
         max_estimated_cost_usd=settings.COST_WORKFLOW_MAX_USD,
     )
+    self_check_budget = WorkflowBudget(
+        max_model_calls=settings.COST_SELF_CHECK_MAX_MODEL_CALLS,
+        max_total_tokens=settings.COST_SELF_CHECK_MAX_TOTAL_TOKENS,
+        max_estimated_cost_usd=settings.COST_SELF_CHECK_MAX_USD,
+    )
     prompt_cache = get_prompt_cache()
+
+    def check_budget(budget: WorkflowBudget, usages: list[dict], decision, *prompts) -> float:
+        return budget.check(
+            prior_calls=sum(not item.get("cache_hit", False) for item in usages),
+            prior_tokens=sum(item.get("total_tokens", 0) for item in usages),
+            prior_cost_usd=sum(
+                max(
+                    item.get("estimated_cost_usd", 0),
+                    item.get("budget_estimate_usd", 0),
+                )
+                for item in usages
+            ),
+            estimated_input_tokens=estimate_tokens(*prompts),
+            decision=decision,
+            flash_input_per_million=settings.COST_FLASH_INPUT_PER_MILLION,
+            strong_input_per_million=settings.COST_STRONG_INPUT_PER_MILLION,
+        )
+
+    def describe(model_span, state: WorkflowState, role: str, result, decision) -> None:
+        model_span.set(
+            role=role,
+            model=result.model,
+            input_tokens=result.usage.prompt_tokens,
+            output_tokens=result.usage.completion_tokens,
+            total_tokens=result.usage.total_tokens,
+            estimated_cost_usd=result.usage.estimated_cost_usd,
+            time_to_first_token_ms=result.usage.time_to_first_token_ms,
+            route_target=decision.target.value,
+            cache_hit=result.usage.cache_hit,
+            budget_estimate_usd=result.usage.budget_estimate_usd,
+            reasoning_enabled=False,
+            purpose=result.usage.purpose,
+            **genai_attributes(
+                role=role,
+                requested_model=getattr(model_client, "model", decision.model),
+                workflow_id=state["workflow_id"],
+                result=result,
+            ),
+        )
+
+    def log_inference(state: WorkflowState, role: str, result, kwargs: dict, **extra):
+        return record_inference(
+            workflow_id=state["workflow_id"],
+            role=role,
+            system_prompt=kwargs["system_prompt"],
+            user_prompt=kwargs["user_prompt"],
+            allowed_citations=kwargs.get("allowed_citations"),
+            result=result,
+            patient_id=state["patient_id"],
+            tool_results=state.get("clinical_tool_results"),
+            **extra,
+        )
+
+    def extra_call(
+        state, role: str, purpose: str, extra_usages: list[dict], prompts, invoke, record=None
+    ):
+        """One self-check or retry call, counted against the self-check budget."""
+        decision = routing_policy.route(ROLE_TASKS[role])
+        estimate = check_budget(self_check_budget, extra_usages, decision, *prompts)
+        with span("model call", run_type="llm", metadata={"role": role}) as model_span:
+            value, result = invoke()
+            usage = result.usage.model_copy(
+                update={
+                    "route_target": decision.target.value,
+                    "budget_estimate_usd": estimate,
+                    "purpose": purpose,
+                }
+            )
+            result = result.model_copy(update={"usage": usage})
+            extra_usages.append(usage.model_dump(mode="json"))
+            describe(model_span, state, role, result, decision)
+            if value is not None:
+                model_span.set(
+                    **{
+                        "gen_ai.evaluation.name": "self_check",
+                        "gen_ai.evaluation.score.label": (
+                            "correct" if value.correct else "incorrect"
+                        ),
+                    }
+                )
+            if record is not None:
+                record(result, model_span)
+        return value, result
+
+    def self_check_and_retry(state: WorkflowState, role: str, result, log, kwargs: dict):
+        """Let the model judge its answer and answer once more when it finds a problem.
+
+        The first answer already passed the schema and citation checks, so any failure or
+        exhausted budget here keeps it."""
+        extra_usages = [
+            item
+            for item in state.get("token_usage_history", [])
+            if item.get("purpose", "workflow") != "workflow"
+        ]
+        system_prompt, user_prompt = kwargs["system_prompt"], kwargs["user_prompt"]
+        spent = []
+        try:
+            verdict, checked = extra_call(
+                state,
+                SELF_CHECK_ROLE,
+                "self_check",
+                extra_usages,
+                # The check resends the instructions, the input and the answer.
+                (system_prompt, user_prompt, json.dumps(result.output)),
+                lambda: run_check(
+                    model_client,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    output=result.output,
+                ),
+            )
+            spent.append(checked.usage)
+            if log is not None:
+                set_self_check(log, correct=verdict.correct, issues=verdict.issues)
+            if verdict.correct:
+                return result.model_copy(update={"other_usages": spent})
+            second_prompt = retry_prompt(
+                user_prompt=user_prompt, output=result.output, issues=verdict.issues
+            )
+            _, retried = extra_call(
+                state,
+                role,
+                "retry",
+                extra_usages,
+                (system_prompt, second_prompt),
+                lambda: (
+                    None,
+                    model_client.generate(role=role, **{**kwargs, "user_prompt": second_prompt}),
+                ),
+                # Logged against the original prompt: the input this answer should be learnt for.
+                record=lambda answer, model_span: log_inference(
+                    state,
+                    role,
+                    answer,
+                    kwargs,
+                    kind="self_check_retry",
+                    parent=log,
+                    span=model_span,
+                ),
+            )
+        except (CostLimitExceeded, WorkflowModelError) as exc:
+            inference_logger.warning("Self-check for %s stopped: %s", role, type(exc).__name__)
+            return result.model_copy(update={"other_usages": spent})
+        # The first answer keeps its place in the workflow budget; the retry has its own.
+        return retried.model_copy(update={"other_usages": [result.usage, *spent]})
 
     def model_call(*, state: WorkflowState, role: str, **kwargs):
         output_model = kwargs["output_model"]
@@ -543,22 +704,16 @@ def build_workflow(
         )
         cached = prompt_cache.get(cache_key)
         decision = routing_policy.route(ROLE_TASKS[role], identical_cache_hit=cached is not None)
-        usages = state.get("token_usage_history", [])
-        estimated_input = estimate_tokens(kwargs["system_prompt"], kwargs["user_prompt"])
-        budget_estimate = workflow_budget.check(
-            prior_calls=sum(not item.get("cache_hit", False) for item in usages),
-            prior_tokens=sum(item.get("total_tokens", 0) for item in usages),
-            prior_cost_usd=sum(
-                max(
-                    item.get("estimated_cost_usd", 0),
-                    item.get("budget_estimate_usd", 0),
-                )
-                for item in usages
-            ),
-            estimated_input_tokens=estimated_input,
-            decision=decision,
-            flash_input_per_million=settings.COST_FLASH_INPUT_PER_MILLION,
-            strong_input_per_million=settings.COST_STRONG_INPUT_PER_MILLION,
+        budget_estimate = check_budget(
+            workflow_budget,
+            [
+                item
+                for item in state.get("token_usage_history", [])
+                if item.get("purpose", "workflow") == "workflow"
+            ],
+            decision,
+            kwargs["system_prompt"],
+            kwargs["user_prompt"],
         )
         with span(
             "model call",
@@ -576,6 +731,7 @@ def build_workflow(
                         "route_target": decision.target.value,
                         "cache_hit": True,
                         "budget_estimate_usd": 0,
+                        "purpose": "workflow",
                     }
                 )
                 result = cached.model_copy(update={"model": usage.model, "usage": usage})
@@ -590,21 +746,13 @@ def build_workflow(
                     }
                 )
                 result = result.model_copy(update={"usage": usage})
-                prompt_cache.put(cache_key, result)
-            model_span.set(
-                role=role,
-                model=result.model,
-                input_tokens=result.usage.prompt_tokens,
-                output_tokens=result.usage.completion_tokens,
-                total_tokens=result.usage.total_tokens,
-                estimated_cost_usd=result.usage.estimated_cost_usd,
-                time_to_first_token_ms=result.usage.time_to_first_token_ms,
-                route_target=decision.target.value,
-                cache_hit=result.usage.cache_hit,
-                budget_estimate_usd=result.usage.budget_estimate_usd,
-                reasoning_enabled=False,
-            )
-            return result
+            describe(model_span, state, role, result, decision)
+            log = log_inference(state, role, result, kwargs, kind="workflow", span=model_span)
+        if cached is None:
+            if settings.INFERENCE_SELF_CHECK:
+                result = self_check_and_retry(state, role, result, log, kwargs)
+            prompt_cache.put(cache_key, result.model_copy(update={"other_usages": []}))
+        return result
 
     def coordinator_node(state: WorkflowState) -> dict:
         result = model_call(

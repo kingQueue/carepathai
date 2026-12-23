@@ -23,13 +23,20 @@ from carepath.fhir.validator import FHIRValidationError, FHIRValidator
 from carepath.generation.schemas import GenerationRequest
 from carepath.generation.service import run_grounded_generation
 from carepath.ingestion.cloud import process_storage_event
-from carepath.models import DischargeDocument, DischargePlan, Patient, WorkflowRun
+from carepath.models import (
+    DischargeDocument,
+    DischargePlan,
+    InferenceLog,
+    Patient,
+    WorkflowRun,
+)
 from carepath.security.audit import record_audit
 from carepath.security.authorization import (
     AuthenticationError,
     AuthorizationError,
     authenticate_request,
     require_patient_access,
+    require_role,
 )
 from carepath.security.prompt_injection import scan_untrusted_document
 from carepath.serializers import (
@@ -43,8 +50,21 @@ from carepath.serializers import (
     SearchRequestSerializer,
 )
 from carepath.services import create_placeholder_plan
+from carepath.workflows.feedback import (
+    CustomPromptLimitError,
+    FeedbackNotReadyError,
+    list_steps,
+    run_custom_prompt,
+    serialize_step,
+    submit_feedback,
+)
 from carepath.workflows.model import WorkflowModelError
-from carepath.workflows.schemas import ResumeWorkflowRequest, StartWorkflowRequest
+from carepath.workflows.schemas import (
+    CustomPromptRequest,
+    InferenceFeedbackRequest,
+    ResumeWorkflowRequest,
+    StartWorkflowRequest,
+)
 from carepath.workflows.service import (
     WorkflowBusyError,
     create_workflow,
@@ -340,7 +360,9 @@ def workflow_collection(request):
         patient_id=payload.patient_id,
         trace_id=str(run.id),
     )
-    return Response(serialize_workflow(run), status=status.HTTP_201_CREATED)
+    return Response(
+        serialize_workflow(run, viewer_roles=principal.roles), status=status.HTTP_201_CREATED
+    )
 
 
 @api_view(["GET"])
@@ -357,7 +379,7 @@ def workflow_detail(request, workflow_id):
     except AuthorizationError:
         # Do not confirm whether an inaccessible workflow ID exists.
         return Response({"error": {"status": 404, "code": "not_found"}}, status=404)
-    return Response(serialize_workflow(run))
+    return Response(serialize_workflow(run, viewer_roles=principal.roles))
 
 
 @api_view(["GET"])
@@ -480,7 +502,121 @@ def workflow_resume(request, workflow_id):
             },
             status=status.HTTP_429_TOO_MANY_REQUESTS,
         )
-    return Response(serialize_workflow(run))
+    return Response(serialize_workflow(run, viewer_roles=principal.roles))
+
+
+def _error(http_status: int, code: str, detail) -> Response:
+    return Response(
+        {"error": {"status": http_status, "code": code, "detail": detail}}, status=http_status
+    )
+
+
+@api_view(["GET", "POST"])
+def workflow_feedback(request, workflow_id):
+    """GET: every inference step with its answer. POST: whether one step's answer was correct."""
+    try:
+        principal = authenticate_request(request)
+    except AuthenticationError as exc:
+        return _authentication_failure(exc)
+    run = get_object_or_404(WorkflowRun, pk=workflow_id)
+    try:
+        require_patient_access(principal, run.patient_id)
+        if principal.actor_id != run.actor_id and "administrator" not in principal.roles:
+            raise AuthorizationError("Only the workflow owner or an administrator may review it.")
+    except AuthorizationError:
+        return Response({"error": {"status": 404, "code": "not_found"}}, status=404)
+    if request.method == "GET":
+        return Response({"workflow_id": str(run.id), "steps": list_steps(run)})
+    try:
+        payload = InferenceFeedbackRequest.model_validate(request.data)
+        step, retried, retry_failed = submit_feedback(
+            run=run,
+            step_id=payload.step_id,
+            correct=payload.correct,
+            actor_id=principal.actor_id,
+        )
+    except PydanticValidationError as exc:
+        # include_input=False: never echo what the client sent.
+        detail = exc.errors(include_url=False, include_input=False, include_context=False)
+        return _error(400, "invalid_feedback", detail)
+    except InferenceLog.DoesNotExist:
+        return _error(404, "step_not_found", "This workflow has no such inference step.")
+    except FeedbackNotReadyError as exc:
+        return _error(409, "workflow_not_finished", str(exc))
+    record_audit(
+        event_type="workflow.inference_feedback",
+        actor_id=principal.actor_id,
+        roles=principal.roles,
+        patient_id=run.patient_id,
+        trace_id=str(run.id),
+        metadata={"step_id": str(step.id), "role": step.role, "correct": payload.correct},
+    )
+    return Response(
+        {
+            "step": serialize_step(step),
+            "retried_step": serialize_step(retried) if retried else None,
+            "retry_failed": retry_failed,
+        }
+    )
+
+
+@api_view(["POST"])
+def workflow_custom_prompt(request, workflow_id):
+    """Administrators only: a free-form prompt outside the workflow's roles and output schemas."""
+    try:
+        principal = authenticate_request(request)
+    except AuthenticationError as exc:
+        return _authentication_failure(exc)
+    try:
+        require_role(principal, "administrator")
+    except AuthorizationError:
+        # Checked before the workflow lookup, so other roles learn nothing about workflow IDs.
+        record_audit(
+            event_type="workflow.custom_prompt",
+            actor_id=principal.actor_id,
+            roles=principal.roles,
+            outcome="denied",
+            reason="Custom prompts require the administrator role.",
+            trace_id=str(workflow_id),
+        )
+        return _error(403, "forbidden", "Custom prompts require the administrator role.")
+    run = get_object_or_404(WorkflowRun, pk=workflow_id)
+    try:
+        payload = CustomPromptRequest.model_validate(request.data)
+        result, log = run_custom_prompt(
+            run=run,
+            prompt=payload.prompt,
+            include_context=payload.include_workflow_context,
+        )
+    except PydanticValidationError as exc:
+        detail = exc.errors(include_url=False, include_input=False, include_context=False)
+        return _error(400, "invalid_custom_prompt", detail)
+    except CustomPromptLimitError as exc:
+        return _error(429, "custom_prompt_limit_reached", str(exc))
+    except WorkflowModelError:
+        return _error(502, "model_error", "The model could not answer this prompt.")
+    record_audit(
+        event_type="workflow.custom_prompt",
+        actor_id=principal.actor_id,
+        roles=principal.roles,
+        patient_id=run.patient_id,
+        trace_id=str(run.id),
+        # The prompt itself stays in the encrypted inference log.
+        metadata={
+            "prompt_sha256": hashlib.sha256(payload.prompt.encode()).hexdigest(),
+            "included_workflow_context": payload.include_workflow_context,
+            "step_id": str(log.id) if log else "",
+        },
+    )
+    return Response(
+        {
+            "step_id": str(log.id) if log else None,
+            "answer": result.output["text"],
+            "model": result.model,
+            "usage": result.usage.model_dump(mode="json"),
+        },
+        status=status.HTTP_201_CREATED,
+    )
 
 
 @api_view(["POST"])

@@ -89,6 +89,21 @@
     <button id="download-button" class="primary-button" type="button">Download discharge PDF</button>
     <p id="download-error" class="error" role="alert"></p>
   </section>
+  <section id="feedback-card" class="panel" hidden>
+    <div class="eyebrow">Model feedback</div><h2>Was each model answer correct?</h2>
+    <p class="muted">Answer yes or no for each step. After a no, the model works out what was wrong and tries again. Your answers are stored to improve the model; the finished document does not change.</p>
+    <div id="feedback-steps" class="questionnaire" aria-live="polite"></div>
+    <p id="feedback-error" class="error" role="alert"></p>
+  </section>
+  <section id="prompt-card" class="panel" hidden>
+    <div class="eyebrow">Administrator</div><h2>Custom prompt</h2>
+    <p class="muted">Ask anything in any format. The answer is shown here only and never changes the workflow or its document.</p>
+    <label for="custom-prompt">Prompt</label><textarea id="custom-prompt" maxlength="8000"></textarea>
+    <label class="omit-row"><input id="custom-context" type="checkbox" checked> Include this workflow's data</label>
+    <button id="custom-button" class="primary-button" type="button">Run prompt</button>
+    <p id="custom-error" class="error" role="alert"></p>
+    <pre id="custom-answer" aria-live="polite" hidden></pre>
+  </section>
 </main>
 <div id="loading" class="loading-layer" role="status" aria-live="polite"><div class="loading-panel"><div class="spinner" aria-hidden="true"></div><h2 id="loading-role">Working…</h2><p class="muted">This step may take a moment. Do not submit twice.</p></div></div>
 <script src="{% static 'carepath/workflow.js' %}" defer></script>

@@ -1,6 +1,7 @@
 import os
 
 import pytest
+from django.core.cache import cache
 
 # Test identities are explicit and cannot become production defaults. Set these before
 # pytest-django initializes Django so a developer's local .env cannot alter test authorization.
@@ -15,6 +16,7 @@ os.environ["MCP_INTERNAL_SECRET"] = "test-only-mcp-secret-1234"
 def isolated_release_settings(settings):
     """Keep tests independent from ignored developer .env values and old static manifests."""
     settings.DEBUG = True
+    cache.clear()  # the per-minute rate limit must not carry over between tests
     settings.STORAGES = {
         "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},

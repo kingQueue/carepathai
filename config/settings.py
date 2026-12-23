@@ -169,6 +169,19 @@ OBSERVABILITY_INJECT_DELAY_SECONDS = env.float("OBSERVABILITY_INJECT_DELAY_SECON
 CLOUD_TRACE_ENABLED = env.bool("CLOUD_TRACE_ENABLED", default=False)
 CLOUD_TRACE_SERVICE_NAME = env("CLOUD_TRACE_SERVICE_NAME", default="carepath-demo")
 SPAN_LOG_EXPORT = env.bool("SPAN_LOG_EXPORT", default=False)
+# Inference logs (carepath/observability/inference_log.py). Blank bucket = encrypted local rows
+# only. The sample rate selects whole workflows; answers a person has labelled are always uploaded.
+INFERENCE_LOG_BUCKET = env("INFERENCE_LOG_BUCKET", default="")
+INFERENCE_LOG_SAMPLE_RATE = env.float("INFERENCE_LOG_SAMPLE_RATE", default=1.0)
+INFERENCE_LOG_SOURCE = env("INFERENCE_LOG_SOURCE", default="local")
+# The model checks each of its answers and answers once more when it finds a real problem. The
+# extra calls have their own ceilings, so they can never use up the workflow's budget.
+INFERENCE_SELF_CHECK = env.bool("INFERENCE_SELF_CHECK", default=False)
+COST_SELF_CHECK_MAX_MODEL_CALLS = env.int("COST_SELF_CHECK_MAX_MODEL_CALLS", default=14)
+COST_SELF_CHECK_MAX_TOTAL_TOKENS = env.int("COST_SELF_CHECK_MAX_TOTAL_TOKENS", default=80000)
+COST_SELF_CHECK_MAX_USD = env.float("COST_SELF_CHECK_MAX_USD", default=0.05)
+# Free-form administrator prompts allowed on one workflow.
+CUSTOM_PROMPTS_PER_WORKFLOW = env.int("CUSTOM_PROMPTS_PER_WORKFLOW", default=10)
 # Release gate (carepath/evaluation/release_gate.py): the Vertex AI Gen AI evaluation service
 # location and judge model (blank = the service's default judge), the BigQuery table for results
 # (project.dataset.table, blank = no upload) and the release being evaluated.

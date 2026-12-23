@@ -129,4 +129,5 @@ ROLE_TASKS = {
     "discharge_document_writer": TaskKind.DRAFTING,
     "best_practice_writer": TaskKind.DRAFTING,
     "evaluation_judge": TaskKind.REVIEW,
+    "self_check": TaskKind.REVIEW,
 }

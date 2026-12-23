@@ -89,6 +89,51 @@ Stopping the script also stops the child MCP process. If Django is started by it
 will report `mcp_unavailable` at the care-operations step because patient tools intentionally live in
 the separate service.
 
+This run also sends inference logs and traces to Google Cloud, the same way the deployed app does
+(see [Inference logs, feedback and model training](#inference-logs-feedback-and-model-training)).
+Plain `manage.py runserver` keeps them on this computer unless you set `INFERENCE_LOG_BUCKET`.
+
+## Token scopes and roles
+
+A token carries one identity: a **role** (what it may do) and a **patient scope** (whose data it may
+use). The server looks both up from its own configuration. A client cannot ask for a role or a wider
+scope: unknown fields in a request body are rejected.
+
+| Token (local `.env`) | Actor | Role | Patient scope |
+|---|---|---|---|
+| `CLINICIAN_DEMO_TOKEN` | `demo-clinician` | `clinician` | The demo patient, `synthetic-001` and `workflow-patient` |
+| `COORDINATOR_DEMO_TOKEN` | `demo-coordinator` | `coordinator` | The same three patients |
+| `ADMINISTRATOR_DEMO_TOKEN` | `demo-administrator` | `administrator` | Every patient (`*`) |
+
+In the cloud there are no bearer tokens to hand out. Identity-Aware Proxy signs people in with
+Google, and `iap_principals` in Terraform gives each account its `roles` and `patient_ids`.
+
+| Action | Clinician | Coordinator | Administrator |
+|---|:---:|:---:|:---:|
+| Start a workflow (`POST /workflows`) | In scope | In scope | Any patient |
+| View, continue or download a workflow | Own only | Own only | Any |
+| Mark model answers yes or no (`/workflows/{id}/feedback`) | Own only | Own only | Any |
+| **Custom prompt outside the schemas** (`POST /workflows/{id}/prompts`) | No | No | **Yes** |
+| Medication and allergy check tool | Yes | No | Yes |
+| Settle a policy conflict for the current case | Yes | Yes | Yes |
+| Custom policy direction saved as a reusable best practice | No | No | Yes |
+
+A missing or unknown token gets `401`. Someone else's workflow gets `404`, so its existence is not
+revealed. A custom prompt from any other role gets `403` and is written to the audit log.
+
+**Custom prompts.** Every workflow role answers in a fixed Pydantic schema. An administrator can
+also send a free-form prompt and get a free-form answer:
+
+```text
+POST /api/v1/workflows/{workflow_id}/prompts
+Authorization: Bearer <administrator token>
+{"prompt": "Explain this plan to a new nurse in five bullets.", "include_workflow_context": true}
+```
+
+The answer is only shown to the administrator. It never enters the workflow or its document. Each
+workflow allows 10 (`CUSTOM_PROMPTS_PER_WORKFLOW`). The audit log keeps a hash of the prompt; the
+text is in the encrypted inference log.
+
 ## Synthetic FHIR Ingestion & Anti-Corruption Layer
 
 External FHIR R4-shaped resources (`Patient`, `Condition`, `MedicationRequest`, `AllergyIntolerance`, `Observation`, `Appointment`) are validated and converted into internal domain objects (`carepath/domain/entities.py`) before database persistence. Raw external schemas are isolated to prevent leakage into business logic and agentic workflows.
@@ -339,7 +384,8 @@ than being exposed as public runtime endpoints.
 
 ### Cloud security controls (cheap stack)
 
-Local development is unchanged: demo bearer tokens, plaintext local checkpoints and no DLP.
+Local development is unchanged: [demo bearer tokens](#token-scopes-and-roles), plaintext local
+checkpoints and no DLP.
 Every control below is switched on by the cheap Terraform stack only.
 
 | Control | Setting |
@@ -431,6 +477,8 @@ local span table and optional LangSmith mirror work as before.
   - MCP calls and failures;
   - model spend by role;
   - cost per completed workflow;
+  - yes/no feedback on model answers;
+  - recent model inferences;
   - span errors.
 
   SLOs on the `carepath-demo` custom service, over a rolling 7 days:
@@ -468,6 +516,82 @@ local span table and optional LangSmith mirror work as before.
   or updates it. Each query is capped at 100 MiB scanned. Chat with it in BigQuery Studio
   (**Agents**) or from Looker Studio. Agents are free during Google's trial through
   2026-12-31; after that they bill per token (about $3 per million input tokens).
+
+### Inference logs, feedback and model training
+
+Each model call becomes one record that people can review and the model can learn from.
+
+```text
+model call ─> self-check ─> (wrong? answer once more) ─> human checkpoint ─> … ─> document
+    │                                                                               │
+    ├─> Cloud Trace: metadata-only span, gen_ai.* attributes          yes / no for every step
+    ├─> Cloud Logging: one small entry linking the span to its payload              │
+    └─> Cloud Storage: full de-identified prompt and answer  <── label ─────────────┘
+                              │                          (no: the model finds the problem, retries)
+                              └─> train_from_logs ─> tuned model ─> release gate ─> use it
+```
+
+**Where things are stored**
+
+| Place | Content |
+|---|---|
+| App database, `InferenceLog` | Prompt, answer and self-check notes, AES-256-GCM encrypted. Always on. |
+| `gs://<project>-inference-logs/records/` | One JSON line per inference: prompt, answer, self-check, yes/no. For BigQuery and training. |
+| `gs://<project>-inference-logs/messages/` | The same text in the OpenTelemetry GenAI message format that Cloud Trace opens. |
+| Cloud Trace | Model, role, tokens, workflow ID and `gen_ai.*_ref` links. No prompt or answer text. |
+| Cloud Logging, `carepath-inference` | The reference entries, searchable with SQL in Log Analytics. |
+
+Patient IDs, names, birth dates, email addresses and phone numbers are replaced with placeholders
+before upload. A name typed into the request can only be recognised once the patient summary has
+been read, so the first two steps are cleaned again when somebody labels them; unlabelled steps are
+not. This is one more reason to use synthetic data only. Objects expire after 90 days
+(`inference_log_retention_days`). A failed upload never stops a workflow.
+
+**Settings.** `INFERENCE_LOG_BUCKET` (blank = local only), `INFERENCE_LOG_SAMPLE_RATE` (share of whole
+workflows uploaded; labelled answers always are) and `INFERENCE_SELF_CHECK`. The cheap Terraform stack
+and `scripts/start-local-cloud.ps1` turn all of it on. The bucket is created by the Terraform apply;
+after an offline run, or one from before the bucket existed, upload the rest with
+`python manage.py sync_inference_logs`.
+
+**Self-check.** The model judges each of its answers and answers once more when it finds a concrete
+problem. These calls have their own ceilings (`COST_SELF_CHECK_MAX_*`), so they cannot use up the
+workflow's budget; when a ceiling is reached or the check fails, the first answer stands. Schema and
+citation checks still run in code, and a person still reviews every step.
+
+**Yes/no feedback.** When a workflow ends, the page lists every step's answer and asks whether it was
+correct. After a no, the model works out what was wrong and answers again, at most twice per step.
+Second answers are only used as training data: the finished document never changes.
+
+**View the logs in Google Cloud**
+
+- **Trace Explorer**: open a `model call` span to see its tokens, and its prompt and answer.
+- **Monitoring > Dashboards > CarePath operations**: feedback over time and recent inferences.
+- **BigQuery**: sample answers, or see which role needs work:
+
+  ```sql
+  SELECT role, COUNTIF(human_correct) AS yes, COUNTIF(NOT human_correct) AS no,
+         COUNTIF(self_check_correct AND NOT human_correct) AS model_missed_it
+  FROM carepath_eval.inference_logs GROUP BY role ORDER BY no DESC;
+  ```
+
+**Training run**
+
+```powershell
+python manage.py train_from_logs                    # dry run: builds the files, bills nothing
+python manage.py train_from_logs --submit           # starts a Gemini tuning job on Vertex AI
+```
+
+- Learns only from answers a person marked **yes**. The model's self-check is never used as a label.
+- Leaves out custom prompts, duplicates and the release gate's own cases, so the gate stays fair.
+- Splits training and validation by workflow.
+- `--submit` refuses fewer than 100 examples (Google recommends 100 to 500) or an estimated cost above
+  `--max-cost-usd` (default $5). Tuning costs $3 per million training tokens, counted once per epoch.
+- A tuned model is not used automatically. Set `VERTEX_MODEL` to its endpoint
+  (`projects/…/locations/us/endpoints/…`), run the release gate, and keep it only if it passes. Outside
+  the global location a tuned model costs 1.5 times the base price per call.
+
+Relevant code: `carepath/observability/inference_log.py`, `carepath/workflows/self_check.py`,
+`carepath/workflows/feedback.py`, `carepath/training/`, `deploy/terraform/cheap/inference_logs.tf`.
 
 ## Final discharge-document stage
 
@@ -533,8 +657,9 @@ the MCP identity read-only access to the patient store and `fhirResourceEditor` 
 best-practice store. If the variable is omitted for local compatibility, the adapter uses the
 configured patient store, but cloud writes remain denied by the read-only patient-store IAM role.
 
-Human decisions are not used for silent online model training. They are encrypted as auditable
-case examples. Searchable condition values are stored only as keyed fingerprints, while the
+Human policy decisions are not used for model training. The only training data is the yes/no
+feedback described above, in a run somebody starts by hand. Policy decisions are encrypted as
+auditable case examples. Searchable condition values are stored only as keyed fingerprints, while the
 patient context and response remain inside AES-256-GCM ciphertext. Only administrator-approved
 examples can guide a future similar case; clinician resolutions apply to the current case only.
 When an approved prior example is retrieved, the UI pre-fills—but never locks—the recommendation,

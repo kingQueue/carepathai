@@ -81,6 +81,9 @@
         <tr><td><code>GET /api/v1/workflows/{id}</code></td><td>none</td><td><code>200</code> WorkflowResponse</td></tr>
         <tr><td><code>POST /api/v1/workflows/{id}/resume</code></td><td><code>{"action":"continue", "edited_value": str(1..30000), "confirm_write": bool}</code></td><td><code>200</code> WorkflowResponse at the next checkpoint or completed</td></tr>
         <tr><td><code>GET /api/v1/workflows/{id}/document</code></td><td>none</td><td><code>200</code> PDF discharge document after completion</td></tr>
+        <tr><td><code>GET /api/v1/workflows/{id}/feedback</code></td><td>none</td><td><code>200 {"workflow_id", "steps": [...]}</code>, one entry per model answer</td></tr>
+        <tr><td><code>POST /api/v1/workflows/{id}/feedback</code></td><td><code>{"step_id": uuid, "correct": bool}</code>, once the workflow has finished</td><td><code>200 {"step", "retried_step", "retry_failed"}</code>; after <code>false</code> the model tries again</td></tr>
+        <tr><td><code>POST /api/v1/workflows/{id}/prompts</code></td><td><code>{"prompt": str(3..8000), "include_workflow_context": bool}</code>, administrators only</td><td><code>201 {"step_id", "answer", "model", "usage"}</code>; <code>403</code> for other roles</td></tr>
       </tbody>
     </table>
     <p>Only the workflow owner or an administrator can read or resume a workflow. Unknown fields are rejected (strict schemas).</p>

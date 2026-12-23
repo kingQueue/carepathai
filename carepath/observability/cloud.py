@@ -45,6 +45,26 @@ EXPORTED_KEYS = frozenset(
         "workflow_status",
         "method",
         "path",
+        "purpose",
+        "verdict",
+        # OpenTelemetry GenAI semantic conventions. Metadata and gs:// references only: the
+        # gen_ai.*.messages attributes, which hold text, are deliberately not exported.
+        "gen_ai.operation.name",
+        "gen_ai.provider.name",
+        "gen_ai.request.model",
+        "gen_ai.request.temperature",
+        "gen_ai.request.max_tokens",
+        "gen_ai.response.model",
+        "gen_ai.usage.input_tokens",
+        "gen_ai.usage.output_tokens",
+        "gen_ai.output.type",
+        "gen_ai.agent.name",
+        "gen_ai.conversation.id",
+        "gen_ai.evaluation.name",
+        "gen_ai.evaluation.score.label",
+        "gen_ai.system_instructions_ref",
+        "gen_ai.input.messages_ref",
+        "gen_ai.output.messages_ref",
     }
 )
 
@@ -89,7 +109,7 @@ def set_attributes(otel_span, metadata: dict[str, Any]) -> None:
     if otel_span is None:
         return
     for key, value in exported_metadata(metadata).items():
-        otel_span.set_attribute(f"carepath.{key}", value)
+        otel_span.set_attribute(key if key.startswith("gen_ai.") else f"carepath.{key}", value)
 
 
 def log_span(

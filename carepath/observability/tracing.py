@@ -77,6 +77,9 @@ def workflow_context(workflow_id: uuid.UUID | str | None) -> Iterator[None]:
 class SpanHandle:
     span_id: uuid.UUID
     metadata: dict[str, Any] = field(default_factory=dict)
+    # Hex IDs of the matching Cloud Trace span; empty when Cloud Trace export is off.
+    trace_id: str = ""
+    otel_span_id: str = ""
 
     def set(self, **values: Any) -> None:
         self.metadata.update(values)
@@ -183,6 +186,10 @@ def span(
             else nullcontext(None)
         )
         with otel_context as otel_span, trace_context:
+            if otel_span is not None:
+                context = otel_span.get_span_context()
+                handle.trace_id = f"{context.trace_id:032x}"
+                handle.otel_span_id = f"{context.span_id:016x}"
             with run_context as langsmith_run:
                 if delay_step == name:
                     time.sleep(max(settings.OBSERVABILITY_INJECT_DELAY_SECONDS, 0))

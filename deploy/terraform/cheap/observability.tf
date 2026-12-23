@@ -92,6 +92,8 @@ resource "google_cloud_run_v2_job" "release_gate" {
             EVAL_VERTEX_LOCATION     = "global"
             RELEASE_ID               = var.container_image
             CLOUD_TRACE_SERVICE_NAME = "carepath-release-gate"
+            # Gate cases must never become training data.
+            INFERENCE_LOG_BUCKET = ""
           })
           content {
             name  = env.key
@@ -412,7 +414,41 @@ resource "google_monitoring_dashboard" "carepath" {
           }
         },
         {
-          yPos = 8, width = 12, height = 4
+          yPos = 8, width = 6, height = 4
+          widget = {
+            title = "Human feedback on model answers"
+            xyChart = {
+              dataSets = [{
+                plotType       = "STACKED_BAR"
+                targetAxis     = "Y1"
+                legendTemplate = "$${metric.labels.verdict}"
+                timeSeriesQuery = {
+                  timeSeriesFilter = {
+                    filter = "metric.type=\"${local.metric_prefix}/${google_logging_metric.inference_feedback.name}\""
+                    aggregation = {
+                      alignmentPeriod    = "3600s"
+                      perSeriesAligner   = "ALIGN_SUM"
+                      crossSeriesReducer = "REDUCE_SUM"
+                      groupByFields      = ["metric.label.verdict"]
+                    }
+                  }
+                }
+              }]
+            }
+          }
+        },
+        {
+          xPos = 6, yPos = 8, width = 6, height = 4
+          widget = {
+            title = "Model inferences (open one for its prompt and answer)"
+            logsPanel = {
+              filter        = local.inference_log_filter
+              resourceNames = ["projects/${var.project_id}"]
+            }
+          }
+        },
+        {
+          yPos = 12, width = 12, height = 4
           widget = {
             title = "Span errors"
             logsPanel = {

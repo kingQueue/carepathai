@@ -173,7 +173,7 @@ def _resume_workflow(*, run, edited_value, action, confirm_write):
     return _project_graph_result(locked, result)
 
 
-def serialize_workflow(run: WorkflowRun) -> dict:
+def serialize_workflow(run: WorkflowRun, *, viewer_roles=frozenset()) -> dict:
     usage = None
     if run.context_window:
         usage = ModelUsage(
@@ -204,6 +204,8 @@ def serialize_workflow(run: WorkflowRun) -> dict:
             "patient_id_immutable": True,
             "read_only_tools_by_default": True,
             "final_write_requires_confirmation": True,
+            # Shows the prompt box; the endpoint checks the role again.
+            "custom_prompts_allowed": "administrator" in viewer_roles,
         },
         audit_events=[
             {

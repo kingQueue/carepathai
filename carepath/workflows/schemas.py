@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import re
 from typing import Literal
+from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 
 class StrictModel(BaseModel):
@@ -13,6 +14,18 @@ class StrictModel(BaseModel):
 class StartWorkflowRequest(StrictModel):
     patient_id: str = Field(min_length=1, max_length=64)
     request: str = Field(min_length=10, max_length=3000)
+
+
+class CustomPromptRequest(StrictModel):
+    """Administrators only: free-form prompt, free-form answer, no output schema."""
+
+    prompt: str = Field(min_length=3, max_length=8000)
+    include_workflow_context: bool = True
+
+
+class InferenceFeedbackRequest(StrictModel):
+    step_id: UUID
+    correct: StrictBool
 
 
 class ResumeWorkflowRequest(StrictModel):
@@ -40,6 +53,7 @@ class ModelUsage(StrictModel):
     cache_hit: bool = False
     reasoning_enabled: bool = False
     budget_estimate_usd: float = Field(default=0, ge=0)
+    purpose: Literal["workflow", "self_check", "retry"] = "workflow"
 
 
 class CoordinatorPlan(StrictModel):
@@ -208,6 +222,8 @@ class RoleCallResult(StrictModel):
     model: str
     output: dict
     usage: ModelUsage
+    # Self-check and first-attempt calls behind this answer, kept so their cost is counted.
+    other_usages: list[ModelUsage] = Field(default_factory=list)
 
 
 class WorkflowResponse(StrictModel):

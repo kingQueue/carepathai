@@ -16,4 +16,14 @@ urlpatterns = [
         views.workflow_resume,
         name="workflow-resume",
     ),
+    path(
+        "workflows/<uuid:workflow_id>/feedback",
+        views.workflow_feedback,
+        name="workflow-feedback",
+    ),
+    path(
+        "workflows/<uuid:workflow_id>/prompts",
+        views.workflow_custom_prompt,
+        name="workflow-custom-prompt",
+    ),
 ]

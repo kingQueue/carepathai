@@ -74,6 +74,14 @@ try {
   $env:MCP_SERVER_URL = "http://127.0.0.1:8001/mcp"
   $env:MCP_AUTH_MODE = "internal"
   $env:MCP_CLIENT_TIMEOUT_SECONDS = "20"
+  # Local runs log to the same place as the cloud app: de-identified prompts and answers to the
+  # bucket, metadata-only spans to Cloud Trace. The bucket is created by the cheap Terraform stack;
+  # until then rows stay local and "manage.py sync_inference_logs" uploads them later.
+  $env:INFERENCE_LOG_BUCKET = "$ProjectId-inference-logs"
+  $env:INFERENCE_LOG_SOURCE = "local"
+  $env:INFERENCE_SELF_CHECK = "true"
+  $env:CLOUD_TRACE_ENABLED = "true"
+  $env:CLOUD_TRACE_SERVICE_NAME = "carepath-local"
   $env:PORT = "8000"
 
   Write-Host "MCP is healthy. Warming GCP policies, then starting CarePath with Vertex Gemini."

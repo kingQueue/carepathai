@@ -12,6 +12,7 @@ htmlcov/
 .coverage
 reports/evaluations/*.json
 reports/demo/
+reports/training/
 .terraform/
 *.tfstate
 *.tfstate.*

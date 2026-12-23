@@ -164,6 +164,46 @@ class PolicyDecisionFeedback(models.Model):
         ]
 
 
+class InferenceLog(models.Model):
+    """One model inference. The prompt and answer are encrypted; see observability/inference_log."""
+
+    class Kind(models.TextChoices):
+        WORKFLOW = "workflow", "Workflow step"
+        SELF_CHECK_RETRY = "self_check_retry", "Second answer after the model's self-check"
+        FEEDBACK_RETRY = "feedback_retry", "Second answer after a person marked it incorrect"
+        CUSTOM_PROMPT = "custom_prompt", "Administrator custom prompt"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workflow = models.ForeignKey(
+        WorkflowRun, on_delete=models.CASCADE, related_name="inference_logs"
+    )
+    # The answer this one replaces.
+    parent = models.ForeignKey(
+        "self", on_delete=models.CASCADE, null=True, blank=True, related_name="retries"
+    )
+    sequence = models.PositiveIntegerField()
+    role = models.CharField(max_length=64)
+    kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.WORKFLOW)
+    model = models.CharField(max_length=200)
+    system_prompt_sha256 = models.CharField(max_length=64)
+    nonce = models.BinaryField()
+    ciphertext = models.BinaryField()
+    input_tokens = models.PositiveIntegerField(default=0)
+    output_tokens = models.PositiveIntegerField(default=0)
+    estimated_cost_usd = models.FloatField(default=0)
+    cache_hit = models.BooleanField(default=False)
+    # The model's own verdict; the problems it listed are in the encrypted payload.
+    self_check_correct = models.BooleanField(null=True, blank=True)
+    human_correct = models.BooleanField(null=True, blank=True)
+    reviewed_by = models.CharField(max_length=150, blank=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    payload_uri = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["workflow", "sequence"]
+
+
 class AuditEvent(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     event_type = models.CharField(max_length=100)
