@@ -1,4 +1,4 @@
-Django>=5.2,<6.1
+Django>=6.0.11,<6.1
 djangorestframework>=3.16,<4
 django-environ>=0.12,<1
 pydantic>=2.0,<3
@@ -6,9 +6,11 @@ langgraph>=1.2.12,<2
 langgraph-checkpoint-sqlite>=3,<4
 langsmith>=0.6,<1
 mcp>=2.2,<3
+# httpx2 is the HTTP client the mcp package uses, not a misspelt httpx.
 httpx2>=2.17,<3
 gunicorn>=23,<24
 whitenoise>=6.9,<7
+# psycopg is the official name of version 3 of psycopg2.
 psycopg[binary]>=3.2,<4
 google-auth>=2.40,<3
 google-cloud-storage>=3.4,<4

@@ -53,6 +53,8 @@ def retry_prompt(*, user_prompt: str, output: dict, issues: list[str]) -> str:
 
 def run_check(model_client, *, system_prompt, user_prompt, output, reviewer_verdict="none"):
     """Return (SelfCheck, RoleCallResult) for one answer."""
+    # The client sets temperature, token cap, timeout and retries; callers handle a final failure.
+    # redredoak: ignore[AI007, AI009, AI017]
     result: RoleCallResult = model_client.generate(
         role=SELF_CHECK_ROLE,
         system_prompt=SELF_CHECK_PROMPT,

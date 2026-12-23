@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import http.client
 import json
+import logging
 import os
+import random
 import re
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from typing import Protocol, TypeVar
 from urllib.parse import urlparse
 
@@ -14,7 +18,16 @@ from pydantic import BaseModel, ValidationError
 
 from carepath.workflows.schemas import ModelUsage, RoleCallResult
 
+logger = logging.getLogger("carepath.workflow.model")
+
 OutputT = TypeVar("OutputT", bound=BaseModel)
+
+# A failed model call puts the whole workflow into a final error state, so short outages (rate
+# limits, overload, dropped connections) are retried. The window keeps a request that already
+# waited for its full timeout from waiting for it again.
+MAX_ATTEMPTS = 3
+RETRY_WINDOW_SECONDS = 30
+RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504}
 
 # VERTEX_MODEL may name the endpoint of a model tuned from the inference logs.
 TUNED_ENDPOINT = re.compile(
@@ -73,6 +86,41 @@ class WorkflowModelError(RuntimeError):
     pass
 
 
+class TransientModelError(WorkflowModelError):
+    """A failure that may succeed when the same request is sent again."""
+
+    def __init__(self, message: str, *, retry_after: float | None = None):
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+def _http_error(provider: str, exc: urllib.error.HTTPError) -> WorkflowModelError:
+    details = exc.read().decode("utf-8", errors="replace")
+    message = f"{provider} returned HTTP {exc.code}: {details}"
+    if exc.code not in RETRYABLE_STATUS:
+        return WorkflowModelError(message)
+    header = (exc.headers.get("Retry-After") or "") if exc.headers else ""
+    return TransientModelError(message, retry_after=float(header) if header.isdecimal() else None)
+
+
+def with_retries[ReplyT](send: Callable[[], ReplyT]) -> ReplyT:
+    """Send a model request, repeating it with exponential backoff after a transient failure."""
+    started = time.monotonic()
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            return send()
+        except TransientModelError as exc:
+            wait = exc.retry_after
+            if wait is None:
+                # Jitter only spreads out retries; it is not a security value.
+                wait = 2 ** (attempt - 1) + random.uniform(0, 0.5)  # nosec B311
+            if attempt == MAX_ATTEMPTS or time.monotonic() - started + wait > RETRY_WINDOW_SECONDS:
+                raise
+            logger.warning("Model call attempt %d failed; retrying in %.1f s", attempt, wait)
+            time.sleep(wait)
+    raise AssertionError("unreachable")
+
+
 class RoleModelClient(Protocol):
     def generate(
         self,
@@ -123,6 +171,9 @@ class OllamaRoleClient:
             raise WorkflowModelError("Stage 8 Ollama URL must be a local loopback HTTP address.")
 
     def _send(self, body: dict) -> tuple[dict, dict]:
+        return with_retries(lambda: self._send_once(body))
+
+    def _send_once(self, body: dict) -> tuple[dict, dict]:
         request = urllib.request.Request(
             f"{self.base_url.rstrip('/')}/api/generate",
             data=json.dumps(body).encode("utf-8"),
@@ -149,10 +200,9 @@ class OllamaRoleClient:
                 payload["response"] = "".join(fragments)
                 completed_at = time.perf_counter()
         except urllib.error.HTTPError as exc:
-            details = exc.read().decode("utf-8", errors="replace")
-            raise WorkflowModelError(f"Ollama returned HTTP {exc.code}: {details}") from exc
-        except (urllib.error.URLError, TimeoutError) as exc:
-            raise WorkflowModelError(f"Local Ollama call failed: {exc}") from exc
+            raise _http_error("Ollama", exc) from exc
+        except (OSError, http.client.HTTPException, json.JSONDecodeError) as exc:
+            raise TransientModelError(f"Local Ollama call failed: {exc}") from exc
         return payload, {
             "time_to_first_token_ms": (
                 (first_token_at - started) * 1000 if first_token_at is not None else None
@@ -295,6 +345,9 @@ class GeminiRoleClient:
         return config
 
     def _send(self, body: dict) -> tuple[dict, float]:
+        return with_retries(lambda: self._send_once(body))
+
+    def _send_once(self, body: dict) -> tuple[dict, float]:
         request = urllib.request.Request(
             self.request_url(),
             data=json.dumps(body).encode(),
@@ -307,10 +360,9 @@ class GeminiRoleClient:
             with urllib.request.urlopen(request, timeout=60) as response:  # nosec B310
                 payload = json.loads(response.read().decode())
         except urllib.error.HTTPError as exc:
-            details = exc.read().decode(errors="replace")
-            raise WorkflowModelError(f"Gemini returned HTTP {exc.code}: {details}") from exc
-        except (urllib.error.URLError, TimeoutError) as exc:
-            raise WorkflowModelError(f"Gemini workflow call failed: {exc}") from exc
+            raise _http_error("Gemini", exc) from exc
+        except (OSError, http.client.HTTPException, json.JSONDecodeError) as exc:
+            raise TransientModelError(f"Gemini workflow call failed: {exc}") from exc
         return payload, (time.perf_counter() - started) * 1000
 
     def _usage(self, role: str, payload: dict, latency_ms: float) -> ModelUsage:
@@ -403,13 +455,18 @@ class GeminiRoleClient:
 def _vertex_access_token() -> str:
     try:
         import google.auth
+        from google.auth.exceptions import GoogleAuthError
         from google.auth.transport.requests import Request
     except ImportError as exc:
         raise WorkflowModelError("google-auth is required for the Vertex AI route.") from exc
-    credentials, _project = google.auth.default(
-        scopes=["https://www.googleapis.com/auth/cloud-platform"]
-    )
-    credentials.refresh(Request())
+    try:
+        credentials, _project = google.auth.default(
+            scopes=["https://www.googleapis.com/auth/cloud-platform"]
+        )
+        credentials.refresh(Request())
+    except GoogleAuthError as exc:
+        error = TransientModelError if exc.retryable else WorkflowModelError
+        raise error(f"Google sign-in for the model call failed: {type(exc).__name__}") from exc
     return credentials.token
 
 
