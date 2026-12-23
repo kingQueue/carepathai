@@ -9,8 +9,34 @@ synthetic patients and creates deterministic discharge-plan shells that require 
 summary (`index.html`) and an integration contract for agents (`agents.html`, indexed by
 `llms.txt`). `.github/workflows/pages.yml` publishes it when `site/` changes on `main`; set
 **Settings > Pages > Source** to **GitHub Actions** once. `.github/workflows/ci.yml` runs ruff,
-`manage.py check`, pytest, and `terraform validate` for the cheap stack on every push and pull
-request. CI needs no Google Cloud credentials.
+`manage.py check`, pytest, and `terraform validate` for the cheap stack on every pull request and
+every push to `main` or `release`. CI needs no Google Cloud credentials.
+
+## Releasing
+
+Work lands on `main`. The `release` branch holds what may ship, and each version is a tag
+(`vX.Y.Z`) with a GitHub release. GitHub has no access to Google Cloud: the deploy runs on a
+trusted PC, from the published tag.
+
+1. Merge `main` into `release` with a pull request, and wait for **CI** and **Red Red Oak** to pass
+   on `release`.
+2. Run the **release** workflow (Actions tab) with a version such as `1.0.0`. It checks both runs
+   passed on that commit and that the version is new, then creates a **draft** release.
+3. Review the notes and publish the draft. This creates the tag.
+4. Deploy that tag:
+
+   ```powershell
+   .\deploy\scripts\deploy-release.ps1 -Tag v1.0.0 -ProjectId carepathai-516523 -SkipBudget
+   ```
+
+   It refuses a tag that is not published or not on `release`, checks the tagged commit out in a
+   temporary folder, and runs that commit's `deploy.ps1` with its security and release gates. The
+   MCP server ships from the pushed `main` of `healthcare_ops_mcp`. Add `-CheckOnly` to run the
+   checks without deploying. To go back, deploy an earlier tag the same way.
+
+**Accepted vulnerabilities.** The security gate blocks every known vulnerability except the few
+listed, with an expiry date, under `_ACCEPTED_VULNERABILITIES` in `cloudbuild.security.yaml` and
+`cloudbuild.scan.yaml`.
 
 ## Release architecture
 

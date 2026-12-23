@@ -5,6 +5,7 @@ import urllib.request
 from pathlib import Path
 
 import pytest
+import yaml
 from django.test import override_settings
 
 from carepath.ingestion.cloud import process_storage_event
@@ -189,6 +190,34 @@ def test_cloud_build_security_gate_blocks_high_findings():
     assert "list-vulnerabilities" in gate
     assert "CRITICAL|HIGH" in gate
     assert "exit 1" in gate
+
+
+def test_accepted_vulnerabilities_are_specific_expiring_and_shared():
+    gate = yaml.safe_load(read("cloudbuild.security.yaml"))
+    scan = yaml.safe_load(read("cloudbuild.scan.yaml"))
+    accepted = gate["substitutions"]["_ACCEPTED_VULNERABILITIES"]
+    assert accepted == scan["substitutions"]["_ACCEPTED_VULNERABILITIES"]
+    for entry in accepted.split():
+        assert re.fullmatch(r"GHSA(-[a-z0-9]{4}){3}:CVE-\d{4}-\d+:\d{4}-\d{2}-\d{2}", entry)
+    audit = gate["steps"][0]["args"][-1]
+    assert "--ignore-vuln" in audit and "$${expires}" in audit
+
+
+def test_releases_ship_the_published_tag_and_github_has_no_cloud_access():
+    workflow = read(".github/workflows/release.yml")
+    assert "ref: release" in workflow
+    assert 'for workflow in CI "Red Red Oak"' in workflow
+    assert "--draft" in workflow
+    for path in (ROOT / ".github" / "workflows").glob("*.yml"):
+        text = path.read_text(encoding="utf-8")
+        assert "google-github-actions" not in text and "gcloud" not in text
+    for name in ("ci", "redredoak"):
+        assert "branches: [main, release]" in read(f".github/workflows/{name}.yml")
+    script = read("deploy/scripts/deploy-release.ps1")
+    assert "releases/tags/$Tag" in script
+    assert 'merge-base --is-ancestor $commit "origin/release"' in script
+    assert "worktree add --quiet --detach $checkout $commit" in script
+    assert script.index("if ($CheckOnly)") < script.index("deploy.ps1\") -Pass")
 
 
 def test_images_are_scanned_once_per_gated_commit():

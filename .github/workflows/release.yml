@@ -1,0 +1,65 @@
+# Release flow: main -> pull request -> release -> THIS workflow -> draft release -> publish
+# -> deploy/scripts/deploy-release.ps1 -Tag vX.Y.Z on a trusted PC.
+#
+# Publishing the draft creates the tag on the exact commit checked here. This workflow has no
+# Google Cloud access: publishing a release never changes the running service.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: version to release, for example 1.0.0 (no leading v)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Draft the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: release
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the version and that CI and Red Red Oak passed on this commit
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like 1.2.3"; exit 1; }
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::v$VERSION already exists"; exit 1
+          fi
+          latest=$(git tag -l 'v*.*.*' --sort=-v:refname | head -1)
+          if [ -n "$latest" ] && [ "$(printf '%s\n%s\n' "${latest#v}" "$VERSION" | sort -V | tail -1)" != "$VERSION" ]; then
+            echo "::error::v$VERSION is not newer than $latest"; exit 1
+          fi
+          sha=$(git rev-parse HEAD)
+          for workflow in CI "Red Red Oak"; do
+            result=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --commit "$sha" \
+              --json status,conclusion -q '.[0] | "\(.status) \(.conclusion)"')
+            echo "$workflow on $sha: ${result:-no run}"
+            [ "$result" = "completed success" ] || { echo "::error::$workflow has not passed on the release branch head ($sha)"; exit 1; }
+          done
+          echo "SHA=$sha" >> "$GITHUB_ENV"
+      - name: Create the draft release
+        run: |
+          url=$(gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$SHA" --draft \
+            --title "CarePath AI v$VERSION" --generate-notes)
+          {
+            echo "### Draft release v$VERSION"
+            echo ""
+            echo "1. Review the notes and publish: $url. Publishing creates the tag \`v$VERSION\` on \`$SHA\`."
+            echo "2. Deploy it from your PC: \`deploy/scripts/deploy-release.ps1 -Tag v$VERSION -ProjectId <project> -SkipBudget\`."
+          } >> "$GITHUB_STEP_SUMMARY"
