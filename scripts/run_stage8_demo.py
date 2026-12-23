@@ -41,6 +41,7 @@ def main() -> None:
         run=run,
         edited_value=run.checkpoint_json["editable_value"],
     )
+    # Demo output of synthetic patient data only. redredoak: ignore[WEB015]
     print(json.dumps(serialize_workflow(run), indent=2, ensure_ascii=True))
 
 

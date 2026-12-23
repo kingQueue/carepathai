@@ -736,6 +736,10 @@ def build_workflow(
                 )
                 result = cached.model_copy(update={"model": usage.model, "usage": usage})
             else:
+                # The client sets the timeout and retries (model.with_retries). There is no fallback
+                # model on purpose: a failed step stops the workflow instead of answering from a
+                # model the release gate has not evaluated.
+                # redredoak: ignore[AI009]
                 result = model_client.generate(role=role, **kwargs)
                 usage = result.usage.model_copy(
                     update={

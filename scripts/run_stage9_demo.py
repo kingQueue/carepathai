@@ -46,6 +46,7 @@ def main() -> None:
             context,
         ),
     ]
+    # Demo output of synthetic patient data only. redredoak: ignore[WEB015]
     print(
         json.dumps(
             {

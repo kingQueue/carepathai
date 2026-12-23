@@ -87,6 +87,7 @@ def main() -> None:
         ).model_dump(mode="json"),
     }
     # ASCII escaping keeps the demo portable in Windows terminals using cp1252.
+    # Demo output of synthetic patient data only. redredoak: ignore[WEB015]
     print(json.dumps(results, indent=2, ensure_ascii=True))
 
 
