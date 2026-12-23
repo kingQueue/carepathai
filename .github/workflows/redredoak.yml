@@ -27,10 +27,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # Pinned to a commit: fix/web-rule-false-positives (Django WEB001/WEB002 fixes); repin after it merges.
+      # Pinned to a commit: v1.1.1 plus fix/web-rule-false-positives (Django WEB001/WEB002 fixes); repin after it merges.
       - name: Red Red Oak
         id: oak
-        uses: kingQueue/Red-Red-Oak@490f69e1ee481d9e4995d9f837cf196aa943cdd8
+        uses: kingQueue/Red-Red-Oak@ba96e1d1907985bc370be282ebb0439463b992d2
         with:
           mode: scan
           dockerfile: Dockerfile
