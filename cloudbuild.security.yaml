@@ -82,8 +82,9 @@ steps:
 substitutions:
   _IMAGE: required-image-uri
   # Known vulnerabilities accepted by the project owner on 2026-12-23, as GHSA:CVE:expiry. From the
-  # expiry date on, an entry blocks again. None had a fixed release, and CarePath calls neither
-  # package directly: orjson (4) comes with langsmith and langgraph-sdk, pillow (1) with reportlab.
+  # expiry date on, an entry blocks again. None had a fixed release, and CarePath calls none of
+  # them directly: orjson (4) comes with langsmith and langgraph-sdk, pillow (1) with reportlab,
+  # libexpat (4) with the base image's Python; neither CarePath nor the MCP server parses XML.
   # Remove an entry as soon as a fixed release exists. Keep this list the same in
   # cloudbuild.security.yaml and cloudbuild.scan.yaml.
   _ACCEPTED_VULNERABILITIES: >-
@@ -92,6 +93,10 @@ substitutions:
     GHSA-x24x-6cph-g679:CVE-2026-120506:2027-01-31
     GHSA-xx49-6mph-j9xm:CVE-2026-111189:2027-01-31
     GHSA-rr9w-vmjp-9cg9:CVE-2026-137940:2027-01-31
+    GHSA-j54q-vp49-jm64:CVE-2026-141595:2027-01-31
+    GHSA-3h8c-j6x8-w4cj:CVE-2026-137992:2027-01-31
+    GHSA-x686-hxrw-3g44:CVE-2026-141596:2027-01-31
+    GHSA-fc85-fwhq-fx96:CVE-2026-154165:2027-01-31
 
 options:
   logging: CLOUD_LOGGING_ONLY
