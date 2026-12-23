@@ -21,9 +21,19 @@ steps:
         gcloud artifacts docker images list-vulnerabilities "$${scan_name}" \
           --format='table(vulnerability.effectiveSeverity,noteName.basename(),vulnerability.packageIssue[0].affectedPackage)'
 
+        today="$$(date -u +%F)"
+        accepted="none"
+        for entry in ${_ACCEPTED_VULNERABILITIES}; do
+          IFS=: read -r ghsa cve expires <<< "$${entry}"
+          if [[ "$${today}" < "$${expires}" ]]; then
+            accepted+="|$${ghsa}|$${cve}"
+          fi
+        done
+        echo "Accepted until their expiry date: $${accepted}"
+
         blocked="$$(gcloud artifacts docker images list-vulnerabilities "$${scan_name}" \
           --format='csv[no-heading](vulnerability.effectiveSeverity,noteName.basename())' \
-          | grep -E '^(CRITICAL|HIGH),' || true)"
+          | grep -E '^(CRITICAL|HIGH),' | grep -vE ",($${accepted})$$" || true)"
         if [[ -n "$${blocked}" ]]; then
           echo "Deployment blocked: Critical or High vulnerabilities were found."
           echo "$${blocked}"
@@ -32,6 +42,17 @@ steps:
 
 substitutions:
   _IMAGE: required-image-uri
+  # Known vulnerabilities accepted by the project owner on 2026-12-23, as GHSA:CVE:expiry. From the
+  # expiry date on, an entry blocks again. None had a fixed release, and CarePath calls neither
+  # package directly: orjson (4) comes with langsmith and langgraph-sdk, pillow (1) with reportlab.
+  # Remove an entry as soon as a fixed release exists. Keep this list the same in
+  # cloudbuild.security.yaml and cloudbuild.scan.yaml.
+  _ACCEPTED_VULNERABILITIES: >-
+    GHSA-8w9h-qcf8-jg86:CVE-2026-111182:2027-01-31
+    GHSA-gxwc-9pfr-x84p:CVE-2026-111186:2027-01-31
+    GHSA-x24x-6cph-g679:CVE-2026-120506:2027-01-31
+    GHSA-xx49-6mph-j9xm:CVE-2026-111189:2027-01-31
+    GHSA-rr9w-vmjp-9cg9:CVE-2026-137940:2027-01-31
 
 options:
   logging: CLOUD_LOGGING_ONLY
