@@ -26,7 +26,7 @@ trusted PC, from the published tag.
 4. Deploy that tag:
 
    ```powershell
-   .\deploy\scripts\deploy-release.ps1 -Tag v1.0.0 -ProjectId carepathai-516523 -SkipBudget
+   .\deploy\scripts\deploy-release.ps1 -Tag v1.0.1 -ProjectId carepathai-516523 -SkipBudget
    ```
 
    It refuses a tag that is not published or not on `release`, checks the tagged commit out in a
