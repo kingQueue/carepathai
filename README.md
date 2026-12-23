@@ -536,8 +536,8 @@ model call ─> self-check ─> (wrong? answer once more) ─> human checkpoint 
 | Place | Content |
 |---|---|
 | App database, `InferenceLog` | Prompt, answer and self-check notes, AES-256-GCM encrypted. Always on. |
-| `gs://<project>-inference-logs/records/` | One JSON line per inference: prompt, answer, self-check, yes/no. For BigQuery and training. |
-| `gs://<project>-inference-logs/messages/` | The same text in the OpenTelemetry GenAI message format that Cloud Trace opens. |
+| `gs://carepath_training_logs/records/` | One JSON line per inference: prompt, answer, self-check, yes/no. For BigQuery and training. |
+| `gs://carepath_training_logs/messages/` | The same text in the OpenTelemetry GenAI message format that Cloud Trace opens. |
 | Cloud Trace | Model, role, tokens, workflow ID and `gen_ai.*_ref` links. No prompt or answer text. |
 | Cloud Logging, `carepath-inference` | The reference entries, searchable with SQL in Log Analytics. |
 
@@ -549,8 +549,9 @@ not. This is one more reason to use synthetic data only. Objects expire after 90
 
 **Settings.** `INFERENCE_LOG_BUCKET` (blank = local only), `INFERENCE_LOG_SAMPLE_RATE` (share of whole
 workflows uploaded; labelled answers always are) and `INFERENCE_SELF_CHECK`. The cheap Terraform stack
-and `scripts/start-local-cloud.ps1` turn all of it on. The bucket is created by the Terraform apply;
-after an offline run, or one from before the bucket existed, upload the rest with
+and `scripts/start-local-cloud.ps1` turn all of it on. Terraform adopts
+the existing `carepath_training_logs` bucket on the first apply (see the `import` block in
+`inference_logs.tf`). After an offline run, upload the rest with
 `python manage.py sync_inference_logs`.
 
 **Self-check.** The model judges each of its answers and answers once more when it finds a concrete

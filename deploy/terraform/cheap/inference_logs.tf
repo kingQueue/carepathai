@@ -6,10 +6,17 @@ locals {
   inference_log_filter = "logName=\"projects/${var.project_id}/logs/gen_ai.client.inference.operation.details\""
 }
 
+# The bucket was created by hand; the first apply adopts it. In a project where it does not exist,
+# remove this block and Terraform creates it.
+import {
+  to = google_storage_bucket.inference_logs
+  id = "carepathai-516523/carepath_training_logs"
+}
+
 resource "google_storage_bucket" "inference_logs" {
   project  = var.project_id
-  name     = "${var.project_id}-inference-logs"
-  location = "US" # same location as the BigQuery dataset that reads it, and as US model tuning
+  name     = "carepath_training_logs"
+  location = "US-CENTRAL1" # must match the existing bucket: changing it would replace the bucket
 
   uniform_bucket_level_access = true
   public_access_prevention    = "enforced"

@@ -491,6 +491,6 @@ def test_infrastructure_keeps_logs_private_and_gate_cases_out_of_training():
     gate = (stack / "observability.tf").read_text(encoding="utf-8")
     assert re.search(r'INFERENCE_LOG_BUCKET\s*=\s*""', gate)
     # Local runs and the cloud app must name the same bucket.
-    assert '"${var.project_id}-inference-logs"' in logs
+    assert re.search(r'name\s*=\s*"carepath_training_logs"', logs)
     script = (root / "scripts" / "start-local-cloud.ps1").read_text(encoding="utf-8")
-    assert '$env:INFERENCE_LOG_BUCKET = "$ProjectId-inference-logs"' in script
+    assert '$env:INFERENCE_LOG_BUCKET = "carepath_training_logs"' in script
