@@ -15,7 +15,8 @@ from carepath.observability.inference_log import (
     output_text,
     record_inference,
     set_self_check,
-    upload,
+    sync_cloud_copy,
+    training_status,
 )
 from carepath.workflows.graph import confirmed_patient_context
 from carepath.workflows.model import WorkflowModelError, configured_role_client
@@ -54,6 +55,10 @@ class FeedbackNotReadyError(RuntimeError):
     pass
 
 
+class FeedbackLockedError(RuntimeError):
+    pass
+
+
 class CustomPromptLimitError(RuntimeError):
     pass
 
@@ -71,7 +76,8 @@ def serialize_step(log: InferenceLog) -> dict:
         "self_check_correct": log.self_check_correct,
         "self_check_issues": payload["self_check_issues"],
         "human_correct": log.human_correct,
-        "stored_in_cloud": bool(log.payload_uri),
+        "training_status": training_status(log),
+        "can_retry": _can_retry(log),
     }
 
 
@@ -93,19 +99,35 @@ def _feedback_retries(log: InferenceLog) -> int:
     return count
 
 
-def submit_feedback(*, run: WorkflowRun, step_id, correct: bool, actor_id: str):
-    """Store yes/no for one step. After "no" the model works out what was wrong and answers again.
+def _can_retry(log: InferenceLog) -> bool:
+    return not log.retries.exists() and _feedback_retries(log) < MAX_FEEDBACK_RETRIES
 
-    Returns (reviewed step, retried step or None, whether a retry failed). A retry is training
-    data only: the reviewed
-    workflow and its encrypted document never change after completion."""
+
+def submit_feedback(
+    *,
+    run: WorkflowRun,
+    step_id,
+    correct: bool,
+    actor_id: str,
+    is_admin: bool = False,
+    correction: str = "",
+):
+    """Store yes/no for one step. After "no" the model answers again, following the reviewer's
+    correction, or its own analysis of the problem when there is none.
+
+    Only a "yes" from an administrator, on a first or a corrected answer, is training data.
+    Returns (reviewed step, retried step or None, whether a retry failed). The reviewed workflow
+    and its encrypted document never change after completion."""
     if run.status not in FINISHED:
         raise FeedbackNotReadyError("Feedback opens when the workflow has finished.")
     log = InferenceLog.objects.select_related("workflow").get(pk=step_id, workflow=run)
+    if log.reviewed_by_admin and not is_admin:
+        raise FeedbackLockedError("An administrator has already reviewed this answer.")
     log.human_correct = correct
     log.reviewed_by = actor_id
+    log.reviewed_by_admin = is_admin
     log.reviewed_at = timezone.now()
-    log.save(update_fields=["human_correct", "reviewed_by", "reviewed_at"])
+    log.save(update_fields=["human_correct", "reviewed_by", "reviewed_by_admin", "reviewed_at"])
     with (
         workflow_context(run.id),
         span("human feedback", metadata={"role": log.role, "workflow_id": str(run.id)}) as handle,
@@ -116,11 +138,11 @@ def submit_feedback(*, run: WorkflowRun, step_id, correct: bool, actor_id: str):
             verdict=label,
             **{"gen_ai.evaluation.name": "human", "gen_ai.evaluation.score.label": label},
         )
-        upload(log)
-        if correct or log.retries.exists() or _feedback_retries(log) >= MAX_FEEDBACK_RETRIES:
+        sync_cloud_copy(log, handle)
+        if correct or not _can_retry(log):
             return log, None, False
         try:
-            return log, _try_again(run, log), False
+            return log, _try_again(run, log, correction.strip()), False
         except WorkflowModelError:
             return log, None, True  # the yes/no answer is already stored
 
@@ -142,31 +164,33 @@ def _call(run: WorkflowRun, role: str, client, invoke, record=None):
                 result=result,
             ),
         )
-        log = record(result, handle) if record else None
+        log = record(result) if record else None
     return value, result, log
 
 
-def _try_again(run: WorkflowRun, log: InferenceLog) -> InferenceLog | None:
+def _try_again(run: WorkflowRun, log: InferenceLog, correction: str) -> InferenceLog | None:
     payload = load_payload(log)
     client = configured_role_client()
     system_prompt, user_prompt = payload["system_prompt"], payload["user_prompt"]
-    verdict, _, _ = _call(
-        run,
-        "self_check",
-        client,
-        lambda: run_check(
+    if correction:
+        issues = [correction]
+    else:
+        verdict, _, _ = _call(
+            run,
+            "self_check",
             client,
-            system_prompt=system_prompt,
-            user_prompt=user_prompt,
-            output=payload["output"],
-            reviewer_verdict="incorrect",
-        ),
-    )
-    if log.self_check_correct is None:
-        set_self_check(log, correct=verdict.correct, issues=verdict.issues)
-    second_prompt = retry_prompt(
-        user_prompt=user_prompt, output=payload["output"], issues=verdict.issues
-    )
+            lambda: run_check(
+                client,
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                output=payload["output"],
+                reviewer_verdict="incorrect",
+            ),
+        )
+        issues = verdict.issues
+        if log.self_check_correct is None:
+            set_self_check(log, correct=verdict.correct, issues=issues)
+    second_prompt = retry_prompt(user_prompt=user_prompt, output=payload["output"], issues=issues)
     allowed = payload["allowed_citations"]
 
     def answer():
@@ -187,7 +211,7 @@ def _try_again(run: WorkflowRun, log: InferenceLog) -> InferenceLog | None:
         log.role,
         client,
         answer,
-        record=lambda result, handle: record_inference(
+        record=lambda result: record_inference(
             workflow_id=str(run.id),
             role=log.role,
             kind=InferenceLog.Kind.FEEDBACK_RETRY,
@@ -198,7 +222,6 @@ def _try_again(run: WorkflowRun, log: InferenceLog) -> InferenceLog | None:
             patient_id=run.patient_id,
             tool_results=run.state_json.get("clinical_tool_results"),
             parent=log,
-            span=handle,
         ),
     )
     return retried
@@ -243,7 +266,7 @@ def run_custom_prompt(*, run: WorkflowRun, prompt: str, include_context: bool):
                     user_prompt=user_prompt,
                 ),
             ),
-            record=lambda result, handle: record_inference(
+            record=lambda result: record_inference(
                 workflow_id=str(run.id),
                 role=CUSTOM_PROMPT_ROLE,
                 kind=InferenceLog.Kind.CUSTOM_PROMPT,
@@ -252,7 +275,6 @@ def run_custom_prompt(*, run: WorkflowRun, prompt: str, include_context: bool):
                 result=result,
                 patient_id=run.patient_id,
                 tool_results=state.get("clinical_tool_results"),
-                span=handle,
             ),
         )
     return result, log

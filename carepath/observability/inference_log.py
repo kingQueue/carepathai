@@ -1,15 +1,16 @@
-"""One record per model inference: encrypted locally, de-identified in Cloud Storage.
+"""One record per model inference: encrypted locally; approved ones de-identified in Cloud Storage.
 
 - Every inference gets an InferenceLog row. The prompt and answer are AES-GCM encrypted, because
   they carry patient context and human answers that the rest of the database never stores in clear.
-- With INFERENCE_LOG_BUCKET set, a de-identified copy goes to Cloud Storage:
-    messages/...  prompt, system instructions and answer in the OpenTelemetry GenAI message format
-                  that Cloud Trace opens from a span
-    records/...   one JSON line per inference (prompt, answer, self-check, human verdict), read by
-                  BigQuery and by the training run (carepath/training)
-  Trace spans carry only gen_ai.* metadata and the gs:// references, never the text.
-- Logging must never break a workflow: every failure here is logged and swallowed. Rows that were
-  not uploaded are picked up later by `manage.py sync_inference_logs`.
+- With INFERENCE_LOG_BUCKET set, an answer goes to Cloud Storage only when an administrator has
+  approved it and the training run would use it (carepath/training/dataset.py):
+    records/...   one JSON line per answer, read by BigQuery and by the training run
+    messages/...  the same text in the OpenTelemetry GenAI message format that Cloud Trace opens
+                  from the feedback span
+  Taking the approval back deletes the copy. Trace spans carry only gen_ai.* metadata and the
+  gs:// references, never the text.
+- Logging must never break a workflow: every failure here is logged and swallowed. Changes that
+  did not reach the bucket are repeated by `manage.py sync_inference_logs`.
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ from django.db.models import Max
 
 from carepath.documents.crypto import decrypt_payload, encrypt_payload
 from carepath.security.redaction import redact_sensitive
+from carepath.training.dataset import exclusion_reason, release_gate_requests
+from carepath.workflows.model import MAX_OUTPUT_TOKENS
 
 logger = logging.getLogger("carepath.inference")
 
@@ -90,11 +93,8 @@ def record_inference(
     tool_results: dict | None = None,
     allowed_citations=None,
     parent=None,
-    span=None,
 ):
-    """Store one inference, upload it when a bucket is configured, and reference it on the span.
-
-    Returns the InferenceLog, or None when it could not be stored."""
+    """Store one inference, encrypted. Returns the InferenceLog, or None when it was not stored."""
     from django.core.exceptions import ValidationError
 
     from carepath.models import InferenceLog, WorkflowRun
@@ -134,11 +134,6 @@ def record_inference(
     except (DatabaseError, ValidationError, TypeError, ValueError) as exc:
         logger.warning("Inference not recorded: %s", type(exc).__name__)
         return None
-    if is_sampled(run.id) and upload(log):
-        refs = message_refs(log)
-        if span is not None:
-            span.set(**refs)
-        _write_operation_log(log, refs, span)
     return log
 
 
@@ -147,16 +142,6 @@ def set_self_check(log, *, correct: bool, issues: list[str]) -> None:
     log.self_check_correct = correct
     log.nonce, log.ciphertext = encrypt_payload(payload, aad=_aad(log))
     log.save(update_fields=["self_check_correct", "nonce", "ciphertext"])
-    if log.payload_uri:
-        upload(log)
-
-
-def is_sampled(workflow_id) -> bool:
-    """Sample whole workflows, so a sampled run always has all of its steps."""
-    if not settings.INFERENCE_LOG_BUCKET:
-        return False
-    bucket = int(hashlib.sha256(str(workflow_id).encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
-    return bucket < settings.INFERENCE_LOG_SAMPLE_RATE or settings.INFERENCE_LOG_SAMPLE_RATE >= 1
 
 
 # ---------------------------------------------------------------- Cloud Storage
@@ -203,7 +188,7 @@ def build_record(log) -> dict:
         return deidentify(text, identifiers)
 
     return {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "inference_id": str(log.id),
         "workflow_id": str(log.workflow_id),
         "parent_inference_id": str(log.parent_id) if log.parent_id else None,
@@ -226,6 +211,7 @@ def build_record(log) -> dict:
         "self_check_correct": log.self_check_correct,
         "self_check_issues": [clean(issue) for issue in payload["self_check_issues"]],
         "human_correct": log.human_correct,
+        "approved_by_admin": bool(log.human_correct and log.reviewed_by_admin),
         "reviewed_at": log.reviewed_at.isoformat() if log.reviewed_at else None,
     }
 
@@ -237,10 +223,45 @@ def _message(role: str, text: str) -> str:
     )
 
 
-def upload(log) -> bool:
-    """Write (or rewrite, once labelled) the Cloud Storage copy. Never raises."""
+def training_status(log) -> str:
+    """Whether this answer is training data, and if not, why."""
+    if log.human_correct is None:
+        return "not_reviewed"
+    if not log.human_correct:
+        return "incorrect"
+    if not log.reviewed_by_admin:
+        return "needs_administrator"
+    reason = exclusion_reason(build_record(log), release_gate_requests())
+    if reason:
+        return reason.replace(" ", "_").replace("-", "_")
+    if log.payload_uri:
+        return "in_bucket"
+    return "upload_pending" if settings.INFERENCE_LOG_BUCKET else "local_only"
+
+
+def sync_cloud_copy(log, span=None) -> bool:
+    """Make the bucket match the review: an approved answer is there, any other is not.
+
+    Returns False when the bucket could not be changed. Never raises."""
     if not settings.INFERENCE_LOG_BUCKET:
+        return True
+    try:
+        status = training_status(log)
+        if status not in {"upload_pending", "in_bucket"}:
+            return _remove(log) if log.payload_uri else True
+        if not _upload(log):
+            return False
+    except Exception as exc:  # never let training data break the review
+        logger.warning("Inference %s not synced: %s", log.id, type(exc).__name__)
         return False
+    refs = message_refs(log)
+    if span is not None:
+        span.set(**refs)
+    _write_operation_log(log, refs, span)
+    return True
+
+
+def _upload(log) -> bool:
     try:
         record = build_record(log)
         path = _path(log)
@@ -265,6 +286,28 @@ def upload(log) -> bool:
         return True
     except Exception as exc:  # storage, credentials or network: the workflow matters more
         logger.warning("Inference %s not uploaded: %s", log.id, type(exc).__name__)
+        return False
+
+
+def _remove(log) -> bool:
+    from google.api_core.exceptions import NotFound
+
+    path = _path(log)
+    names = [f"records/{path}.json"] + [
+        f"messages/{path}_{part}.jsonl" for part in ("system_instructions", "input", "output")
+    ]
+    try:
+        bucket = _bucket(settings.INFERENCE_LOG_BUCKET)
+        for name in names:
+            try:
+                bucket.blob(name).delete(timeout=UPLOAD_TIMEOUT_SECONDS, retry=None)
+            except NotFound:
+                pass  # already expired or deleted
+        log.payload_uri = ""
+        log.save(update_fields=["payload_uri"])
+        return True
+    except Exception as exc:
+        logger.warning("Inference %s not removed: %s", log.id, type(exc).__name__)
         return False
 
 
@@ -340,7 +383,7 @@ def genai_attributes(*, role: str, requested_model: str, workflow_id: str, resul
         "gen_ai.provider.name": provider,
         "gen_ai.request.model": requested_model,
         "gen_ai.request.temperature": 0.0,
-        "gen_ai.request.max_tokens": 1800,
+        "gen_ai.request.max_tokens": MAX_OUTPUT_TOKENS,
         "gen_ai.agent.name": role,
         "gen_ai.conversation.id": str(workflow_id),
     }

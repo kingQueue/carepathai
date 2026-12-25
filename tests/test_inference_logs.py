@@ -6,6 +6,7 @@ import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import override_settings
+from google.api_core.exceptions import NotFound
 from langgraph.checkpoint.memory import InMemorySaver
 from rest_framework.test import APIClient
 
@@ -84,6 +85,13 @@ class FakeBucket:
                     raise ConnectionError("offline")
                 bucket.objects[name] = body
 
+            def delete(self, **kwargs):
+                if bucket.fail:
+                    raise ConnectionError("offline")
+                if name not in bucket.objects:
+                    raise NotFound(name)
+                del bucket.objects[name]
+
         return Blob()
 
     def records(self):
@@ -138,13 +146,18 @@ def steps(run, auth=CLINICIAN):
     return APIClient().get(f"/api/v1/workflows/{run.id}/feedback", **auth).json()["steps"]
 
 
-def answer(run, step_id, correct, auth=CLINICIAN):
+def answer(run, step_id, correct, auth=CLINICIAN, **body):
     return APIClient().post(
         f"/api/v1/workflows/{run.id}/feedback",
-        {"step_id": step_id, "correct": correct},
+        {"step_id": step_id, "correct": correct, **body},
         format="json",
         **auth,
     )
+
+
+def approve_all(run):
+    for step in steps(run):
+        assert answer(run, step["step_id"], True, ADMIN).status_code == 200
 
 
 def custom(run, auth, **body):
@@ -224,6 +237,7 @@ def test_every_inference_is_recorded_encrypted_and_nothing_is_uploaded_by_defaul
 @pytest.mark.django_db(transaction=True)
 def test_bucket_copy_is_deidentified_and_complete(run_workflow, bucket):
     run, _ = run_workflow()
+    approve_all(run)
     assert len(bucket.records()) == 6
     everything = "\n".join(bucket.objects.values())
     # full name, date of birth and ID are gone, in the request text and in tool results
@@ -250,25 +264,70 @@ def test_single_names_are_matched_with_their_capitals():
     )
 
 
-def test_a_failing_bucket_never_breaks_the_workflow_and_can_be_synced(run_workflow, bucket):
-    bucket.fail = True
+def test_only_answers_an_administrator_approved_reach_the_bucket(run_workflow, bucket):
     run, _ = run_workflow()
-    assert not run.inference_logs.exclude(payload_uri="").exists()
+    assert bucket.objects == {}  # running a workflow uploads nothing
+    first, second, third = [s["step_id"] for s in steps(run)][:3]
+
+    body = answer(run, first, True).json()
+    assert body["step"]["training_status"] == "needs_administrator" and bucket.objects == {}
+    body = answer(run, first, True, ADMIN).json()
+    assert body["step"]["training_status"] == "in_bucket"
+    assert [r["inference_id"] for r in bucket.records()] == [first]
+    assert bucket.records()[0]["approved_by_admin"] is True
+
+    # A corrected answer is training data; the wrong one it replaces is not.
+    retried = answer(run, second, False, ADMIN).json()["retried_step"]
+    assert len(bucket.records()) == 1
+    answer(run, retried["step_id"], True, ADMIN)
+    assert {r["inference_id"] for r in bucket.records()} == {first, retried["step_id"]}
+
+    prompt = custom(run, ADMIN).json()["step_id"]
+    assert answer(run, prompt, True, ADMIN).json()["step"]["training_status"] == "custom_prompt"
+    assert third not in str(bucket.objects) and prompt not in str(bucket.objects)
+    # Everything uploaded is used.
+    rows = bucket.records()
+    assert build_training_set(rows, held_out_requests=set()).examples == len(rows) == 2
+
+
+def test_taking_an_approval_back_deletes_the_copy(run_workflow, bucket):
+    run, _ = run_workflow()
+    step_id = steps(run)[0]["step_id"]
+    answer(run, step_id, True, ADMIN)
+    assert len(bucket.objects) == 4
+    answer(run, step_id, False, ADMIN)
+    assert bucket.objects == {}
+    assert InferenceLog.objects.get(pk=step_id).payload_uri == ""
+
+
+def test_release_gate_requests_stay_out_of_the_bucket(run_workflow, bucket):
+    request = "Prepare a grounded heart-failure discharge plan for clinician review."
+    run, _ = run_workflow(request=request)
+    body = answer(run, steps(run)[0]["step_id"], True, ADMIN).json()
+    assert body["step"]["training_status"] == "release_gate_case" and bucket.objects == {}
+
+
+def test_an_administrators_review_cannot_be_changed_by_others(run_workflow, bucket):
+    run, _ = run_workflow()
+    step_id = steps(run)[0]["step_id"]
+    answer(run, step_id, True, ADMIN)
+    assert answer(run, step_id, False).status_code == 409
+    assert InferenceLog.objects.get(pk=step_id).human_correct is True and bucket.records()
+
+
+def test_a_failing_bucket_never_breaks_a_review_and_can_be_synced(run_workflow, bucket):
+    run, _ = run_workflow()
+    first, second = [s["step_id"] for s in steps(run)][:2]
+    answer(run, second, True, ADMIN)
+    bucket.fail = True
+    body = answer(run, first, True, ADMIN)
+    assert body.status_code == 200 and body.json()["step"]["training_status"] == "upload_pending"
+    answer(run, second, False, ADMIN)  # the copy could not be deleted yet
     with pytest.raises(CommandError):
         call_command("sync_inference_logs")
     bucket.fail = False
     call_command("sync_inference_logs")
-    assert not run.inference_logs.filter(payload_uri="").exists()
-    assert len(bucket.records()) == 6
-
-
-def test_sampling_skips_whole_workflows_but_keeps_reviewed_answers(run_workflow, bucket, settings):
-    settings.INFERENCE_LOG_SAMPLE_RATE = 0
-    run, _ = run_workflow()
-    assert bucket.objects == {}
-    answer(run, steps(run)[0]["step_id"], True)
-    (record,) = bucket.records()
-    assert record["human_correct"] is True
+    assert [r["inference_id"] for r in bucket.records()] == [first]
 
 
 def test_spans_carry_genai_metadata_and_references_but_no_text(
@@ -289,14 +348,17 @@ def test_spans_carry_genai_metadata_and_references_but_no_text(
     assert attributes["gen_ai.agent.name"] == "coordinator"
     assert attributes["gen_ai.usage.input_tokens"] == 100
     assert attributes["gen_ai.conversation.id"] == str(run.id)
-    assert attributes["gen_ai.input.messages_ref"].startswith("gs://demo-logs/messages/")
+    assert "gen_ai.input.messages_ref" not in attributes and entries == []
+    answer(run, steps(run)[0]["step_id"], True, ADMIN)
+    (review,) = [s for s in memory_trace.get_finished_spans() if s.name == "human feedback"]
+    assert review.attributes["gen_ai.input.messages_ref"].startswith("gs://demo-logs/messages/")
     everything = json.dumps([dict(s.attributes) for s in memory_trace.get_finished_spans()])
     assert "discharge plan" not in everything and run.patient_id not in everything
     # The log entry that Cloud Trace joins on points at the same span.
-    assert len(entries) == 6
-    assert entries[0]["spanId"] == f"{calls[0].context.span_id:016x}"
-    assert entries[0]["logName"].endswith("/logs/gen_ai.client.inference.operation.details")
-    assert entries[0]["labels"]["gen_ai.output.messages_ref"].endswith("_output.jsonl")
+    (entry,) = entries
+    assert entry["spanId"] == f"{review.context.span_id:016x}"
+    assert entry["logName"].endswith("/logs/gen_ai.client.inference.operation.details")
+    assert entry["labels"]["gen_ai.output.messages_ref"].endswith("_output.jsonl")
 
 
 # ---------------------------------------------------------------- self-check
@@ -307,11 +369,12 @@ def test_self_check_retries_once_and_counts_its_calls_separately(run_workflow, s
     run, client = run_workflow(CheckingClient(wrong_roles={"workflow coordinator"}))
     roles = [call["role"] for call in client.calls]
     assert roles[:4] == ["coordinator", "self_check", "coordinator", "evidence_researcher"]
-    assert roles.count("self_check") == 6
+    # The safety review is itself an independent check, so nothing checks it again.
+    assert roles.count("self_check") == 5
     assert "The objective is too vague." in client.calls[2]["user_prompt"]
     purposes = [item["purpose"] for item in run.state_json["token_usage_history"]]
     assert (purposes.count("workflow"), purposes.count("self_check"), purposes.count("retry")) == (
-        6, 6, 1,
+        6, 5, 1,
     )  # fmt: skip
     first, second = run.inference_logs.filter(role="coordinator")
     assert first.self_check_correct is False
@@ -336,7 +399,7 @@ def test_self_check_failure_or_empty_budget_keeps_the_first_answer(run_workflow,
 # ---------------------------------------------------------------- human feedback
 
 
-def test_yes_is_stored_and_uploaded(run_workflow, bucket):
+def test_yes_is_stored_and_calls_no_model(run_workflow):
     run, client = run_workflow()
     calls = len(client.calls)
     first = steps(run)[0]
@@ -345,8 +408,24 @@ def test_yes_is_stored_and_uploaded(run_workflow, bucket):
     assert response.json()["retried_step"] is None and len(client.calls) == calls
     log = InferenceLog.objects.get(pk=first["step_id"])
     assert (log.human_correct, log.reviewed_by) == (True, "test-clinician")
-    record = next(r for r in bucket.records() if r["inference_id"] == first["step_id"])
-    assert record["human_correct"] is True
+    assert log.reviewed_by_admin is False
+
+
+def test_a_written_correction_steers_the_second_answer(run_workflow):
+    run, client = run_workflow()
+    step_id = steps(run)[0]["step_id"]
+    before = len(client.calls)
+    note = "The follow-up must be within 7 days."
+    retried = answer(run, step_id, False, ADMIN, correction=note).json()["retried_step"]
+    # The reviewer said what is wrong, so the model is not asked to find it.
+    (call,) = client.calls[before:]
+    assert call["role"] == "coordinator" and note in call["user_prompt"]
+    # Learnt for the original input, not for the prompt that quotes the wrong answer.
+    log = InferenceLog.objects.get(pk=retried["step_id"])
+    assert note not in inference_log.load_payload(log)["user_prompt"]
+    event = AuditEvent.objects.filter(event_type="workflow.inference_feedback").latest("created_at")
+    assert event.metadata["has_correction"] is True and note not in json.dumps(event.metadata)
+    assert answer(run, step_id, True, ADMIN, correction=note).status_code == 400
 
 
 def test_no_makes_the_model_find_the_problem_and_try_again_at_most_twice(run_workflow):
@@ -409,6 +488,7 @@ def test_training_set_uses_only_human_approved_workflow_answers():
         record(output="new", created_at="2026-12-02"),
         record(user_prompt="b", human_correct=False),
         record(user_prompt="c", human_correct=None),
+        record(user_prompt="e", approved_by_admin=False),
         record(user_prompt="d", role="admin_custom_prompt"),
         record(user_prompt=json.dumps({"approved_request": 'gate "case"'})),
     ]
@@ -417,7 +497,7 @@ def test_training_set_uses_only_human_approved_workflow_answers():
     assert example["contents"][1] == {"role": "model", "parts": [{"text": "new"}]}
     assert result.skipped == {
         "duplicate prompt": 1, "marked incorrect": 1, "not reviewed": 1, "custom prompt": 1,
-        "release-gate case": 1,
+        "release-gate case": 1, "not approved by an administrator": 1,
     }  # fmt: skip
 
 
@@ -444,8 +524,7 @@ def test_training_command_is_a_dry_run_and_refuses_small_or_costly_jobs(
 
     monkeypatch.setattr(train_from_logs, "submit_tuning_job", forbidden)
     run, _ = run_workflow()
-    for step in steps(run):
-        answer(run, step["step_id"], True)
+    approve_all(run)
     arguments = {"source": "local", "output": str(tmp_path), "validation_fraction": 0.0}
     call_command("train_from_logs", **arguments)
     (folder,) = tmp_path.iterdir()

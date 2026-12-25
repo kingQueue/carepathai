@@ -41,6 +41,7 @@ from carepath.tools import (
     ToolContext,
     search_policies,
 )
+from carepath.workflows.activity import logged
 from carepath.workflows.checkpoint_crypto import checkpoint_serializer
 from carepath.workflows.governance import (
     build_evidence_sufficiency,
@@ -49,6 +50,19 @@ from carepath.workflows.governance import (
     evidence_gap_questions,
     store_policy_feedback,
     validate_policy_resolutions,
+)
+from carepath.workflows.medication_safety import (
+    ADULT_DISCHARGE,
+    check_medications,
+    current_record,
+    describe_age,
+    discharge_facts,
+    excluded_policies,
+    medication_flag_notes,
+    merge_medication_flags,
+    out_of_scope,
+    policy_topics,
+    record_discrepancies,
 )
 from carepath.workflows.model import (
     RoleModelClient,
@@ -73,7 +87,14 @@ from carepath.workflows.self_check import (
     retry_prompt,
     run_check,
 )
-from packages.retrieval.service import retrieval_cache_is_warm
+from carepath.workflows.standard_actions import (
+    approved_standard_actions,
+    document_sections,
+    merge_document_sections,
+    merge_standard_actions,
+    standard_actions,
+)
+from packages.retrieval.service import find_section, retrieval_cache_is_warm
 
 
 class WorkflowState(TypedDict, total=False):
@@ -98,6 +119,7 @@ class WorkflowState(TypedDict, total=False):
     best_practice_proposals: dict
     best_practice_save_results: list[dict]
     safety_review: dict
+    plan_revisions: int
     discharge_questionnaire: dict
     clarification_responses: list[dict]
     discharge_document: dict
@@ -108,6 +130,13 @@ class WorkflowState(TypedDict, total=False):
     token_usage_history: Annotated[list[dict], operator.add]
     errors: Annotated[list[str], operator.add]
 
+
+# Worked out by medication_safety.discharge_facts.
+FACT_KEYS = ("patient_circumstances", "fall_risk_medications", "rule_applicability")
+# Every answer is self-checked except the safety review, which already is an independent check.
+# In 60 measured reviews, checking it again turned 16 approvals into rejections, mostly for
+# wording or for actions that the plan already had.
+NOT_SELF_CHECKED = frozenset({"safety_reviewer"})
 
 REVIEW_FIELDS = {
     "patient_id": ("patient_id", None),
@@ -126,6 +155,9 @@ CHECKPOINT_QUESTIONS = {
     "evidence_research": "Review or edit the evidence research before continuing.",
     "operations_plan": "Review or edit the care-operations plan before continuing.",
     "safety_review": "Review or edit the independent safety assessment.",
+    "revised_operations_plan": (
+        "Review or edit the care-operations plan revised from your approved safety review."
+    ),
     "best_practice_proposal": (
         "Review and edit the generated best practice before storing it in FHIR."
     ),
@@ -188,7 +220,11 @@ def _review_node(checkpoint: str):
         decision = interrupt(
             {
                 "checkpoint": checkpoint,
-                "question": CHECKPOINT_QUESTIONS[checkpoint],
+                "question": CHECKPOINT_QUESTIONS[
+                    "revised_operations_plan"
+                    if checkpoint == "operations_plan" and state.get("plan_revisions")
+                    else checkpoint
+                ],
                 "editable_value": editable_value,
                 "value_type": "json" if schema else "text",
                 "role": usage["role"],
@@ -364,6 +400,20 @@ def _review_policy_conflicts_node():
             response_schema=ReviewDecision,
         )
         resolutions = validate_policy_conflict_submission(conflicts, decision.edited_value)
+        if decision.automatic:
+            # Nobody decided this, so it is never stored as a precedent for another case.
+            resolutions = [{**item, "automatic": True} for item in resolutions]
+            record_audit(
+                event_type="workflow.policy_conflict_defaulted",
+                actor_id=state["actor_id"],
+                roles=state["actor_roles"],
+                patient_id=state["patient_id"],
+                outcome="allowed",
+                trace_id=state["workflow_id"],
+                reason="An automatic run used a listed policy. A clinician must confirm it.",
+                metadata={"conflict_ids": [item["conflict_id"] for item in resolutions]},
+            )
+            return {"policy_conflict_resolutions": resolutions, "status": "running"}
         patient_context = confirmed_patient_context(state["clinical_tool_results"])
         store_policy_feedback(
             workflow=WorkflowRun.objects.get(pk=state["workflow_id"]),
@@ -440,6 +490,18 @@ def _model_update(result) -> dict:
     }
 
 
+def open_slot_counts(tool_results: dict) -> list[dict]:
+    """Say how many slots are open, not when: a person books, and models kept choosing one."""
+    return [
+        {
+            "specialty": result["data"].get("specialty"),
+            "open_slots": len(result["data"].get("slots", [])),
+        }
+        for result in tool_results.get("appointment_availability", [])
+        if result.get("ok") and result.get("data")
+    ]
+
+
 def confirmed_patient_context(tool_results: dict) -> dict:
     """Project successful typed tool results into the facts later roles may rely on."""
     summary_result = tool_results.get("patient_summary", {})
@@ -447,23 +509,41 @@ def confirmed_patient_context(tool_results: dict) -> dict:
     followup_result = tool_results.get("required_followups", {})
     summary = summary_result.get("data") if summary_result.get("ok") else None
     allergies = allergy_result.get("data") if allergy_result.get("ok") else None
+    medication_check = tool_results.get("medication_safety", {})
     followups = followup_result.get("data") if followup_result.get("ok") else None
     return {
-        "patient_summary": summary,
+        "patient_summary": current_record(summary),
+        "patient_age": (tool_results.get("record_check", {}).get("data") or {}).get("patient_age"),
         "medication_allergy_check": allergies,
+        "medication_safety_check": medication_check.get("data"),
+        "record_discrepancies": (tool_results.get("record_check", {}).get("data") or {}).get(
+            "discrepancies", []
+        ),
+        **{
+            key: (tool_results.get("record_check", {}).get("data") or {}).get(key, [])
+            for key in FACT_KEYS
+        },
         "scheduled_followups": [
             item for item in (followups or {}).get("followups", []) if item["status"] == "scheduled"
         ],
         "missing_followups": [
             item for item in (followups or {}).get("followups", []) if item["status"] == "missing"
         ],
-        "appointment_availability": tool_results.get("appointment_availability", []),
+        "appointment_availability": open_slot_counts(tool_results),
         "tool_failures": {
             name: result.get("error")
             for name, result in tool_results.items()
             if isinstance(result, dict) and result.get("ok") is False
         },
     }
+
+
+def policy_passages(state: WorkflowState) -> list[dict]:
+    """The policy text behind the approved evidence. A summary alone loses exact conditions."""
+    return [
+        {key: item[key] for key in ("citation_key", "section_title", "content")}
+        for item in state.get("retrieved_evidence", [])
+    ]
 
 
 def final_grounding_errors(final_plan: dict, confirmed_context: dict) -> list[str]:
@@ -512,7 +592,9 @@ def final_grounding_errors(final_plan: dict, confirmed_context: dict) -> list[st
             errors.append("The draft says allergy data is unavailable despite a successful check.")
 
     patient_summary = confirmed_context.get("patient_summary")
-    if patient_summary and patient_summary.get("medications"):
+    if patient_summary and (
+        patient_summary.get("active_medications") or patient_summary.get("medications")
+    ):
         medication_missing_claims = (
             "medication list is missing",
             "medication list was not provided",
@@ -629,7 +711,7 @@ def build_workflow(
                     }
                 )
             if record is not None:
-                record(result, model_span)
+                record(result)
         return value, result
 
     def self_check_and_retry(state: WorkflowState, role: str, result, log, kwargs: dict):
@@ -678,14 +760,13 @@ def build_workflow(
                     model_client.generate(role=role, **{**kwargs, "user_prompt": second_prompt}),
                 ),
                 # Logged against the original prompt: the input this answer should be learnt for.
-                record=lambda answer, model_span: log_inference(
+                record=lambda answer: log_inference(
                     state,
                     role,
                     answer,
                     kwargs,
                     kind="self_check_retry",
                     parent=log,
-                    span=model_span,
                 ),
             )
         except (CostLimitExceeded, WorkflowModelError) as exc:
@@ -751,9 +832,9 @@ def build_workflow(
                 )
                 result = result.model_copy(update={"usage": usage})
             describe(model_span, state, role, result, decision)
-            log = log_inference(state, role, result, kwargs, kind="workflow", span=model_span)
+            log = log_inference(state, role, result, kwargs, kind="workflow")
         if cached is None:
-            if settings.INFERENCE_SELF_CHECK:
+            if settings.INFERENCE_SELF_CHECK and role not in NOT_SELF_CHECKED:
                 result = self_check_and_retry(state, role, result, log, kwargs)
             prompt_cache.put(cache_key, result.model_copy(update={"other_usages": []}))
         return result
@@ -784,6 +865,15 @@ def build_workflow(
             correlation_id=str(current_correlation_id()),
         )
         query = state["coordinator_plan"]["retrieval_query"]
+        # Only fixed rules read the patient here, to choose policies. The model in this step still
+        # sees policies alone, and no patient detail enters a search query.
+        profile = mcp_client.call(
+            "get_patient_summary", {"patient_id": state["patient_id"]}, context
+        )
+        summary = (profile.result.data or {}) if profile.result.ok else {}
+        today = date.today()
+        excluded = excluded_policies(summary, today)
+        topics = policy_topics(summary, state["request"], today)
         explicit_policy_ids = list(
             dict.fromkeys(
                 re.findall(
@@ -800,9 +890,21 @@ def build_workflow(
             "retrieve", run_type="retriever", metadata={"cache_hit": cache_hit}
         ) as retrieval_span:
             tool_result = search_policies(
-                {"query": query, "top_k": settings.COST_MAX_RETRIEVED_CHUNKS}, context
+                {
+                    "query": query,
+                    # Room to replace passages that do not apply at this patient's age
+                    # and title pages, which hold no rule.
+                    "top_k": min(settings.COST_MAX_RETRIEVED_CHUNKS + 6, 10),
+                },
+                context,
             )
-            base_matches = tool_result.data["matches"] if tool_result.ok else []
+            base_matches = [
+                item
+                for item in (tool_result.data["matches"] if tool_result.ok else [])
+                if item["document_id"] not in excluded
+                and "**Document ID:**" not in item["content"]
+                and not out_of_scope(item, summary, state["request"])
+            ]
             targeted_matches = []
             targeted_results = []
             for document_id in explicit_policy_ids:
@@ -848,6 +950,28 @@ def build_workflow(
                 if len(matches) >= settings.COST_MAX_RETRIEVED_CHUNKS:
                     break
             matches = matches[: settings.COST_MAX_RETRIEVED_CHUNKS]
+            patient_policy_ids = []
+            # The search above also checked that this user may read policies.
+            for topic in topics if tool_result.ok else ():
+                if len(patient_policy_ids) >= settings.COST_MAX_PATIENT_POLICY_CHUNKS:
+                    break
+                section = find_section(topic.document_id, topic.section)
+                if section is None:
+                    continue
+                key = (section.citation_key, section.content.strip())
+                if key not in {(item["citation_key"], item["content"].strip()) for item in matches}:
+                    matches.append(
+                        {
+                            "citation_key": section.citation_key,
+                            "document_id": section.document_id,
+                            "document_title": section.document_title,
+                            "section_title": section.section_title,
+                            "content": section.content,
+                            "score": 0.0,
+                            "added_by_rule": True,
+                        }
+                    )
+                    patient_policy_ids.append(topic.document_id)
             document_versions = []
             for match in matches:
                 version_match = re.search(r"\d{4}\.\d+", match["citation_key"])
@@ -867,6 +991,7 @@ def build_workflow(
                 retrieved_chunk_limit=settings.COST_MAX_RETRIEVED_CHUNKS,
                 deduplicated=True,
                 explicit_policy_ids=explicit_policy_ids,
+                patient_policy_ids=patient_policy_ids,
             )
         allowed = {match["citation_key"] for match in matches}
         result = model_call(
@@ -900,6 +1025,7 @@ def build_workflow(
                     "arguments": {
                         "query": query,
                         "explicit_policy_ids": explicit_policy_ids,
+                        "patient_policy_ids": patient_policy_ids,
                         "top_k": settings.COST_MAX_RETRIEVED_CHUNKS,
                     },
                     "ok": tool_result.ok,
@@ -910,6 +1036,94 @@ def build_workflow(
             "retrieved_evidence": matches,
             **_model_update(result),
         }
+
+    def plan_call(state: WorkflowState, tool_results: dict, **revision) -> tuple[dict, object]:
+        allowed = set(state["evidence_research"]["allowed_citations"])
+        medication_check = tool_results.get("medication_safety", {}).get("data")
+        record_check = tool_results.get("record_check", {}).get("data") or {}
+        fixed = tool_results.get("standard_actions", {}).get("data") or []
+        if revision:
+            fixed = approved_standard_actions(
+                revision["current_operations_plan"],
+                visits=not revision.get("human_policy_resolutions"),
+            )
+        result = model_call(
+            state=state,
+            role="care_operations",
+            system_prompt=ROLE_PROMPTS["care_operations"],
+            user_prompt=json.dumps(
+                {
+                    "approved_request": state["request"],
+                    "approved_evidence": state["evidence_research"],
+                    "policy_passages": policy_passages(state),
+                    "patient_age": record_check.get("patient_age"),
+                    "typed_tool_results": compact_tool_results(
+                        {
+                            key: (
+                                {**value, "data": current_record(value.get("data"))}
+                                if key == "patient_summary"
+                                else value
+                            )
+                            for key, value in tool_results.items()
+                            if key
+                            not in {
+                                "medication_safety",
+                                "record_check",
+                                "appointment_availability",
+                                "standard_actions",
+                            }
+                        }
+                    ),
+                    "appointment_availability": open_slot_counts(tool_results),
+                    "medication_safety_check": medication_check,
+                    "record_discrepancies": record_check.get("discrepancies", []),
+                    **{key: record_check.get(key, []) for key in FACT_KEYS},
+                    "standard_actions": [
+                        {key: item[key] for key in ("rule_id", "action")} for item in fixed
+                    ],
+                    **revision,
+                    "allowed_citations": sorted(allowed),
+                },
+                indent=2,
+            ),
+            output_model=OperationsPlan,
+            allowed_citations=allowed,
+        )
+        plan = merge_medication_flags(
+            result.output, medication_check, state.get("retrieved_evidence", [])
+        )
+        summary = tool_results.get("patient_summary", {}).get("data") or {}
+        return merge_standard_actions(plan, fixed, summary, state["request"]), result
+
+    def revise_plan_node(state: WorkflowState) -> dict:
+        """Apply the human-approved safety corrections once, using the same tool results."""
+        review = state["safety_review"]
+        plan, result = plan_call(
+            state,
+            state["clinical_tool_results"],
+            current_operations_plan=state["operations_plan"],
+            safety_corrections={
+                key: review[key] for key in ("concerns", "unsupported_claims", "required_changes")
+            },
+            human_policy_resolutions=state.get("policy_conflict_resolutions", []),
+        )
+        return {
+            "operations_plan": plan,
+            "plan_revisions": state.get("plan_revisions", 0) + 1,
+            **_model_update(result),
+        }
+
+    def route_after_plan_review(state: WorkflowState) -> str:
+        # A revised plan keeps the policy decisions already made and goes straight to safety.
+        return "safety_reviewer" if state.get("plan_revisions") else "governance_gate"
+
+    def route_after_safety_review(state: WorkflowState) -> str:
+        review = state["safety_review"]
+        needs_revision = not review["safe_to_draft"] and review["required_changes"]
+        # One revision only: what is still open then goes to the clinician as questions.
+        if needs_revision and not state.get("plan_revisions"):
+            return "revise_operations_plan"
+        return "clarification_coordinator"
 
     def operations_node(state: WorkflowState) -> dict:
         context = ToolContext(
@@ -994,25 +1208,33 @@ def build_workflow(
             "required_followups": followup_result.model_dump(mode="json"),
             "appointment_availability": availability_results,
         }
-        allowed = set(state["evidence_research"]["allowed_citations"])
-        result = model_call(
-            state=state,
-            role="care_operations",
-            system_prompt=ROLE_PROMPTS["care_operations"],
-            user_prompt=json.dumps(
-                {
-                    "approved_request": state["request"],
-                    "approved_evidence": state["evidence_research"],
-                    "typed_tool_results": compact_tool_results(tool_results),
-                    "allowed_citations": sorted(allowed),
+        summary_result = tool_results["patient_summary"]
+        if summary_result.get("ok"):
+            tool_results["medication_safety"] = {
+                "ok": True,
+                "data": check_medications(summary_result["data"]),
+            }
+            tool_results["record_check"] = {
+                "ok": True,
+                "data": {
+                    "discrepancies": record_discrepancies(summary_result["data"], date.today()),
+                    "patient_age": describe_age(summary_result["data"], date.today()),
+                    **discharge_facts(summary_result["data"], state["request"], date.today()),
                 },
-                indent=2,
-            ),
-            output_model=OperationsPlan,
-            allowed_citations=allowed,
-        )
+            }
+            tool_results["standard_actions"] = {
+                "ok": True,
+                "data": standard_actions(
+                    summary_result["data"],
+                    state["request"],
+                    (followup_result.data or {}).get("followups", []) if followup_result.ok else [],
+                    set(state["evidence_research"]["allowed_citations"]),
+                    date.today(),
+                ),
+            }
+        plan, result = plan_call(state, tool_results)
         return {
-            "operations_plan": result.output,
+            "operations_plan": plan,
             "clinical_tool_results": tool_results,
             "mcp_discovery": discovery.model_dump(mode="json"),
             "mcp_call_history": mcp_history,
@@ -1028,7 +1250,13 @@ def build_workflow(
         patient_context = confirmed_patient_context(tool_results)
         patient_summary = patient_context.get("patient_summary") or {}
         conflicts = detect_policy_conflicts(
-            matches=matches,
+            # The adult discharge policy says itself that condition-specific guidance comes first,
+            # so its general follow-up rule never conflicts with a specialist policy.
+            matches=[
+                item
+                for item in matches
+                if not (item.get("added_by_rule") and item["document_id"] == ADULT_DISCHARGE)
+            ],
             conditions=patient_summary.get("conditions", []),
         )
         best_practice_history = []
@@ -1258,7 +1486,16 @@ def build_workflow(
                     {
                         "approved_request": state["request"],
                         "approved_evidence": state["evidence_research"],
-                        "approved_operations_plan": state["operations_plan"],
+                        "policy_passages": policy_passages(state),
+                        "approved_operations_plan": {
+                            **state["operations_plan"],
+                            "actions": [
+                                {"number": number, **action}
+                                for number, action in enumerate(
+                                    state["operations_plan"]["actions"], start=1
+                                )
+                            ],
+                        },
                         "evidence_sufficiency": state["evidence_sufficiency"],
                         "policy_conflicts": state.get("policy_conflicts", []),
                         "human_policy_resolutions": state.get(
@@ -1282,7 +1519,11 @@ def build_workflow(
                 ),
                 output_model=SafetyReview,
             )
-        return {"safety_review": result.output, **_model_update(result)}
+        review = dict(result.output)
+        # An open correction always counts, whatever the model concluded from it.
+        if review["unsupported_claims"] or review["required_changes"]:
+            review["safe_to_draft"] = False
+        return {"safety_review": review, **_model_update(result)}
 
     def clarification_node(state: WorkflowState) -> dict:
         allowed = set(state["evidence_research"]["allowed_citations"])
@@ -1327,6 +1568,13 @@ def build_workflow(
     def document_writer_node(state: WorkflowState) -> dict:
         allowed = set(state["evidence_research"]["allowed_citations"])
         confirmed_context = confirmed_patient_context(state["clinical_tool_results"])
+        run = WorkflowRun.objects.get(pk=state["workflow_id"])
+        fixed_sections = document_sections(
+            state["operations_plan"],
+            confirmed_context,
+            state["request"],
+            human_decision=bool(state.get("policy_conflict_resolutions")),
+        )
         result = model_call(
             state=state,
             role="discharge_document_writer",
@@ -1335,6 +1583,7 @@ def build_workflow(
                 {
                     "approved_request": state["request"],
                     "approved_evidence": state["evidence_research"],
+                    "policy_passages": policy_passages(state),
                     "approved_operations_plan": state["operations_plan"],
                     "approved_safety_review": state["safety_review"],
                     "evidence_sufficiency": state["evidence_sufficiency"],
@@ -1351,6 +1600,9 @@ def build_workflow(
                     "confirmed_patient_context": confirmed_context,
                     "clarification_questions": state["discharge_questionnaire"]["questions"],
                     "human_responses": state["clarification_responses"],
+                    "sections_already_written_do_not_write": [
+                        item["heading"] for item in fixed_sections
+                    ],
                     "allowed_citations": sorted(allowed),
                 },
                 indent=2,
@@ -1358,10 +1610,17 @@ def build_workflow(
             output_model=DischargeDocumentDraft,
             allowed_citations=allowed,
         )
+        resolutions = state.get("policy_conflict_resolutions", [])
         notes = decision_support_notes(
             state.get("policy_conflicts", []),
-            state.get("policy_conflict_resolutions", []),
+            [item for item in resolutions if not item.get("automatic")],
         )
+        notes += [
+            f"Two policies conflict. {item['selected_citation']} was used automatically because "
+            "it has the shortest follow-up window. A clinician must confirm it."
+            for item in resolutions
+            if item.get("automatic")
+        ]
         for stored in state.get("best_practice_save_results", []):
             best_practice = stored["best_practice"]
             notes.append(
@@ -1369,11 +1628,36 @@ def build_workflow(
                 f"{best_practice['best_practice_id']} from an administrator's corrected policy "
                 "conflict; the administrator reviewed and approved it before storage."
             )
+        review = state["safety_review"]
+        if not review["safe_to_draft"]:
+            still_open = [*review["unsupported_claims"], *review["required_changes"]]
+            notes.append(
+                "The safety review did not approve the plan. A clinician must settle: "
+                + (" ".join(still_open) or "the concerns of the safety review.")
+            )
+        if run.automatic:
+            notes.append(
+                "This document was made automatically. No person reviewed the plan, the evidence "
+                "or the open questions before it was written."
+            )
         draft = dict(result.output)
-        draft["decision_support_notes"] = notes
+        draft["sections"] = merge_document_sections(
+            draft["sections"], fixed_sections, state["request"]
+        )
+        draft["decision_support_notes"] = [
+            *medication_flag_notes(state["operations_plan"]),
+            *(f"Record check: {item}" for item in confirmed_context["record_discrepancies"]),
+            # The care-team section, which is removed for the patient, already has the planned ones.
+            *(
+                f"Record check: {item}"
+                for item in confirmed_context["patient_circumstances"]
+                if item not in {action["action"] for action in state["operations_plan"]["actions"]}
+            ),
+            *notes,
+        ]
         with span("persistence", metadata={"operation": "save_encrypted_discharge_document"}):
             stored = save_document(
-                workflow=WorkflowRun.objects.get(pk=state["workflow_id"]),
+                workflow=run,
                 actor_id=state["actor_id"],
                 draft=draft,
                 questionnaire=state["discharge_questionnaire"],
@@ -1388,26 +1672,31 @@ def build_workflow(
         }
 
     builder = StateGraph(WorkflowState)
+
+    def add_stage(name: str, node) -> None:
+        builder.add_node(name, logged(name, node))
+
     builder.add_node("review_patient_id", _review_node("patient_id"))
     builder.add_node("review_request", _review_node("request"))
-    builder.add_node("coordinator", coordinator_node)
+    add_stage("coordinator", coordinator_node)
     builder.add_node("review_coordinator_plan", _review_node("coordinator_plan"))
-    builder.add_node("evidence_researcher", evidence_node)
+    add_stage("evidence_researcher", evidence_node)
     builder.add_node("review_evidence_research", _review_node("evidence_research"))
-    builder.add_node("care_operations", operations_node)
+    add_stage("care_operations", operations_node)
     builder.add_node("review_operations_plan", _review_node("operations_plan"))
-    builder.add_node("governance_gate", governance_node)
+    add_stage("revise_operations_plan", revise_plan_node)
+    add_stage("governance_gate", governance_node)
     builder.add_node("review_policy_conflicts", _review_policy_conflicts_node())
-    builder.add_node("best_practice_writer", best_practice_node)
+    add_stage("best_practice_writer", best_practice_node)
     builder.add_node(
         "review_best_practice_proposal", _review_node("best_practice_proposal")
     )
-    builder.add_node("persist_best_practices", persist_best_practices_node)
-    builder.add_node("safety_reviewer", safety_node)
+    add_stage("persist_best_practices", persist_best_practices_node)
+    add_stage("safety_reviewer", safety_node)
     builder.add_node("review_safety_review", _review_node("safety_review"))
-    builder.add_node("clarification_coordinator", clarification_node)
+    add_stage("clarification_coordinator", clarification_node)
     builder.add_node("review_discharge_questions", _review_questions_node())
-    builder.add_node("discharge_document_writer", document_writer_node)
+    add_stage("discharge_document_writer", document_writer_node)
 
     builder.add_edge(START, "review_patient_id")
     builder.add_edge("review_patient_id", "review_request")
@@ -1417,7 +1706,12 @@ def build_workflow(
     builder.add_edge("evidence_researcher", "review_evidence_research")
     builder.add_edge("review_evidence_research", "care_operations")
     builder.add_edge("care_operations", "review_operations_plan")
-    builder.add_edge("review_operations_plan", "governance_gate")
+    builder.add_conditional_edges(
+        "review_operations_plan",
+        route_after_plan_review,
+        {"governance_gate": "governance_gate", "safety_reviewer": "safety_reviewer"},
+    )
+    builder.add_edge("revise_operations_plan", "review_operations_plan")
     builder.add_conditional_edges(
         "governance_gate",
         route_policy_review,
@@ -1438,7 +1732,14 @@ def build_workflow(
     builder.add_edge("review_best_practice_proposal", "persist_best_practices")
     builder.add_edge("persist_best_practices", "safety_reviewer")
     builder.add_edge("safety_reviewer", "review_safety_review")
-    builder.add_edge("review_safety_review", "clarification_coordinator")
+    builder.add_conditional_edges(
+        "review_safety_review",
+        route_after_safety_review,
+        {
+            "revise_operations_plan": "revise_operations_plan",
+            "clarification_coordinator": "clarification_coordinator",
+        },
+    )
     builder.add_edge("clarification_coordinator", "review_discharge_questions")
     builder.add_edge("review_discharge_questions", "discharge_document_writer")
     builder.add_edge("discharge_document_writer", END)

@@ -84,16 +84,6 @@ variable "inference_log_retention_days" {
   description = "Days that model prompts and answers stay in Cloud Storage and Cloud Logging."
 }
 
-variable "inference_log_sample_rate" {
-  type        = number
-  default     = 1
-  description = "Share of workflows (0 to 1) whose prompts and answers are uploaded. Reviewed answers always are."
-  validation {
-    condition     = var.inference_log_sample_rate >= 0 && var.inference_log_sample_rate <= 1
-    error_message = "inference_log_sample_rate must be between 0 and 1."
-  }
-}
-
 variable "inference_self_check" {
   type        = bool
   default     = true

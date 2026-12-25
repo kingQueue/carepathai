@@ -1,6 +1,9 @@
 param(
   [string]$McpRepoRoot = "F:\healthcare_ops_mcp",
-  [string]$ProjectId = "carepathai-516523"
+  [string]$ProjectId = "carepathai-516523",
+  # Instead of starting the app, run synthetic patients through the workflow with the local
+  # Ollama model until this many inference-log entries are ready to review.
+  [int]$TrainingLogs = 0
 )
 
 $ErrorActionPreference = "Stop"
@@ -12,7 +15,8 @@ if (-not (Test-Path $appPython) -or -not (Test-Path $mcpPython)) {
   throw "Both CarePath and healthcare_ops_mcp virtual environments are required."
 }
 
-$occupiedPorts = @(8000, 8001) | Where-Object {
+$neededPorts = if ($TrainingLogs -gt 0) { @(8001) } else { @(8000, 8001) }
+$occupiedPorts = $neededPorts | Where-Object {
   Get-NetTCPConnection -State Listen -LocalPort $_ -ErrorAction SilentlyContinue
 }
 if ($occupiedPorts) {
@@ -74,15 +78,25 @@ try {
   $env:MCP_SERVER_URL = "http://127.0.0.1:8001/mcp"
   $env:MCP_AUTH_MODE = "internal"
   $env:MCP_CLIENT_TIMEOUT_SECONDS = "20"
-  # Local runs log to the same place as the cloud app: de-identified prompts and answers to the
-  # bucket, metadata-only spans to Cloud Trace. If an upload fails, the row stays local and
-  # "manage.py sync_inference_logs" uploads it later.
+  # Local runs feed the same training bucket as the cloud app: an answer is uploaded,
+  # de-identified, when an administrator approves it. If an upload fails, the answer stays local
+  # and "manage.py sync_inference_logs" uploads it later. Metadata-only spans go to Cloud Trace.
   $env:INFERENCE_LOG_BUCKET = "carepath_training_logs"
   $env:INFERENCE_LOG_SOURCE = "local"
   $env:INFERENCE_SELF_CHECK = "true"
   $env:CLOUD_TRACE_ENABLED = "true"
   $env:CLOUD_TRACE_SERVICE_NAME = "carepath-local"
   $env:PORT = "8000"
+
+  & $appPython (Join-Path $appRoot "manage.py") migrate --noinput --verbosity 0
+  if ($LASTEXITCODE -ne 0) { throw "The local database could not be updated." }
+
+  if ($TrainingLogs -gt 0) {
+    Write-Host "MCP is healthy. Generating training logs with the local model."
+    & $appPython (Join-Path $appRoot "manage.py") generate_training_logs --entries $TrainingLogs
+    if ($LASTEXITCODE -ne 0) { throw "The training-log batch stopped early. Run it again to continue." }
+    return
+  }
 
   Write-Host "MCP is healthy. Warming GCP policies, then starting CarePath with Vertex Gemini."
   & $appPython (Join-Path $appRoot "scripts\run_prewarmed_server.py")

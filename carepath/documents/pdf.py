@@ -49,6 +49,16 @@ def render_discharge_pdf(payload: dict) -> bytes:
     story = [
         Paragraph(escape(payload["document"]["title"]), styles["CarePathTitle"]),
         Paragraph("Synthetic training document — requires clinical review", styles["Italic"]),
+        *(
+            []
+            if payload.get("human_review", {}).get("completed", True)
+            else [
+                Paragraph(
+                    "<b>Made automatically. No person has reviewed this document.</b>",
+                    styles["BodyText"],
+                )
+            ]
+        ),
         Spacer(1, 10),
         Table(
             [["Patient ID", escape(payload["patient_id"])], ["Schema", payload["schema_version"]]],
@@ -119,16 +129,21 @@ def render_discharge_pdf(payload: dict) -> bytes:
                 or selected_best_practice.get("recommendation")
                 or resolution.get("custom_response", "")
             )
+            direction = (
+                "Used automatically, to be confirmed"
+                if resolution.get("automatic")
+                else "Human-approved direction"
+            )
             if chosen:
                 story.append(
                     Paragraph(
-                        f"<b>Human-approved direction:</b> {escape(chosen)}",
+                        f"<b>{direction}:</b> {escape(chosen)}",
                         styles["BodyText"],
                     )
                 )
     decision_notes = payload["document"].get("decision_support_notes", [])
     if decision_notes:
-        story.append(Paragraph("Similar-case decision support", styles["CarePathHeading"]))
+        story.append(Paragraph("Decision-support notes", styles["CarePathHeading"]))
         for note in decision_notes:
             story.append(Paragraph(escape(note), styles["BodyText"]))
     citations = payload["document"].get("citations", [])

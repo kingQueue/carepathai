@@ -4,6 +4,7 @@ import pytest
 
 from carepath.models import PolicyDecisionFeedback, WorkflowRun
 from carepath.workflows.governance import (
+    _directive,
     build_evidence_sufficiency,
     detect_policy_conflicts,
     evidence_gap_questions,
@@ -246,3 +247,15 @@ def test_displayed_best_practice_can_be_selected_but_unknown_one_is_rejected():
                 ]
             },
         )
+
+
+def test_policy_that_allows_either_provider_is_not_a_specialist_only_policy():
+    schedule = (
+        "## 4. Required Outpatient Follow-Up Schedule\n"
+        "* **New Insulin Users:** Outpatient visit with Endocrinology or Primary Care Provider "
+        "within **7 calendar days**.\n"
+        "* **Certified Diabetes Care and Education Specialist (CDCES):** Referral ordered at "
+        "discharge for glucometer training, dietary counseling, and sharps disposal instructions "
+        "for the patient and every caregiver at home."
+    )
+    assert _directive(schedule)[1] == "flexible"

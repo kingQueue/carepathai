@@ -26,6 +26,14 @@ class CustomPromptRequest(StrictModel):
 class InferenceFeedbackRequest(StrictModel):
     step_id: UUID
     correct: StrictBool
+    # What was wrong, in the reviewer's words. Steers the second answer.
+    correction: str = Field(default="", max_length=2000)
+
+    @model_validator(mode="after")
+    def correction_needs_a_no(self):
+        if self.correct and self.correction.strip():
+            raise ValueError("Only an incorrect answer can have a correction.")
+        return self
 
 
 class ResumeWorkflowRequest(StrictModel):
@@ -37,6 +45,8 @@ class ResumeWorkflowRequest(StrictModel):
 class ReviewDecision(StrictModel):
     action: Literal["continue"]
     edited_value: str
+    # No person saw this step.
+    automatic: bool = False
 
 
 class ModelUsage(StrictModel):
@@ -76,6 +86,8 @@ class EvidenceResearch(StrictModel):
 
 
 class OperationsAction(StrictModel):
+    # The fixed rule this came from; blank when the model or a person added it.
+    rule_id: str = Field(default="", max_length=100)
     action: str = Field(min_length=5)
     reason: str = Field(min_length=5)
     source_tool: Literal[
@@ -87,18 +99,36 @@ class OperationsAction(StrictModel):
     citations: list[str]
 
 
+class MedicationSafetyFlag(StrictModel):
+    # The deterministic check this came from; blank when the model or a person added it.
+    check_id: str = Field(default="", max_length=64)
+    medications: list[str] = Field(min_length=1)
+    concern: str = Field(min_length=5)
+    recommended_review: str = Field(min_length=5)
+    citations: list[str] = Field(default_factory=list)
+
+
 class OperationsPlan(StrictModel):
     operations_summary: str = Field(min_length=10)
     actions: list[OperationsAction]
+    medication_safety_flags: list[MedicationSafetyFlag] = Field(default_factory=list)
     tool_failures: list[str]
     requires_human_review: Literal[True]
 
 
 class SafetyReview(StrictModel):
-    safe_to_draft: bool
+    # Models answer in this order: findings first and the verdict last, so the verdict follows from
+    # the findings. already_in_plan comes before required_changes for the same reason. It has a
+    # default for reviews saved before it existed, but a model must always answer it.
+    model_config = ConfigDict(
+        json_schema_extra=lambda schema: schema.update(required=list(schema["properties"]))
+    )
+
     concerns: list[str]
     unsupported_claims: list[str]
+    already_in_plan: list[str] = Field(default_factory=list)
     required_changes: list[str]
+    safe_to_draft: bool
     requires_human_review: Literal[True]
 
 

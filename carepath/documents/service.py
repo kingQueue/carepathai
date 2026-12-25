@@ -60,6 +60,7 @@ def save_document(
     questions = {item["question_id"]: item for item in questionnaire.get("questions", [])}
     answered_items: list[dict] = []
     omitted_items: list[dict] = []
+    omitted = "omitted_automatically" if workflow.automatic else "omitted_by_human"
     for response in responses:
         question = questions[response["question_id"]]
         item = {
@@ -68,7 +69,7 @@ def save_document(
             "question": question["question"],
         }
         if response["omit"]:
-            omitted_items.append({**item, "disposition": "omitted_by_human"})
+            omitted_items.append({**item, "disposition": omitted})
         else:
             answered_items.append({**item, "answer": response["answer"].strip()})
 
@@ -83,8 +84,9 @@ def save_document(
             "resolutions": policy_resolutions or [],
         },
         "human_review": {
-            "completed": True,
-            "reviewed_by": actor_id,
+            # An automatic run passed the review steps without a person.
+            "completed": not workflow.automatic,
+            "reviewed_by": "" if workflow.automatic else actor_id,
             "requires_clinical_review": True,
         },
     }

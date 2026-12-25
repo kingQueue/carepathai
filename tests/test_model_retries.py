@@ -7,6 +7,7 @@ import urllib.error
 import urllib.request
 
 import pytest
+from pydantic import ValidationError
 
 from carepath.workflows import model as model_module
 from carepath.workflows.model import (
@@ -15,7 +16,10 @@ from carepath.workflows.model import (
     OllamaRoleClient,
     TransientModelError,
     WorkflowModelError,
+    google_response_json_schema,
+    parse_role_output,
 )
+from carepath.workflows.schemas import SafetyReview
 
 ANSWER = {
     "candidates": [{"content": {"parts": [{"text": "ok"}]}}],
@@ -126,3 +130,23 @@ def test_failed_google_sign_in_is_a_model_error(monkeypatch):
     monkeypatch.setattr(google.auth, "default", default)
     with pytest.raises(WorkflowModelError, match="sign-in"):
         model_module._vertex_access_token()
+
+
+def test_the_safety_verdict_comes_after_the_findings():
+    schema = google_response_json_schema(SafetyReview)
+    fields = list(schema["properties"])
+    assert schema["required"] == fields
+    assert fields.index("already_in_plan") < fields.index("required_changes")
+    assert fields.index("required_changes") < fields.index("safe_to_draft")
+
+
+def test_a_model_cannot_switch_off_human_review():
+    raw = (
+        '{"safe_to_draft": true, "concerns": [], "unsupported_claims": [], '
+        '"required_changes": [], "requires_human_review": false}'
+    )
+    assert parse_role_output(SafetyReview, raw).requires_human_review is True
+    with pytest.raises(ValidationError):
+        parse_role_output(SafetyReview, '{"safe_to_draft": true}')
+    with pytest.raises(ValidationError):
+        parse_role_output(SafetyReview, "not JSON")

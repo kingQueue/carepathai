@@ -13,7 +13,7 @@ from carepath.documents.crypto import decrypt_payload, encrypt_payload, payload_
 from carepath.models import PolicyDecisionFeedback, WorkflowRun
 from carepath.security.prompt_injection import scan_untrusted_document
 
-FOLLOWUP_TERMS = re.compile(r"follow[- ]?up|appointment|referr?al", re.I)
+FOLLOWUP_TERMS = re.compile(r"follow[- ]?up|appointment|referr?al|outpatient visit", re.I)
 PRIMARY_TERMS = re.compile(r"primary care|\bpcp\b|pediatrician", re.I)
 SPECIALIST_TERMS = re.compile(
     r"specialist|cardiolog|nephrolog|endocrinolog|pulmonolog|neurolog|"
@@ -127,7 +127,9 @@ def _directive(content: str) -> tuple[str, str, tuple[int, int] | None] | None:
     line = max(
         followup_candidates,
         key=lambda item: (
-            bool(PRIMARY_TERMS.search(item)) or bool(SPECIALIST_TERMS.search(item)),
+            # A line that allows either provider describes the policy better than one that
+            # only mentions a specialist.
+            bool(PRIMARY_TERMS.search(item)) + bool(SPECIALIST_TERMS.search(item)),
             bool(DAY_WINDOW.search(item)),
             len(item),
         ),

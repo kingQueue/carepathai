@@ -151,7 +151,7 @@ class FakeRoleClient:
                 "safe_to_draft": True,
                 "concerns": ["This remains synthetic decision support."],
                 "unsupported_claims": [],
-                "required_changes": ["Preserve the human-review requirement."],
+                "required_changes": [],
                 "requires_human_review": True,
             },
             "clarification_coordinator": {
@@ -417,6 +417,9 @@ def test_full_workflow_pauses_after_every_reviewable_artifact(patient, workflow_
     )
     assert '"appointment_availability"' in operations_prompt
     assert '"scheduled_start"' in operations_prompt
+    # Open slots are counted, not listed, so a model cannot choose one for the patient.
+    assert '"open_slots"' in operations_prompt
+    assert '"starts_at"' not in operations_prompt
     safety_prompt = next(
         call["user_prompt"] for call in model_client.calls if call["role"] == "safety_reviewer"
     )
@@ -775,3 +778,73 @@ def test_final_grounding_validator_rejects_missing_claims_for_known_tool_data():
     }
     errors = final_grounding_errors(bad_plan, confirmed)
     assert len(errors) == 4
+
+
+class CorrectingRoleClient(FakeRoleClient):
+    """The safety review rejects every plan, so only the revision limit can end the loop."""
+
+    def generate(self, *, role, output_model, **kwargs):
+        result = super().generate(role=role, output_model=output_model, **kwargs)
+        if role == "safety_reviewer":
+            result.output.update(
+                safe_to_draft=False, required_changes=["Add the pulmonology follow-up."]
+            )
+        if role == "care_operations":
+            result.output["operations_summary"] += f" Version {len(self.calls)}."
+        return result
+
+
+def _run_to_safety_review(patient, client, thread):
+    graph = build_workflow(InMemorySaver(), client, FakeMCPClient())
+    config = {"configurable": {"thread_id": thread}}
+    result = graph.invoke(
+        initial_workflow_state(
+            workflow_id=thread,
+            actor_id="test-clinician",
+            patient_id=patient.id,
+            request="Create a grounded discharge plan with follow-up checks.",
+        ),
+        config=config,
+    )
+    while interrupt_payload(result)["checkpoint"] != "safety_review":
+        result = resume(graph, config, result)
+    return graph, config, result
+
+
+def test_safety_corrections_revise_the_plan_once(patient):
+    client = CorrectingRoleClient()
+    graph, config, result = _run_to_safety_review(patient, client, "revision")
+    mcp_calls = len(graph.get_state(config).values["mcp_call_history"])
+
+    result = resume(graph, config, result)
+    payload = interrupt_payload(result)
+    assert payload["checkpoint"] == "operations_plan"
+    assert "revised" in payload["question"]
+    revision = client.calls[-1]
+    assert revision["role"] == "care_operations"
+    assert "Add the pulmonology follow-up." in revision["user_prompt"]
+    assert '"current_operations_plan"' in revision["user_prompt"]
+    # The revision reuses the tool results; it does not call the server again.
+    assert len(graph.get_state(config).values["mcp_call_history"]) == mcp_calls
+
+    result = resume(graph, config, result)
+    assert interrupt_payload(result)["checkpoint"] == "safety_review"
+    # The second review starts fresh: shown the first one, models repeated it word for word.
+    assert "Add the pulmonology follow-up." not in client.calls[-1]["user_prompt"]
+    assert '"age_group": "adult' in client.calls[-1]["user_prompt"]
+
+    # Still unsafe, but the plan was already revised once: a person answers what is left.
+    result = resume(graph, config, result)
+    assert interrupt_payload(result)["checkpoint"] == "discharge_questions"
+    roles = [call["role"] for call in client.calls]
+    assert roles.count("care_operations") == roles.count("safety_reviewer") == 2
+
+
+def test_reviewer_can_drop_the_corrections_before_they_are_applied(patient):
+    client = CorrectingRoleClient()
+    graph, config, result = _run_to_safety_review(patient, client, "dropped-corrections")
+    review = json.loads(interrupt_payload(result)["editable_value"])
+    result = resume(
+        graph, config, result, edited_value=json.dumps({**review, "required_changes": []})
+    )
+    assert interrupt_payload(result)["checkpoint"] == "discharge_questions"

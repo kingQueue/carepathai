@@ -300,7 +300,6 @@ locals {
     CLOUD_TRACE_SERVICE_NAME               = "carepath-demo"
     SPAN_LOG_EXPORT                        = "true"
     INFERENCE_LOG_BUCKET                   = google_storage_bucket.inference_logs.name
-    INFERENCE_LOG_SAMPLE_RATE              = tostring(var.inference_log_sample_rate)
     INFERENCE_LOG_SOURCE                   = "cloud"
     INFERENCE_SELF_CHECK                   = tostring(var.inference_self_check)
   }

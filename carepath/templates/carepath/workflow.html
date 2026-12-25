@@ -11,12 +11,12 @@
 <body data-auth-mode="{{ auth_mode }}">
 <header class="app-header">
   <a class="brand" href="/" aria-label="CarePath AI home"><span class="brand-mark" aria-hidden="true">C</span><span>CarePath AI</span></a>
-  <div class="header-status"><span class="status-chip">Synthetic data</span><span class="status-chip">Human reviewed</span></div>
+  <div class="header-status"><span class="status-chip">Synthetic data</span><span class="status-chip">Clinical review required</span></div>
 </header>
 <main class="page-shell">
   <section id="start-card" class="panel start-panel">
     <div class="eyebrow">Discharge workflow</div><h1 id="start-title">Create a grounded care plan</h1>
-    <p class="lede">Review every artifact before it continues. No clinical action is executed automatically.</p>
+    <p class="lede">Review every artifact before it continues, or run every step automatically. No clinical action is executed automatically.</p>
     <div class="notice" role="note"><strong>Synthetic data only.</strong> This portfolio application is not for clinical care.</div>
     {% if auth_mode == "iap" %}
     <p class="field-help">Signed in with your Google account through Identity-Aware Proxy.</p>
@@ -30,6 +30,8 @@
       <input id="patient-id" value="{{ demo_patient_id }}" maxlength="64" autocomplete="off" spellcheck="false">
       <label for="request">Request</label>
       <textarea id="request" maxlength="2000">Create a grounded discharge-plan draft using local policies, check medication allergies, and identify missing follow-up appointments.</textarea>
+      <label class="omit-row"><input id="automatic" type="checkbox"> Run every step automatically</label>
+      <p class="field-help">No review steps. Open questions stay unanswered, and the document says that nobody reviewed it.</p>
     </div>
     <button id="start-button" class="primary-button" type="button">Start workflow</button>
     <p id="start-error" class="error" role="alert"></p>
@@ -56,11 +58,36 @@
     </div>
     <div class="usage-track" aria-hidden="true"><div id="context-bar"></div></div>
     <div id="context-label" class="muted token-caption"></div>
-    <div id="standard-review"><label for="review-value">Review and edit before continuing</label><textarea id="review-value"></textarea></div>
+    <div id="standard-review">
+      <label id="review-label" for="review-value">Review and edit before continuing</label>
+      <div id="review-form" class="answer-form" role="group" aria-labelledby="review-label" hidden></div>
+      <textarea id="review-value"></textarea>
+      <button id="review-mode" class="link-button" type="button" hidden>Edit as JSON</button>
+    </div>
     <div id="policy-conflicts" class="policy-conflicts" hidden aria-live="polite"></div>
     <div id="questionnaire" class="questionnaire" hidden aria-live="polite"></div>
     <button id="continue-button" class="primary-button" type="button">Continue workflow</button>
+    <button id="automatic-button" class="link-button" type="button">Finish automatically without review</button>
     <p id="workflow-error" class="error" role="alert"></p>
+  </section>
+  <section id="complete-card" class="panel" hidden>
+    <div class="eyebrow">Completed</div><h2>Discharge document ready for clinical review</h2>
+    <p id="automatic-note" class="notice" hidden>This run was automatic. No person reviewed the plan, the evidence or the open questions. Read the log before you use the document.</p>
+    <p class="muted">The encrypted artifact remains review-required and is decrypted only for an authorized download.</p>
+    <div class="metric-grid">
+      <div class="metric"><small>Omitted items</small><strong id="omitted-count">0</strong></div>
+      <div class="metric"><small>Protected storage</small><strong id="document-storage">Pending</strong></div>
+    </div>
+    <button id="download-button" class="primary-button" type="button">Download discharge PDF</button>
+    <p id="download-error" class="error" role="alert"></p>
+  </section>
+  <section id="activity-card" class="panel" hidden>
+    <div class="eyebrow">Workflow log</div><h2 id="activity-title">What happened</h2>
+    <p id="activity-status" class="muted" role="status"></p>
+    <ol id="activity-list" class="activity-list"></ol>
+    <button id="activity-download" class="link-button" type="button">Download the log</button>
+    <p id="activity-error" class="error" role="alert"></p>
+    <button id="activity-retry" class="primary-button" type="button" hidden>Continue the run</button>
   </section>
   <section id="evidence-card" class="panel" hidden>
     <div class="eyebrow">Deterministic gate</div><h2>Evidence sufficiency</h2>
@@ -79,19 +106,9 @@
     <p class="muted">Server-confirmed traces, latency, and reconnect behavior.</p><div id="mcp-history"></div>
     <details><summary>Discovered typed tool schemas</summary><pre id="mcp-discovery"></pre></details>
   </section>
-  <section id="complete-card" class="panel" hidden>
-    <div class="eyebrow">Completed</div><h2>Discharge document ready for clinical review</h2>
-    <p class="muted">The encrypted artifact remains review-required and is decrypted only for an authorized download.</p>
-    <div class="metric-grid">
-      <div class="metric"><small>Omitted items</small><strong id="omitted-count">0</strong></div>
-      <div class="metric"><small>Protected storage</small><strong id="document-storage">Pending</strong></div>
-    </div>
-    <button id="download-button" class="primary-button" type="button">Download discharge PDF</button>
-    <p id="download-error" class="error" role="alert"></p>
-  </section>
   <section id="feedback-card" class="panel" hidden>
     <div class="eyebrow">Model feedback</div><h2>Was each model answer correct?</h2>
-    <p class="muted">Answer yes or no for each step. After a no, the model works out what was wrong and tries again. Your answers are stored to improve the model; the finished document does not change.</p>
+    <p class="muted">Read each answer and mark it yes or no. After a no, you can say what was wrong and the model answers again. <span id="feedback-training"></span> The finished document does not change.</p>
     <div id="feedback-steps" class="questionnaire" aria-live="polite"></div>
     <p id="feedback-error" class="error" role="alert"></p>
   </section>
@@ -106,5 +123,6 @@
   </section>
 </main>
 <div id="loading" class="loading-layer" role="status" aria-live="polite"><div class="loading-panel"><div class="spinner" aria-hidden="true"></div><h2 id="loading-role">Working…</h2><p class="muted">This step may take a moment. Do not submit twice.</p></div></div>
+<script src="{% static 'carepath/answers.js' %}" defer></script>
 <script src="{% static 'carepath/workflow.js' %}" defer></script>
 </body></html>
