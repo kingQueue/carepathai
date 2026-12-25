@@ -3,14 +3,15 @@
 This is the non-AI foundation for the CarePath healthcare operations copilot. It uses only
 synthetic patients and creates deterministic discharge-plan shells that require human approval.
 
-## Project site and CI
+## Website and CI
 
-`site/` is a static GitHub Pages site: a Google Cloud architecture map with a plain-language
-summary (`index.html`) and an integration contract for agents (`agents.html`, indexed by
-`llms.txt`). `.github/workflows/pages.yml` publishes it when `site/` changes on `main`; set
-**Settings > Pages > Source** to **GitHub Actions** once. `.github/workflows/ci.yml` runs ruff,
-`manage.py check`, pytest, and `terraform validate` for the cheap stack on every pull request and
-every push to `main` or `release`. CI needs no Google Cloud credentials.
+The project website is in its own repository,
+[carepath_website](https://github.com/kingQueue/carepath_website), and is published at
+https://kingqueue.github.io/carepath_website/.
+
+`.github/workflows/ci.yml` runs ruff, `manage.py check`, pytest, and `terraform validate` for the
+cheap stack on every pull request and every push to `main` or `release`. CI needs no Google Cloud
+credentials.
 
 ## Releasing
 
