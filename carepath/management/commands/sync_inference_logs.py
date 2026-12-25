@@ -1,28 +1,30 @@
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
+from django.db.models import Q
 
 from carepath.models import InferenceLog
-from carepath.observability.inference_log import is_sampled, upload
+from carepath.observability.inference_log import sync_cloud_copy
 
 
 class Command(BaseCommand):
-    help = "Upload inference logs that never reached INFERENCE_LOG_BUCKET (for example, offline)."
+    help = "Repeat bucket changes that failed: approved answers missing, or rejected ones left."
 
     def handle(self, *args, **options):
         if not settings.INFERENCE_LOG_BUCKET:
             raise CommandError("Set INFERENCE_LOG_BUCKET first.")
-        pending = [
-            log
-            for log in InferenceLog.objects.filter(payload_uri="").select_related("workflow")
-            if log.human_correct is not None or is_sampled(log.workflow_id)
-        ]
-        uploaded = 0
+        pending = InferenceLog.objects.filter(
+            Q(human_correct=True, reviewed_by_admin=True, payload_uri="")
+            | (Q(human_correct=False) & ~Q(payload_uri=""))
+        ).select_related("workflow")
+        uploaded = removed = 0
         for log in pending:
-            if not upload(log):
+            had_copy = bool(log.payload_uri)
+            if not sync_cloud_copy(log):
                 # The bucket or credentials are the problem, so the rest would fail too.
                 raise CommandError(
-                    f"Uploaded {uploaded} of {len(pending)}, then an upload failed. "
+                    f"Uploaded {uploaded} and removed {removed}, then a change failed. "
                     "Check that the bucket exists and your Google credentials are valid."
                 )
-            uploaded += 1
-        self.stdout.write(f"Uploaded {uploaded} inference logs.")
+            uploaded += bool(log.payload_uri) and not had_copy
+            removed += had_copy and not log.payload_uri
+        self.stdout.write(f"Uploaded {uploaded} approved answers, removed {removed} rejected ones.")

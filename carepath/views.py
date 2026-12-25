@@ -50,8 +50,10 @@ from carepath.serializers import (
     SearchRequestSerializer,
 )
 from carepath.services import create_placeholder_plan
+from carepath.workflows.activity import serialize_activity
 from carepath.workflows.feedback import (
     CustomPromptLimitError,
+    FeedbackLockedError,
     FeedbackNotReadyError,
     list_steps,
     run_custom_prompt,
@@ -69,6 +71,7 @@ from carepath.workflows.service import (
     WorkflowBusyError,
     create_workflow,
     resume_workflow,
+    run_automatically,
     serialize_workflow,
 )
 from packages.retrieval.service import get_retrieval_engine
@@ -464,44 +467,8 @@ def workflow_resume(request, workflow_id):
             },
             status=status.HTTP_400_BAD_REQUEST,
         )
-    except WorkflowBusyError as exc:
-        return Response(
-            {"error": {"status": 409, "code": "workflow_busy", "detail": str(exc)}},
-            status=status.HTTP_409_CONFLICT,
-        )
-    except ValueError as exc:
-        return Response(
-            {
-                "error": {
-                    "status": 422,
-                    "code": "invalid_checkpoint_edit",
-                    "detail": str(exc),
-                }
-            },
-            status=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        )
-    except WorkflowModelError as exc:
-        return Response(
-            {
-                "error": {
-                    "status": 502,
-                    "code": "local_model_error",
-                    "detail": str(exc),
-                }
-            },
-            status=status.HTTP_502_BAD_GATEWAY,
-        )
-    except CostLimitExceeded as exc:
-        return Response(
-            {
-                "error": {
-                    "status": 429,
-                    "code": "workflow_cost_budget_exceeded",
-                    "detail": str(exc),
-                }
-            },
-            status=status.HTTP_429_TOO_MANY_REQUESTS,
-        )
+    except STEP_ERRORS as exc:
+        return _step_error(exc)
     return Response(serialize_workflow(run, viewer_roles=principal.roles))
 
 
@@ -509,6 +476,82 @@ def _error(http_status: int, code: str, detail) -> Response:
     return Response(
         {"error": {"status": http_status, "code": code, "detail": detail}}, status=http_status
     )
+
+
+STEP_ERRORS = (WorkflowBusyError, ValueError, WorkflowModelError, CostLimitExceeded)
+
+
+def _step_error(exc: Exception) -> Response:
+    if isinstance(exc, WorkflowBusyError):
+        return _error(409, "workflow_busy", str(exc))
+    if isinstance(exc, WorkflowModelError):
+        return _error(502, "local_model_error", str(exc))
+    if isinstance(exc, CostLimitExceeded):
+        return _error(429, "workflow_cost_budget_exceeded", str(exc))
+    return _error(422, "invalid_checkpoint_edit", str(exc))
+
+
+def _own_workflow(request, workflow_id) -> tuple:
+    """(principal, run, None) for the owner or an administrator, else (None, None, response)."""
+    try:
+        principal = authenticate_request(request)
+    except AuthenticationError as exc:
+        return None, None, _authentication_failure(exc)
+    run = get_object_or_404(WorkflowRun, pk=workflow_id)
+    try:
+        require_patient_access(principal, run.patient_id)
+        if principal.actor_id != run.actor_id and "administrator" not in principal.roles:
+            raise AuthorizationError("Only the workflow owner or an administrator may use it.")
+    except AuthorizationError as exc:
+        record_audit(
+            event_type="workflow.authorization",
+            actor_id=principal.actor_id,
+            roles=principal.roles,
+            patient_id=run.patient_id,
+            outcome="denied",
+            reason=str(exc),
+            trace_id=str(run.id),
+        )
+        # Do not confirm whether an inaccessible workflow ID exists.
+        return None, None, Response({"error": {"status": 404, "code": "not_found"}}, status=404)
+    return principal, run, None
+
+
+# Below the 360 s limit of Cloud Run and gunicorn, with room for the stage that is running.
+AUTOMATIC_REQUEST_SECONDS = 150
+
+
+@api_view(["POST"])
+def workflow_automatic(request, workflow_id):
+    """Run every remaining stage without review steps. A run that needs longer than one request
+    comes back as "waiting"; the caller posts again and it goes on from there."""
+    principal, run, failure = _own_workflow(request, workflow_id)
+    if failure:
+        return failure
+    if run.status == WorkflowRun.Status.RUNNING:
+        return _error(409, "workflow_busy", "This workflow is already processing a step.")
+    if run.status == WorkflowRun.Status.WAITING:
+        record_audit(
+            event_type="workflow.automatic_run",
+            actor_id=principal.actor_id,
+            roles=principal.roles,
+            patient_id=run.patient_id,
+            trace_id=str(run.id),
+            reason="Review steps are passed without a person; the document says so.",
+            metadata={"from_checkpoint": run.checkpoint_json.get("checkpoint", "")},
+        )
+        try:
+            run = run_automatically(run, max_seconds=AUTOMATIC_REQUEST_SECONDS)
+        except STEP_ERRORS as exc:
+            return _step_error(exc)
+    return Response(serialize_workflow(run, viewer_roles=principal.roles))
+
+
+@api_view(["GET"])
+def workflow_activity(request, workflow_id):
+    """The plain-language log of every stage, also while the workflow is running."""
+    _, run, failure = _own_workflow(request, workflow_id)
+    return failure or Response(serialize_activity(run))
 
 
 @api_view(["GET", "POST"])
@@ -526,7 +569,13 @@ def workflow_feedback(request, workflow_id):
     except AuthorizationError:
         return Response({"error": {"status": 404, "code": "not_found"}}, status=404)
     if request.method == "GET":
-        return Response({"workflow_id": str(run.id), "steps": list_steps(run)})
+        return Response(
+            {
+                "workflow_id": str(run.id),
+                "approves_training": "administrator" in principal.roles,
+                "steps": list_steps(run),
+            }
+        )
     try:
         payload = InferenceFeedbackRequest.model_validate(request.data)
         step, retried, retry_failed = submit_feedback(
@@ -534,6 +583,8 @@ def workflow_feedback(request, workflow_id):
             step_id=payload.step_id,
             correct=payload.correct,
             actor_id=principal.actor_id,
+            is_admin="administrator" in principal.roles,
+            correction=payload.correction,
         )
     except PydanticValidationError as exc:
         # include_input=False: never echo what the client sent.
@@ -543,13 +594,20 @@ def workflow_feedback(request, workflow_id):
         return _error(404, "step_not_found", "This workflow has no such inference step.")
     except FeedbackNotReadyError as exc:
         return _error(409, "workflow_not_finished", str(exc))
+    except FeedbackLockedError as exc:
+        return _error(409, "reviewed_by_administrator", str(exc))
     record_audit(
         event_type="workflow.inference_feedback",
         actor_id=principal.actor_id,
         roles=principal.roles,
         patient_id=run.patient_id,
         trace_id=str(run.id),
-        metadata={"step_id": str(step.id), "role": step.role, "correct": payload.correct},
+        metadata={
+            "step_id": str(step.id),
+            "role": step.role,
+            "correct": payload.correct,
+            "has_correction": bool(payload.correction.strip()),
+        },
     )
     return Response(
         {

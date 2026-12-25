@@ -23,7 +23,10 @@ def deduplicate_evidence(matches: list[dict], *, limit: int) -> list[dict]:
 
 
 def compact_tool_results(results: dict) -> dict:
-    """Remove transport telemetry and truncate verbose strings before prompting."""
+    """Remove transport telemetry and truncate verbose strings before prompting.
+
+    Lists are never shortened: a dropped condition or medication would be invisible to the model.
+    """
 
     def compact(value):
         if isinstance(value, dict):
@@ -33,7 +36,7 @@ def compact_tool_results(results: dict) -> dict:
                 if key not in {"telemetry", "raw", "request_id", "attempts"}
             }
         if isinstance(value, list):
-            return [compact(item) for item in value[:10]]
+            return [compact(item) for item in value]
         if isinstance(value, str) and len(value) > 1200:
             return value[:1200] + "…"
         return value

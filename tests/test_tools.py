@@ -130,6 +130,33 @@ class TestToolSuccess:
             for followup in result.data["followups"]
         )
 
+    @pytest.mark.parametrize(
+        ("conditions", "needs_visit"),
+        [
+            (["Prediabetes (finding)"], False),
+            (["Pre-diabetes"], False),
+            (["Prediabetes (finding)", "Diabetes mellitus type 2 (disorder)"], True),
+            (["Disorder of kidney due to diabetes mellitus (disorder)"], True),
+        ],
+    )
+    def test_prediabetes_is_not_diabetes(self, patient, clinician_context, conditions, needs_visit):
+        patient.conditions = [{"display": name} for name in conditions]
+        patient.save()
+        result = list_required_followups({"patient_id": patient.id}, clinician_context)
+        specialties = {item["specialty"] for item in result.data["followups"]}
+        assert ("Endocrinology" in specialties) is needs_visit
+
+    def test_copd_and_emphysema_need_one_pulmonology_visit(self, patient, clinician_context):
+        for conditions in (
+            ["Pulmonary emphysema (disorder)"],
+            ["Chronic obstructive lung disease", "Pulmonary emphysema (disorder)"],
+        ):
+            patient.conditions = [{"display": name} for name in conditions]
+            patient.save()
+            result = list_required_followups({"patient_id": patient.id}, clinician_context)
+            specialties = [item["specialty"] for item in result.data["followups"]]
+            assert specialties.count("Pulmonology") == 1
+
     def test_scheduled_followup_includes_appointment_details(self, patient, clinician_context):
         starts_at = timezone.make_aware(datetime(2030, 1, 7, 10, 30))
         scheduled = Appointment.objects.create(

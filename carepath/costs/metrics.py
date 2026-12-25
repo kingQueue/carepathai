@@ -63,7 +63,10 @@ def cost_summary() -> dict:
         "optimizations": [
             {"name": "Summarized patient context", "status": "active"},
             {
-                "name": f"Retrieved chunks capped at {settings.COST_MAX_RETRIEVED_CHUNKS}",
+                "name": (
+                    f"Retrieved chunks capped at {settings.COST_MAX_RETRIEVED_CHUNKS}, plus "
+                    f"{settings.COST_MAX_PATIENT_POLICY_CHUNKS} the patient record calls for"
+                ),
                 "status": "active",
             },
             {"name": "Evidence deduplicated by citation and content hash", "status": "active"},

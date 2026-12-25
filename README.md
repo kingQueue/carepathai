@@ -57,6 +57,8 @@ The public release surface is intentionally small:
 - `POST /api/v1/workflows` — start an authorized workflow
 - `GET /api/v1/workflows/{workflow_id}` — load an owned workflow
 - `POST /api/v1/workflows/{workflow_id}/resume` — approve or edit one checkpoint
+- `POST /api/v1/workflows/{workflow_id}/automatic` — run the remaining stages without review steps
+- `GET /api/v1/workflows/{workflow_id}/activity` — the plain-language log of every stage
 
 Admin, raw patient records, FHIR ingestion, direct retrieval/generation, MCP discovery,
 observability, cost, deployment, ingestion, and plan-management routes are not exposed by the
@@ -115,7 +117,7 @@ Stopping the script also stops the child MCP process. If Django is started by it
 will report `mcp_unavailable` at the care-operations step because patient tools intentionally live in
 the separate service.
 
-This run also sends inference logs and traces to Google Cloud, the same way the deployed app does
+Answers approved by the administrator in this run go to the same training bucket as the deployed app's
 (see [Inference logs, feedback and model training](#inference-logs-feedback-and-model-training)).
 Plain `manage.py runserver` keeps them on this computer unless you set `INFERENCE_LOG_BUCKET`.
 
@@ -139,6 +141,7 @@ Google, and `iap_principals` in Terraform gives each account its `roles` and `pa
 | Start a workflow (`POST /workflows`) | In scope | In scope | Any patient |
 | View, continue or download a workflow | Own only | Own only | Any |
 | Mark model answers yes or no (`/workflows/{id}/feedback`) | Own only | Own only | Any |
+| **Approve an answer as training data** (a yes on that same endpoint) | No | No | **Yes** |
 | **Custom prompt outside the schemas** (`POST /workflows/{id}/prompts`) | No | No | **Yes** |
 | Medication and allergy check tool | Yes | No | Yes |
 | Settle a policy conflict for the current case | Yes | Yes | Yes |
@@ -312,6 +315,11 @@ The workflow uses the same local `gemma4:31b` model for five isolated logical ro
 4. Safety reviewer
 5. Final coordinator
 
+When the approved safety review marks the plan unsafe and lists required changes, the
+care-operations planner applies them once. The revised plan is reviewed again by you and by the
+safety reviewer; whatever is still open then becomes a question for the clinician. Edit the safety
+review to change or remove a correction before it is applied.
+
 Each role has a separate system prompt and strict Pydantic output schema. LangGraph pauses for an
 editable human checkpoint after the patient ID, request, coordinator plan, evidence research,
 operations plan, safety review, and final draft. The browser shows the role, model, prompt tokens,
@@ -323,7 +331,27 @@ Workflow API:
 POST /api/v1/workflows
 GET  /api/v1/workflows/{workflow_id}
 POST /api/v1/workflows/{workflow_id}/resume
+POST /api/v1/workflows/{workflow_id}/automatic
+GET  /api/v1/workflows/{workflow_id}/activity
 ```
+
+**Automatic runs.** Tick **Run every step automatically** on the start page, or press **Finish
+automatically without review** at any step. The server then passes each checkpoint by itself:
+
+- Open questions stay unanswered. Nothing is made up to fill them.
+- When two policies conflict, it uses the listed one with the shortest follow-up window. That choice
+  is never stored as a precedent for another case.
+- Creating a best practice always needs a person, so a run stops there.
+- The document and PDF say that no person reviewed it, and list what the safety review did not
+  approve. It is still a draft that a clinician must review.
+
+One request works for about 150 seconds and then returns `waiting`; the page posts again until the
+run is finished. Closing the page can leave a run waiting; open it again to continue.
+
+**Workflow log.** Every run, automatic or not, has a log that says in plain sentences what each
+stage did, how long it took, and who or what approved it. Read it on the page or download it as
+text. The server log gets one line per stage without the details, which can name a condition or
+medication. It is stored in `WorkflowActivity`.
 
 Local LangGraph checkpoints are persisted in `workflow_checkpoints.sqlite`; the browser-facing
 projection is stored in the Django `WorkflowRun` model. Run one real local coordinator step with:
@@ -545,61 +573,85 @@ local span table and optional LangSmith mirror work as before.
 
 ### Inference logs, feedback and model training
 
-Each model call becomes one record that people can review and the model can learn from.
+People review the model's answers, correct them, and the approved ones become its training data.
 
 ```text
 model call ─> self-check ─> (wrong? answer once more) ─> human checkpoint ─> … ─> document
     │                                                                               │
-    ├─> Cloud Trace: metadata-only span, gen_ai.* attributes          yes / no for every step
-    ├─> Cloud Logging: one small entry linking the span to its payload              │
-    └─> Cloud Storage: full de-identified prompt and answer  <── label ─────────────┘
-                              │                          (no: the model finds the problem, retries)
+    ├─> App database: every prompt and answer, encrypted              yes / no for every step
+    └─> Cloud Trace: metadata only, no text                                         │
+                                                     no: say what was wrong ─> model answers again
+                                                                                    │
+                    Cloud Storage: de-identified training data  <── administrator says yes
+                              │
                               └─> train_from_logs ─> tuned model ─> release gate ─> use it
 ```
 
-**Where things are stored**
+**What reaches the bucket.** Only answers the training run would use: marked **yes** by an
+administrator, either as first written or after a correction. Unreviewed answers, answers marked no,
+other people's approvals, custom prompts and the release gate's own cases never leave the app. If an
+administrator changes a yes to a no, the copy is deleted.
 
 | Place | Content |
 |---|---|
-| App database, `InferenceLog` | Prompt, answer and self-check notes, AES-256-GCM encrypted. Always on. |
-| `gs://carepath_training_logs/records/` | One JSON line per inference: prompt, answer, self-check, yes/no. For BigQuery and training. |
+| App database, `InferenceLog` | Every prompt, answer and self-check note, AES-256-GCM encrypted. |
+| `gs://carepath_training_logs/records/` | One JSON line per approved answer. For BigQuery and training. |
 | `gs://carepath_training_logs/messages/` | The same text in the OpenTelemetry GenAI message format that Cloud Trace opens. |
 | Cloud Trace | Model, role, tokens, workflow ID and `gen_ai.*_ref` links. No prompt or answer text. |
-| Cloud Logging, `carepath-inference` | The reference entries, searchable with SQL in Log Analytics. |
+| Cloud Logging, `carepath-inference` | One reference entry per approved answer, searchable with SQL in Log Analytics. |
 
 Patient IDs, names, birth dates, email addresses and phone numbers are replaced with placeholders
-before upload. A name typed into the request can only be recognised once the patient summary has
-been read, so the first two steps are cleaned again when somebody labels them; unlabelled steps are
-not. This is one more reason to use synthetic data only. Objects expire after 90 days
-(`inference_log_retention_days`). A failed upload never stops a workflow.
+before upload. Upload happens after the workflow has finished, when the patient's name is known, so
+every step is cleaned with it. Use synthetic data only all the same. Objects expire after 90 days
+(`inference_log_retention_days`), so tune before then or keep the files `train_from_logs` writes.
 
-**Settings.** `INFERENCE_LOG_BUCKET` (blank = local only), `INFERENCE_LOG_SAMPLE_RATE` (share of whole
-workflows uploaded; labelled answers always are) and `INFERENCE_SELF_CHECK`. The cheap Terraform stack
-and `scripts/start-local-cloud.ps1` turn all of it on. Terraform adopts
-the existing `carepath_training_logs` bucket on the first apply (see the `import` block in
-`inference_logs.tf`). After an offline run, upload the rest with
-`python manage.py sync_inference_logs`.
+**Local runs count too.** `scripts/start-local-cloud.ps1` uses the same Gemini model and the same
+bucket, so answers approved on your PC and in the cloud train the same model; `source` says which is
+which. Load the workflow with the administrator token to approve answers. Plain
+`manage.py runserver` keeps everything on this computer unless you set `INFERENCE_LOG_BUCKET`. If an
+upload failed, for example offline, run `python manage.py sync_inference_logs`.
+
+**Settings.** `INFERENCE_LOG_BUCKET` (blank = local only) and `INFERENCE_SELF_CHECK`. The cheap
+Terraform stack and `scripts/start-local-cloud.ps1` turn both on. Terraform adopts the existing
+`carepath_training_logs` bucket on the first apply (see the `import` block in `inference_logs.tf`).
 
 **Self-check.** The model judges each of its answers and answers once more when it finds a concrete
 problem. These calls have their own ceilings (`COST_SELF_CHECK_MAX_*`), so they cannot use up the
 workflow's budget; when a ceiling is reached or the check fails, the first answer stands. Schema and
-citation checks still run in code, and a person still reviews every step.
+citation checks still run in code. The safety review is not self-checked, because it is already an
+independent check of the plan: in 60 measured reviews the extra check rejected 16 plans that the
+reviewer had approved, mostly over wording, and approved 5 that it had rejected.
 
-**Yes/no feedback.** When a workflow ends, the page lists every step's answer and asks whether it was
-correct. After a no, the model works out what was wrong and answers again, at most twice per step.
-Second answers are only used as training data: the finished document never changes.
+**Feedback and corrections.** When a workflow ends, the page lists every step's answer as readable text
+and asks whether it was correct. After a no, the reviewer can write what was wrong; the model answers
+again from that note, or works out the problem itself when it is left blank, at most twice per step.
+The workflow owner can review too, but cannot change an administrator's review. Corrected answers are
+only used as training data: the finished document never changes.
 
 **View the logs in Google Cloud**
 
-- **Trace Explorer**: open a `model call` span to see its tokens, and its prompt and answer.
-- **Monitoring > Dashboards > CarePath operations**: feedback over time and recent inferences.
-- **BigQuery**: sample answers, or see which role needs work:
+- **Trace Explorer**: open a `model call` span to see its tokens, or a `human feedback` span to see the
+  prompt and answer that were approved.
+- **Monitoring > Dashboards > CarePath operations**: yes and no over time, and recently approved answers.
+- **BigQuery**: see how much training data each role has, and how much came from corrections:
 
   ```sql
-  SELECT role, COUNTIF(human_correct) AS yes, COUNTIF(NOT human_correct) AS no,
-         COUNTIF(self_check_correct AND NOT human_correct) AS model_missed_it
-  FROM carepath_eval.inference_logs GROUP BY role ORDER BY no DESC;
+  SELECT role, COUNT(*) AS examples, COUNTIF(kind = 'feedback_retry') AS corrected
+  FROM carepath_eval.inference_logs WHERE human_correct GROUP BY role ORDER BY examples;
   ```
+
+**Generate entries to review**
+
+```powershell
+.\scripts\start-local-cloud.ps1 -TrainingLogs 100
+```
+
+Runs different synthetic patients through the whole workflow with the local Ollama model
+(`OLLAMA_MODEL`) until 100 first answers are in `InferenceLog`. Stop it at any time; the same command
+continues. No Gemini model is called. Checkpoints are accepted as shown and open questions are
+omitted, so expect mistakes: every answer stays unreviewed, and out of the bucket, until an
+administrator approves or corrects it. The release gate's patients and requests are left out.
+`python manage.py generate_training_logs --dry-run` lists the next runs.
 
 **Training run**
 
@@ -608,7 +660,7 @@ python manage.py train_from_logs                    # dry run: builds the files,
 python manage.py train_from_logs --submit           # starts a Gemini tuning job on Vertex AI
 ```
 
-- Learns only from answers a person marked **yes**. The model's self-check is never used as a label.
+- Learns only from answers an administrator marked **yes**. The model's self-check is never used as a label.
 - Leaves out custom prompts, duplicates and the release gate's own cases, so the gate stays fair.
 - Splits training and validation by workflow.
 - `--submit` refuses fewer than 100 examples (Google recommends 100 to 500) or an estimated cost above
@@ -657,6 +709,32 @@ Run the final-stage tests locally without Docker or cloud deployment:
 .\.venv\Scripts\python.exe manage.py migrate
 .\.venv\Scripts\pytest.exe tests\test_discharge_documents.py tests\test_workflow.py -q
 ```
+
+### Medication safety checks and patient-specific policies
+
+Fixed rules in `carepath/workflows/medication_safety.py` check the active medications for common
+high-risk combinations: more than one opioid, an opioid that calls for a naloxone review, an opioid
+with alcohol use, an NSAID with a blood thinner or reduced kidney function, metformin with a low
+eGFR, and duplicate therapy. Every finding is added to the care plan and the final document even if
+the model leaves it out. The rules are not a full interaction check: no finding does not mean the
+list is safe, and a pharmacist or clinician must verify each result.
+
+`carepath/workflows/standard_actions.py` writes the actions that follow from the record and policy
+without judgement: each missing visit with its time window, medication findings, opioid, insulin,
+kidney and fall rules, allergies, the pharmacy call at 8 active medications, recorded circumstances
+(partner abuse, homelessness, an overdose), and what the request asks for by name. Each has a
+`rule_id`. The model adds only what else this patient needs; its action is dropped only when it
+repeats a rule and names no condition or medication that the rule leaves out. The same module writes
+the document sections that repeat approved facts: allergies, every active medication, stopped
+medications, follow-up and all approved actions. These rules copy numbers from the policy files, so
+update them when a policy changes. When a window depends on
+something the record cannot show, such as whether an opioid is new, the plan states both windows
+and the condition. The safety reviewer lists what the plan already covers before it asks for
+changes; anything still open keeps `safe_to_draft` false.
+
+The patient's age, conditions and medications also select up to `COST_MAX_PATIENT_POLICY_CHUNKS`
+(default 12) policy sections on top of the `COST_MAX_RETRIEVED_CHUNKS` found from the request. The
+search queries are fixed text and never contain patient details.
 
 ### Evidence gate and policy decision feedback
 

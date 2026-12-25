@@ -1,10 +1,11 @@
 "use strict";
 
-const nextRole = {patient_id:"Validate patient scope",request:"Coordinator planning",coordinator_plan:"Evidence research",evidence_research:"Care operations",operations_plan:"Check evidence and policy conflicts",policy_conflicts:"Generate a best practice or continue",best_practice_proposal:"Store approved FHIR best practice",safety_review:"Identify unresolved questions",discharge_questions:"Generate protected discharge document"};
+const nextRole = {patient_id:"Validate patient scope",request:"Coordinator planning",coordinator_plan:"Evidence research",evidence_research:"Care operations",operations_plan:"Check evidence and policy conflicts",policy_conflicts:"Generate a best practice or continue",best_practice_proposal:"Store approved FHIR best practice",safety_review:"Apply corrections or identify unresolved questions",discharge_questions:"Generate protected discharge document"};
 const byId = (id) => document.getElementById(id);
 let workflowId = new URLSearchParams(window.location.search).get("id");
 let authorization = "";
 let currentCheckpoint = "";
+let reviewEditor = null;
 
 function showLoading(checkpoint) { byId("loading-role").textContent = nextRole[checkpoint] || "Loading workflow"; byId("loading").classList.add("visible"); }
 function hideLoading() { byId("loading").classList.remove("visible"); }
@@ -148,41 +149,151 @@ function renderEvidence(report) {
   }
 }
 
+// What an administrator needs to know about one answer after marking it.
+const TRAINING_NOTES = {
+  in_bucket: "Approved. Added to the training data.",
+  upload_pending: "Approved, but it could not be added to the training data yet.",
+  local_only: "Approved. Kept on this computer, because no training bucket is set.",
+  custom_prompt: "Saved. Custom prompts are not used for training.",
+  release_gate_case: "Saved. Not used for training: this request is one of the release tests.",
+  needs_administrator: "Saved. An administrator must approve it before it is used for training.",
+  incorrect: "Saved as incorrect. Not used for training.",
+};
+
 function feedbackStep(step) {
-  const card=document.createElement("fieldset"); card.className="question-card"; card.dataset.stepId=step.step_id;
-  const legend=document.createElement("legend"); legend.textContent=`${step.role.replaceAll("_"," ")}${step.kind === "feedback_retry" ? " · second answer" : ""}`; card.appendChild(legend);
-  const model=document.createElement("p"); model.className="field-help"; model.textContent=`${step.model}${step.kind === "self_check_retry" ? " · corrected by the model's own check" : ""}`; card.appendChild(model);
-  const details=document.createElement("details"); details.open=step.kind === "feedback_retry"; const summary=document.createElement("summary"); summary.textContent="Show the answer";
-  const output=document.createElement("pre"); try { output.textContent=JSON.stringify(JSON.parse(step.output),null,2); } catch { output.textContent=step.output; }
-  details.append(summary,output); card.appendChild(details);
-  const buttons=document.createElement("div"); buttons.className="verdict-row"; buttons.setAttribute("role","group"); buttons.setAttribute("aria-label","Was this answer correct?");
-  const status=document.createElement("span"); status.className="field-help"; status.setAttribute("role","status");
-  const choices=[["Yes",true],["No",false]].map(([text,value])=>{
-    const button=document.createElement("button"); button.type="button"; button.className="verdict-button"; button.textContent=text; button.setAttribute("aria-pressed",String(step.human_correct === value));
-    button.addEventListener("click",()=>sendFeedback(card,choices,status,value)); buttons.appendChild(button); return button;
+  const card=make("fieldset","question-card"); card.dataset.stepId=step.step_id;
+  card.appendChild(make("legend","",`${roleName(step.role)}${step.kind === "feedback_retry" ? " · corrected answer" : ""}`));
+  const value=parseAnswer(step.output);
+  const preview=value ? answerPreview(value) : step.output;
+  if (preview) card.appendChild(make("p","answer-preview",preview));
+  const details=make("details"); details.open=step.kind === "feedback_retry";
+  const summary=make("summary","","Read the full answer");
+  details.append(summary,value ? readAnswer(value) : make("p","answer-text",step.output));
+  details.appendChild(make("p","field-help",`Written by ${step.model}${step.kind === "self_check_retry" ? ", which corrected its own first answer" : ""}.`));
+  card.appendChild(details);
+  if (step.self_check_correct === false && step.self_check_issues.length) {
+    const issues=make("div","notice"); issues.append(make("strong","","The model's own check found:"),readValue("concerns",step.self_check_issues)); card.appendChild(issues);
+  }
+  const buttons=make("div","verdict-row"); buttons.setAttribute("role","group"); buttons.setAttribute("aria-label",`Is this answer correct? ${roleName(step.role)}`);
+  buttons.appendChild(make("span","verdict-question","Is this correct?"));
+  const status=make("span","field-help"); status.setAttribute("role","status");
+  const yes=make("button","verdict-button","Yes"); const no=make("button","verdict-button","No");
+  const correction=correctionBox(step,(note)=>sendFeedback(card,controls,false,note),()=>no.focus());
+  const controls={yes,no,status,correction,step};
+  for (const button of [yes,no]) button.type="button";
+  yes.addEventListener("click",()=>{ correction.hidden=true; sendFeedback(card,controls,true); });
+  no.addEventListener("click",()=>{
+    if (!controls.step.can_retry) { sendFeedback(card,controls,false); return; }
+    correction.hidden=false; correction.querySelector("textarea").focus();
   });
-  if (step.human_correct !== null) status.textContent="Saved";
-  buttons.appendChild(status); card.appendChild(buttons); return card;
+  buttons.append(yes,no,status); card.append(buttons,correction); showVerdict(controls); return card;
 }
 
-async function sendFeedback(card,choices,status,correct) {
-  byId("feedback-error").textContent=""; choices.forEach((button)=>{ button.disabled=true; });
-  status.textContent=correct ? "Saving…" : "Saving. The model is checking its answer and trying again…";
+function correctionBox(step,send,cancelled) {
+  const box=make("div","correction-box"); box.hidden=true;
+  const label=make("label","","What was wrong, or what should it say? (optional)"); label.htmlFor=`correction-${step.step_id}`;
+  const text=make("textarea"); text.id=label.htmlFor; text.maxLength=2000; text.placeholder="Example: The follow-up must be with cardiology within 7 days, not 14.";
+  const help=make("p","field-help","The model answers again using your note. Leave it blank to let the model find the problem itself.");
+  const save=make("button","primary-button","Save and correct"); save.type="button"; save.addEventListener("click",()=>send(text.value.trim()));
+  const cancel=make("button","link-button","Cancel"); cancel.type="button"; cancel.addEventListener("click",()=>{ box.hidden=true; cancelled(); });
+  const row=make("div","verdict-row"); row.append(save,cancel); box.append(label,text,help,row); return box;
+}
+
+function showVerdict({yes,no,status,step}) {
+  yes.setAttribute("aria-pressed",String(step.human_correct === true)); no.setAttribute("aria-pressed",String(step.human_correct === false));
+  status.textContent=TRAINING_NOTES[step.training_status] || "";
+}
+
+async function sendFeedback(card,controls,correct,correction="") {
+  const {status}=controls; const inputs=card.querySelectorAll("button, textarea");
+  byId("feedback-error").textContent=""; inputs.forEach((input)=>{ input.disabled=true; });
+  status.textContent=correct ? "Saving…" : controls.step.can_retry ? "Saving. The model is answering again…" : "Saving…";
   try {
-    const data=await requestJson(`/api/v1/workflows/${workflowId}/feedback`,{method:"POST",headers:{"Content-Type":"application/json",...authHeaders()},body:JSON.stringify({step_id:card.dataset.stepId,correct})});
-    choices[0].setAttribute("aria-pressed",String(correct)); choices[1].setAttribute("aria-pressed",String(!correct));
-    status.textContent=data.retry_failed ? "Saved, but the model could not try again." : data.retried_step ? "Saved. Check the second answer below." : "Saved";
-    if (data.retried_step) card.after(feedbackStep(data.retried_step));
-  } catch (error) { status.textContent=""; byId("feedback-error").textContent=errorText(error); }
-  finally { choices.forEach((button)=>{ button.disabled=false; }); }
+    const data=await requestJson(`/api/v1/workflows/${workflowId}/feedback`,{method:"POST",headers:{"Content-Type":"application/json",...authHeaders()},body:JSON.stringify({step_id:card.dataset.stepId,correct,correction})});
+    controls.step=data.step; controls.correction.hidden=true; showVerdict(controls);
+    if (data.retry_failed) status.textContent="Saved as incorrect, but the model could not answer again.";
+    if (data.retried_step) { status.textContent="Saved as incorrect. Review the corrected answer below."; card.after(feedbackStep(data.retried_step)); }
+  } catch (error) { showVerdict(controls); byId("feedback-error").textContent=errorText(error); }
+  finally { inputs.forEach((input)=>{ input.disabled=false; }); }
 }
 
 async function loadFeedback() {
   try {
     const data=await requestJson(`/api/v1/workflows/${workflowId}/feedback`,{headers:{...authHeaders()}});
+    byId("feedback-training").textContent=data.approves_training
+      ? "Only answers you mark yes, including corrected ones, are used to train the model."
+      : "An administrator must approve an answer before it is used to train the model.";
     byId("feedback-steps").replaceChildren(...data.steps.map(feedbackStep)); byId("feedback-card").hidden=!data.steps.length;
   } catch (error) { byId("feedback-card").hidden=false; byId("feedback-error").textContent=errorText(error); }
 }
+
+const ENTRY_LABELS={running:"Running",done:"Done",attention:"Check this",failed:"Failed"};
+let activity=null;
+let activityTimer=0;
+
+function activityEntry(entry) {
+  const row=make("li",`activity-entry activity-${entry.status}`);
+  const head=make("div","activity-head"); head.append(make("strong","",entry.title),make("span","activity-state",ENTRY_LABELS[entry.status] || entry.status));
+  const time=make("span","field-help",new Date(entry.at).toLocaleTimeString()+(entry.seconds ? ` · ${entry.seconds.toFixed(1)} s` : "")); head.appendChild(time);
+  row.append(head,make("p","activity-message",entry.message || "Working…"));
+  if (entry.details.length) {
+    const details=make("details"); details.dataset.entry=entry.id; const list=make("ul","answer-list");
+    list.append(...entry.details.map((item)=>make("li","",item))); details.append(make("summary","",`Details (${entry.details.length})`),list); row.appendChild(details);
+  }
+  return row;
+}
+
+async function loadActivity() {
+  activity=await requestJson(`/api/v1/workflows/${workflowId}/activity`,{headers:{...authHeaders()}});
+  const list=byId("activity-list"); const open=new Set([...list.querySelectorAll("details[open]")].map((item)=>item.dataset.entry));
+  list.replaceChildren(...activity.entries.map(activityEntry));
+  for (const item of list.querySelectorAll("details")) item.open=open.has(item.dataset.entry);
+  byId("activity-card").hidden=!activity.entries.length;
+  return activity;
+}
+
+function showActivityStatus(running,text="") {
+  byId("activity-title").textContent=running ? "Running automatically" : "What happened"; byId("activity-status").textContent=text;
+  byId("activity-card").classList.toggle("is-running",running);
+}
+
+function activityText() {
+  const lines=[`CarePath AI workflow log`,`Workflow: ${activity.workflow_id}`,`Mode: ${activity.automatic ? "automatic, no person reviewed every step" : "reviewed step by step"}`,`Status: ${activity.status}`,""];
+  activity.entries.forEach((entry,index)=>{
+    lines.push(`${index+1}. ${entry.title} [${ENTRY_LABELS[entry.status] || entry.status}] ${new Date(entry.at).toLocaleString()}${entry.seconds ? `, ${entry.seconds.toFixed(1)} s` : ""}`,`   ${entry.message}`,...entry.details.map((item)=>`   - ${item}`),"");
+  });
+  return lines.join("\n");
+}
+
+// Each request takes the run as far as it can; a long run needs more than one.
+async function runAutomatically() {
+  for (const id of ["workflow-card","start-card","activity-retry"]) byId(id).hidden=true;
+  hideLoading(); byId("activity-error").textContent=""; byId("activity-card").hidden=false;
+  showActivityStatus(true,"This usually takes one to two minutes. You can leave this page open.");
+  const poll=async()=>{ try { await loadActivity(); } catch { /* The next poll or the final load shows the log. */ } activityTimer=setTimeout(poll,2000); };
+  activityTimer=setTimeout(poll,500);
+  try {
+    let data;
+    do {
+      data=await requestJson(`/api/v1/workflows/${workflowId}/automatic`,{method:"POST",headers:{"Content-Type":"application/json",...authHeaders()},body:"{}"});
+    } while (data.status === "waiting" && data.checkpoint?.checkpoint !== "best_practice_proposal");
+    showActivityStatus(false); render(data);
+  } catch (error) {
+    showActivityStatus(false,"The run stopped."); byId("activity-error").textContent=errorText(error); byId("activity-retry").hidden=false;
+  } finally { clearTimeout(activityTimer); loadActivity().catch(()=>{}); }
+}
+
+byId("activity-retry").addEventListener("click",async()=>{
+  try {
+    const data=await requestJson(`/api/v1/workflows/${workflowId}`,{headers:{...authHeaders()}});
+    if (data.status === "waiting") runAutomatically(); else render(data);
+  } catch (error) { byId("activity-error").textContent=errorText(error); }
+});
+byId("automatic-button").addEventListener("click",runAutomatically);
+byId("activity-download").addEventListener("click",()=>{
+  const url=URL.createObjectURL(new Blob([activityText()],{type:"text/plain"})); const link=make("a"); link.href=url; link.download=`carepath-log-${workflowId}.txt`;
+  document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+});
 
 function render(data) {
   hideLoading(); if (data.error) { byId("workflow-error").textContent=errorText(data.error); return; }
@@ -191,11 +302,13 @@ function render(data) {
   byId("security-actor").textContent=data.security?.actor_id || "pending";
   byId("security-roles").textContent=(data.security?.roles || []).join(", ");
   byId("security-patient").textContent=data.security?.patient_access_verified ? "Verified; patient ID locked" : "pending";
-  byId("security-write").textContent=data.security?.final_write_requires_confirmation ? "Explicit confirmation required" : "pending";
+  byId("security-write").textContent=data.security?.final_write_requires_confirmation ? "Explicit confirmation required" : "Automatic run, no confirmation";
   byId("correlation-id").textContent=data.correlation_id || "pending";
   byId("security-audit").textContent=JSON.stringify(data.audit_events || [],null,2);
   renderHistory(data.token_usage_history || []);
   renderMcp(data.checkpoint?.mcp_discovery || data.state?.mcp_discovery,data.checkpoint?.mcp_call_history || data.state?.mcp_call_history || []);
+  byId("activity-retry").hidden=true; byId("automatic-note").hidden=true;
+  loadActivity().then(()=>{ byId("automatic-note").hidden=!activity.automatic; }).catch(()=>{});
   renderEvidence(data.checkpoint?.evidence_sufficiency || data.state?.evidence_sufficiency);
   if (data.status === "completed") {
     byId("workflow-card").hidden=true; byId("complete-card").hidden=false;
@@ -205,6 +318,10 @@ function render(data) {
     loadFeedback(); return;
   }
   if (data.status === "error") { byId("workflow-card").hidden=true; byId("complete-card").hidden=false; byId("download-button").hidden=true; byId("download-error").textContent="The workflow ended before a document was created."; loadFeedback(); return; }
+  if (data.status === "running") {
+    byId("workflow-card").hidden=true; byId("activity-card").hidden=false; byId("activity-retry").hidden=false;
+    byId("activity-status").textContent="A step is still running. Continue the run in a moment."; return;
+  }
   const checkpoint=data.checkpoint; byId("workflow-card").hidden=false;
   currentCheckpoint=checkpoint.checkpoint;
   byId("checkpoint-title").textContent=`Review: ${checkpoint.checkpoint.replaceAll("_"," ")}`;
@@ -215,10 +332,27 @@ function render(data) {
   byId("context-label").textContent=`${usage.total_tokens.toLocaleString()} / ${usage.context_window.toLocaleString()} context tokens (${percent.toFixed(2)}%)`;
   const isQuestions=checkpoint.value_type === "questions"; const isPolicyConflicts=checkpoint.value_type === "policy_conflicts";
   byId("standard-review").hidden=isQuestions || isPolicyConflicts; byId("questionnaire").hidden=!isQuestions; byId("policy-conflicts").hidden=!isPolicyConflicts;
-  if (isQuestions) renderQuestions(checkpoint); else if (isPolicyConflicts) renderPolicyConflicts(checkpoint); else byId("review-value").value=checkpoint.editable_value;
+  if (isQuestions) renderQuestions(checkpoint); else if (isPolicyConflicts) renderPolicyConflicts(checkpoint); else {
+    showReview(checkpoint.editable_value,checkpoint.value_type === "json");
+    byId("review-mode").hidden=!reviewEditor; byId("review-mode").textContent="Edit as JSON";
+  }
   byId("continue-button").textContent=isQuestions ? "Confirm and generate document" : isPolicyConflicts ? "Confirm policy direction" : checkpoint.checkpoint === "best_practice_proposal" ? "Approve and store best practice" : "Continue workflow";
   byId("workflow-error").textContent="";
 }
+
+// A structured answer is edited as a form; plain text, or JSON on request, in the text box.
+function showReview(text,asForm) {
+  const value=asForm ? parseAnswer(text) : null;
+  reviewEditor=value ? objectEditor(value) : null;
+  byId("review-form").replaceChildren(...(reviewEditor ? [reviewEditor.node] : [])); byId("review-form").hidden=!reviewEditor;
+  byId("review-value").value=text; byId("review-value").hidden=Boolean(reviewEditor);
+}
+function reviewedText() { return reviewEditor ? JSON.stringify(reviewEditor.read(),null,2) : byId("review-value").value; }
+byId("review-mode").addEventListener("click",()=>{
+  const toForm=!reviewEditor; const text=reviewedText();
+  if (toForm && !parseAnswer(text)) { byId("workflow-error").textContent="This is not valid JSON yet. Fix it before going back to the form."; return; }
+  byId("workflow-error").textContent=""; showReview(text,toForm); byId("review-mode").textContent=toForm ? "Edit as JSON" : "Back to the form";
+});
 
 async function requestJson(url,options={}) { const response=await fetch(url,options); const data=await response.json().catch(()=>({error:{code:"invalid_response"}})); if (!response.ok) throw data; return data; }
 const iapMode=document.body.dataset.authMode==="iap";
@@ -231,14 +365,15 @@ byId("start-button").addEventListener("click",async()=>{
     authorize(); showLoading(workflowId ? "load" : "patient_id");
     const data=workflowId ? await requestJson(`/api/v1/workflows/${workflowId}`,{headers:{...authHeaders()}})
       : await requestJson("/api/v1/workflows",{method:"POST",headers:{"Content-Type":"application/json",...authHeaders()},body:JSON.stringify({patient_id:byId("patient-id").value,request:byId("request").value})});
-    workflowId=data.id; history.replaceState({},"",`/workflow?id=${workflowId}`); render(data);
+    workflowId=data.id; const automatic=!byId("new-workflow-fields").hidden && byId("automatic").checked;
+    history.replaceState({},"",`/workflow?id=${workflowId}`); render(data); if (automatic) runAutomatically();
   } catch (error) { hideLoading(); byId("start-error").textContent=errorText(error); } finally { button.disabled=false; }
 });
 
 byId("continue-button").addEventListener("click",async()=>{
   const checkpoint=currentCheckpoint; const button=byId("continue-button"); button.disabled=true; showLoading(checkpoint);
   try {
-    const editedValue=checkpoint === "discharge_questions" ? collectQuestionResponses() : checkpoint === "policy_conflicts" ? collectPolicyResolutions() : byId("review-value").value;
+    const editedValue=checkpoint === "discharge_questions" ? collectQuestionResponses() : checkpoint === "policy_conflicts" ? collectPolicyResolutions() : reviewedText();
     const data=await requestJson(`/api/v1/workflows/${workflowId}/resume`,{method:"POST",headers:{"Content-Type":"application/json",...authHeaders()},body:JSON.stringify({action:"continue",edited_value:editedValue,confirm_write:["discharge_questions","policy_conflicts","best_practice_proposal"].includes(checkpoint)})}); render(data);
   } catch (error) { hideLoading(); byId("workflow-error").textContent=errorText(error); } finally { button.disabled=false; }
 });

@@ -23,10 +23,14 @@ logger = logging.getLogger("carepath.workflow.model")
 OutputT = TypeVar("OutputT", bound=BaseModel)
 
 # A failed model call puts the whole workflow into a final error state, so short outages (rate
-# limits, overload, dropped connections) are retried. The window keeps a request that already
-# waited for its full timeout from waiting for it again.
+# limits, overload, dropped connections) are retried. The window leaves room for one more try after
+# a Gemini timeout, and none after the much longer Ollama one. Answers normally take 2 to 20 s.
+GEMINI_TIMEOUT_SECONDS = 45
+# An answer that reaches the limit is cut off, is not valid JSON and ends the workflow. The longest
+# plans, for the patients with the most conditions and medications, came to about 1,800 tokens.
+MAX_OUTPUT_TOKENS = 4000
 MAX_ATTEMPTS = 3
-RETRY_WINDOW_SECONDS = 30
+RETRY_WINDOW_SECONDS = 60
 RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504}
 
 # VERTEX_MODEL may name the endpoint of a model tuned from the inference logs.
@@ -51,6 +55,24 @@ _GOOGLE_JSON_SCHEMA_KEYS = {
     "required",
     "propertyOrdering",
 }
+
+
+# Set by code, never by a model: each of these is true in every valid answer. Gemini's schema
+# subset cannot express that, and one "false" used to end the whole workflow.
+ALWAYS_TRUE = {"requires_human_review", "requires_clinical_review", "requires_admin_review"}
+
+
+def parse_role_output[OutputT: BaseModel](output_model: type[OutputT], raw: str) -> OutputT:
+    def fix(value: object) -> object:
+        if isinstance(value, dict):
+            return {key: True if key in ALWAYS_TRUE else fix(item) for key, item in value.items()}
+        return [fix(item) for item in value] if isinstance(value, list) else value
+
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        return output_model.model_validate_json(raw)  # raises the usual validation error
+    return output_model.model_validate(fix(parsed))
 
 
 def google_response_json_schema(output_model: type[BaseModel]) -> dict:
@@ -237,7 +259,7 @@ class OllamaRoleClient:
                 "options": {
                     "temperature": 0,
                     "num_ctx": self.context_window,
-                    "num_predict": 1800,
+                    "num_predict": MAX_OUTPUT_TOKENS,
                 },
             }
         )
@@ -273,13 +295,13 @@ class OllamaRoleClient:
                 "options": {
                     "temperature": 0,
                     "num_ctx": self.context_window,
-                    "num_predict": 1800,
+                    "num_predict": MAX_OUTPUT_TOKENS,
                 },
             }
             payload, timing = self._send(body)
 
             try:
-                parsed_output = output_model.model_validate_json(payload["response"])
+                parsed_output = parse_role_output(output_model, payload["response"])
             except (KeyError, ValidationError) as exc:
                 last_error = f"Invalid structured output: {exc}"
                 prompt += (
@@ -336,7 +358,7 @@ class GeminiRoleClient:
     def generation_config(self, output_model: type[BaseModel] | None) -> dict:
         config = {
             "temperature": 0,
-            "maxOutputTokens": 1800,
+            "maxOutputTokens": MAX_OUTPUT_TOKENS,
             "thinkingConfig": {"thinkingBudget": 0},
         }
         if output_model is not None:
@@ -357,7 +379,7 @@ class GeminiRoleClient:
         started = time.perf_counter()
         try:
             # Vertex/Gemini URLs are constructed from fixed Google API origins.
-            with urllib.request.urlopen(request, timeout=60) as response:  # nosec B310
+            with urllib.request.urlopen(request, timeout=GEMINI_TIMEOUT_SECONDS) as response:  # nosec B310
                 payload = json.loads(response.read().decode())
         except urllib.error.HTTPError as exc:
             raise _http_error("Gemini", exc) from exc
@@ -428,7 +450,7 @@ class GeminiRoleClient:
             payload, latency_ms = self._send(body)
             try:
                 raw = payload["candidates"][0]["content"]["parts"][0]["text"]
-                parsed_output = output_model.model_validate_json(raw)
+                parsed_output = parse_role_output(output_model, raw)
             except (KeyError, IndexError, ValidationError) as exc:
                 last_error = f"Invalid structured output: {exc}"
                 prompt += "\nReturn only JSON matching the provided schema exactly."

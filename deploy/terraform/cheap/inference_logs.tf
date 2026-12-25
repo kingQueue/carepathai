@@ -30,7 +30,7 @@ resource "google_storage_bucket" "inference_logs" {
   depends_on = [google_project_service.apis]
 }
 
-# objectUser, not objectCreator: a record is rewritten when a person labels it yes or no.
+# objectUser, not objectCreator: a record is deleted when an administrator takes approval back.
 resource "google_storage_bucket_iam_member" "app_writes_inference_logs" {
   bucket = google_storage_bucket.inference_logs.name
   role   = "roles/storage.objectUser"
@@ -109,6 +109,7 @@ resource "google_bigquery_table" "inference_logs" {
       { name = "self_check_correct", type = "BOOLEAN" },
       { name = "self_check_issues", type = "STRING", mode = "REPEATED" },
       { name = "human_correct", type = "BOOLEAN" },
+      { name = "approved_by_admin", type = "BOOLEAN" },
       { name = "reviewed_at", type = "TIMESTAMP" },
     ])
   }

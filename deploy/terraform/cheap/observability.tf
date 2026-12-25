@@ -440,7 +440,7 @@ resource "google_monitoring_dashboard" "carepath" {
         {
           xPos = 6, yPos = 8, width = 6, height = 4
           widget = {
-            title = "Model inferences (open one for its prompt and answer)"
+            title = "Answers approved for training (open one for its prompt and answer)"
             logsPanel = {
               filter        = local.inference_log_filter
               resourceNames = ["projects/${var.project_id}"]

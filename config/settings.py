@@ -170,15 +170,14 @@ CLOUD_TRACE_ENABLED = env.bool("CLOUD_TRACE_ENABLED", default=False)
 CLOUD_TRACE_SERVICE_NAME = env("CLOUD_TRACE_SERVICE_NAME", default="carepath-demo")
 SPAN_LOG_EXPORT = env.bool("SPAN_LOG_EXPORT", default=False)
 # Inference logs (carepath/observability/inference_log.py). Blank bucket = encrypted local rows
-# only. The sample rate selects whole workflows; answers a person has labelled are always uploaded.
+# only. The bucket receives only answers an administrator approved for training.
 INFERENCE_LOG_BUCKET = env("INFERENCE_LOG_BUCKET", default="")
-INFERENCE_LOG_SAMPLE_RATE = env.float("INFERENCE_LOG_SAMPLE_RATE", default=1.0)
 INFERENCE_LOG_SOURCE = env("INFERENCE_LOG_SOURCE", default="local")
 # The model checks each of its answers and answers once more when it finds a real problem. The
 # extra calls have their own ceilings, so they can never use up the workflow's budget.
 INFERENCE_SELF_CHECK = env.bool("INFERENCE_SELF_CHECK", default=False)
 COST_SELF_CHECK_MAX_MODEL_CALLS = env.int("COST_SELF_CHECK_MAX_MODEL_CALLS", default=14)
-COST_SELF_CHECK_MAX_TOTAL_TOKENS = env.int("COST_SELF_CHECK_MAX_TOTAL_TOKENS", default=80000)
+COST_SELF_CHECK_MAX_TOTAL_TOKENS = env.int("COST_SELF_CHECK_MAX_TOTAL_TOKENS", default=200000)
 COST_SELF_CHECK_MAX_USD = env.float("COST_SELF_CHECK_MAX_USD", default=0.05)
 # Free-form administrator prompts allowed on one workflow.
 CUSTOM_PROMPTS_PER_WORKFLOW = env.int("CUSTOM_PROMPTS_PER_WORKFLOW", default=10)
@@ -194,8 +193,11 @@ RELEASE_ID = env("RELEASE_ID", default="local")
 COST_FLASH_LITE_MODEL = env("COST_FLASH_LITE_MODEL", default="gemini-3.1-flash-lite")
 COST_STRONGER_MODEL = env("COST_STRONGER_MODEL", default="gemini-3.1-pro")
 COST_MAX_RETRIEVED_CHUNKS = env.int("COST_MAX_RETRIEVED_CHUNKS", default=3)
-COST_WORKFLOW_MAX_MODEL_CALLS = env.int("COST_WORKFLOW_MAX_MODEL_CALLS", default=7)
-COST_WORKFLOW_MAX_TOTAL_TOKENS = env.int("COST_WORKFLOW_MAX_TOTAL_TOKENS", default=40000)
+# Policy sections added because of the patient's age, medications or conditions.
+COST_MAX_PATIENT_POLICY_CHUNKS = env.int("COST_MAX_PATIENT_POLICY_CHUNKS", default=12)
+# Six steps, one best practice, and one revised plan with its second safety review.
+COST_WORKFLOW_MAX_MODEL_CALLS = env.int("COST_WORKFLOW_MAX_MODEL_CALLS", default=9)
+COST_WORKFLOW_MAX_TOTAL_TOKENS = env.int("COST_WORKFLOW_MAX_TOTAL_TOKENS", default=150000)
 COST_WORKFLOW_MAX_USD = env.float("COST_WORKFLOW_MAX_USD", default=0.05)
 COST_EVALUATION_SUITE_CEILING_USD = env.float("COST_EVALUATION_SUITE_CEILING_USD", default=0.25)
 COST_EVALUATION_BATCH_SIZE = env.int("COST_EVALUATION_BATCH_SIZE", default=20)

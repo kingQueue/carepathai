@@ -15,6 +15,19 @@ def retrieval_cache_is_warm() -> bool:
     return _ENGINE_CACHE is not None
 
 
+def find_section(document_id: str, section: str) -> PolicyChunk | None:
+    """One known policy section by its title. No search, so no embedding call."""
+    return next(
+        (
+            chunk
+            for chunk in get_retrieval_engine().chunks
+            if chunk.document_id == document_id
+            and section.casefold() in chunk.section_title.casefold()
+        ),
+        None,
+    )
+
+
 def get_retrieval_engine(index_path: Path | None = None, reload: bool = False) -> BM25Engine:
     """Return the cached in-memory engine: BM25, or BM25 plus embeddings (RETRIEVAL_MODE)."""
     global _ENGINE_CACHE, _ENGINE_LOADED_AT

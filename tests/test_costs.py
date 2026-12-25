@@ -87,6 +87,17 @@ def test_evidence_is_limited_deduplicated_and_tool_output_is_compact():
     assert compact == {"data": {"safe": "keep"}}
 
 
+def test_compaction_keeps_every_condition_and_medication():
+    summary = {
+        "conditions": [f"Condition {index}" for index in range(60)],
+        "medications": [
+            {"name": f"Medicine {index}", "dosage": "", "status": "active"} for index in range(60)
+        ],
+    }
+    results = {"patient_summary": {"ok": True, "data": summary}}
+    assert compact_tool_results(results) == results
+
+
 def test_workflow_budget_fails_closed_before_an_over_budget_call():
     budget = WorkflowBudget(max_model_calls=1, max_total_tokens=100, max_estimated_cost_usd=0.01)
     decision = RoutingPolicy().route(TaskKind.DRAFTING)

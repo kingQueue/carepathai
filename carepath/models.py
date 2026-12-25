@@ -106,11 +106,35 @@ class WorkflowRun(models.Model):
     total_tokens = models.PositiveIntegerField(default=0)
     context_window = models.PositiveIntegerField(default=0)
     error_message = models.TextField(blank=True)
+    # At least one review step was passed without a person.
+    automatic = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class WorkflowActivity(models.Model):
+    """One plain-language log entry of a workflow; see workflows/activity.py."""
+
+    class Status(models.TextChoices):
+        RUNNING = "running", "Running"
+        DONE = "done", "Done"
+        ATTENTION = "attention", "Needs attention"
+        FAILED = "failed", "Failed"
+
+    workflow = models.ForeignKey(WorkflowRun, on_delete=models.CASCADE, related_name="activity")
+    stage = models.CharField(max_length=64)
+    title = models.CharField(max_length=100)
+    message = models.TextField(blank=True)
+    details = models.JSONField(default=list)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DONE)
+    seconds = models.FloatField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
 
 
 class DischargeDocument(models.Model):
@@ -196,7 +220,10 @@ class InferenceLog(models.Model):
     self_check_correct = models.BooleanField(null=True, blank=True)
     human_correct = models.BooleanField(null=True, blank=True)
     reviewed_by = models.CharField(max_length=150, blank=True)
+    # Only an administrator's approval makes an answer training data.
+    reviewed_by_admin = models.BooleanField(default=False)
     reviewed_at = models.DateTimeField(null=True, blank=True)
+    # Set while the approved copy is in the training bucket.
     payload_uri = models.CharField(max_length=500, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

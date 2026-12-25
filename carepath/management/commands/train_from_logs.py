@@ -11,7 +11,12 @@ from pathlib import Path
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from carepath.training.dataset import RECOMMENDED_EXAMPLES, build_training_set, to_jsonl
+from carepath.training.dataset import (
+    RECOMMENDED_EXAMPLES,
+    build_training_set,
+    release_gate_requests,
+    to_jsonl,
+)
 
 ADAPTER_SIZES = {1: "ONE", 2: "TWO", 4: "FOUR", 8: "EIGHT", 16: "SIXTEEN"}
 
@@ -32,16 +37,6 @@ def local_records() -> list[dict]:
 
     reviewed = InferenceLog.objects.exclude(human_correct=None).select_related("workflow")
     return [build_record(log) for log in reviewed]
-
-
-def release_gate_requests() -> set[str]:
-    folder = Path(settings.BASE_DIR) / "data" / "evaluations"
-    return {
-        case["request"]
-        for path in folder.rglob("cases.json")
-        for case in json.loads(path.read_text(encoding="utf-8")).get("cases", [])
-        if case.get("request")
-    }
 
 
 def tuning_request(*, train_uri, validation_uri, epochs, adapter_size, name) -> dict:

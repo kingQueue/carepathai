@@ -20,6 +20,7 @@
     <a href="#analytics">Analytics</a>
     <a href="#security">Security</a>
     <a href="agents.html">Agent integration guide</a>
+    <a href="improvements.html">Improvements</a>
     <a href="notes.html">Developer notes</a>
     <a href="https://github.com/kingQueue/carepathai">Source</a>
   </nav>
@@ -259,7 +260,7 @@
     <h2 id="summary-title">What it does and why it matters</h2>
     <div class="card-grid">
       <div class="card"><h3>A team of AI agents, one workflow</h3><p>A coordinator plans the work, a researcher finds the relevant policy, an operations agent checks medications and appointments, and a safety reviewer looks for gaps before the discharge document is written.</p></div>
-      <div class="card yellow"><h3>A person approves every step</h3><p>The workflow pauses after each agent so a clinician can read and edit its output. Nothing is saved until someone explicitly confirms it.</p></div>
+      <div class="card yellow"><h3>A person approves every step</h3><p>The workflow pauses after each agent so a clinician can read and edit its output. Nothing is saved until someone explicitly confirms it. From the next release a person can also choose an automatic run; its document says that nobody has reviewed it.</p></div>
       <div class="card green"><h3>Speaks the healthcare standard</h3><p>Patient data comes from a FHIR store in the Cloud Healthcare API, the same standard hospital systems use, through a separate tool server any agent can call.</p></div>
       <div class="card green"><h3>Learns from approved decisions</h3><p>When policies conflict and a clinician resolves it, an administrator can save the resolution as a signed best practice that later runs reuse.</p></div>
       <div class="card yellow"><h3>Secure by default</h3><p>Google sign-in in front of the app, a tool server that is unreachable from the internet, encrypted workflow state, scans for personal data and prompt injection, and a year of audit logs.</p></div>

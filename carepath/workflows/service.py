@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import json
+import time
+
 from django.db import transaction
 from langgraph.types import Command
 
 from carepath.models import AuditEvent, WorkflowRun
 from carepath.observability import current_correlation_id, span, workflow_context
 from carepath.security.audit import record_audit
+from carepath.workflows.activity import record_decision
 from carepath.workflows.graph import (
     get_workflow_graph,
     initial_workflow_state,
@@ -91,8 +95,65 @@ def create_workflow(
             return projected
 
 
+# Storing generalized guidance for other patients is always a person's decision.
+NEEDS_A_PERSON = frozenset({"best_practice_proposal"})
+
+
+def automatic_answer(checkpoint: dict) -> str:
+    """What an automatic run submits: every artifact as written, and no invented fact.
+
+    Open questions stay unanswered. For conflicting policies it takes the listed one with the
+    shortest follow-up window, never custom direction or an earlier case."""
+    if checkpoint["checkpoint"] != "policy_conflicts":
+        return checkpoint["editable_value"]
+
+    def last_day(option: dict) -> int:
+        window = option.get("day_window")
+        return window[1] if window else 10_000
+
+    return json.dumps(
+        {
+            "resolutions": [
+                {
+                    "conflict_id": conflict["conflict_id"],
+                    "selection_type": "policy",
+                    "selected_citation": min(conflict["options"], key=last_day)["citation_key"],
+                }
+                for conflict in checkpoint["conflicts"]
+            ]
+        }
+    )
+
+
+def run_automatically(run: WorkflowRun, *, max_seconds: float | None = None) -> WorkflowRun:
+    """Take the workflow through every remaining stage without a person.
+
+    The document is still a draft for clinician review and says that nobody reviewed it. With
+    max_seconds the run stops between two stages and stays waiting, so a caller with a request
+    limit can call again."""
+    started = time.monotonic()
+    while (
+        run.status == WorkflowRun.Status.WAITING
+        and run.checkpoint_json["checkpoint"] not in NEEDS_A_PERSON
+    ):
+        run = resume_workflow(
+            run=run,
+            edited_value=automatic_answer(run.checkpoint_json),
+            confirm_write=True,
+            automatic=True,
+        )
+        if max_seconds is not None and time.monotonic() - started >= max_seconds:
+            break
+    return run
+
+
 def resume_workflow(
-    *, run: WorkflowRun, edited_value: str, action: str = "continue", confirm_write: bool = False
+    *,
+    run: WorkflowRun,
+    edited_value: str,
+    action: str = "continue",
+    confirm_write: bool = False,
+    automatic: bool = False,
 ) -> WorkflowRun:
     if action != "continue":
         raise ValueError("Only the 'continue' action is supported.")
@@ -104,12 +165,13 @@ def resume_workflow(
                 edited_value=edited_value,
                 action=action,
                 confirm_write=confirm_write,
+                automatic=automatic,
             )
             root.set(workflow_status=projected.status)
             return projected
 
 
-def _resume_workflow(*, run, edited_value, action, confirm_write):
+def _resume_workflow(*, run, edited_value, action, confirm_write, automatic):
 
     with transaction.atomic():
         locked = WorkflowRun.objects.select_for_update().get(pk=run.pk)
@@ -158,11 +220,20 @@ def _resume_workflow(*, run, edited_value, action, confirm_write):
                 "Explicit confirmation is required before storing this human-reviewed decision."
             )
         locked.status = WorkflowRun.Status.RUNNING
-        locked.save(update_fields=["status", "updated_at"])
+        locked.automatic = locked.automatic or automatic
+        locked.save(update_fields=["status", "automatic", "updated_at"])
+        record_decision(
+            locked,
+            checkpoint,
+            automatic=automatic,
+            edited=edited_value != locked.checkpoint_json.get("editable_value"),
+        )
 
     try:
         result = get_workflow_graph().invoke(
-            Command(resume={"action": action, "edited_value": edited_value}),
+            Command(
+                resume={"action": action, "edited_value": edited_value, "automatic": automatic}
+            ),
             config=_config(locked),
         )
     except Exception as exc:
@@ -203,7 +274,7 @@ def serialize_workflow(run: WorkflowRun, *, viewer_roles=frozenset()) -> dict:
             "patient_access_verified": True,
             "patient_id_immutable": True,
             "read_only_tools_by_default": True,
-            "final_write_requires_confirmation": True,
+            "final_write_requires_confirmation": not run.automatic,
             # Shows the prompt box; the endpoint checks the role again.
             "custom_prompts_allowed": "administrator" in viewer_roles,
         },

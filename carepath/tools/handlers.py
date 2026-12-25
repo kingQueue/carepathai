@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime, time, timedelta
+import re
+from datetime import date, datetime, time, timedelta
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -39,10 +40,12 @@ SYNTHETIC_MEDICATION_GROUPS = {
 
 SYNTHETIC_FOLLOWUP_RULES = (
     ("heart failure", "Cardiology", 7, "[HVHS-CARD-2025.1 §6.2]"),
-    ("diabetes", "Endocrinology", 14, "[HVHS-DIAB-2024.4 §5.3]"),
-    ("hypertension", "Primary Care", 14, "[HVHS-DISCH-2025.1 §3.2]"),
+    ("diabetes", "Endocrinology", 14, "[HVHS-DIAB-2026.1]"),
+    ("hypertension", "Primary Care", 14, "[HVHS-DISCH-2026.1]"),
     ("stroke", "Neurology", 7, "[HVHS-STROKE-2024.4 §3.5]"),
     ("copd", "Pulmonology", 14, "[HVHS-COPD-2025.1 §5.1]"),
+    ("emphysema", "Pulmonology", 14, "[HVHS-COPD-2025.1 §5.1]"),
+    ("chronic obstructive", "Pulmonology", 14, "[HVHS-COPD-2025.1 §5.1]"),
 )
 ACTIVE_APPOINTMENT_STATUSES = {"booked", "pending", "proposed", "scheduled", "waitlist"}
 
@@ -153,6 +156,25 @@ def handle_search_policies(
     return PolicySearchResult(query=tool_input.query, count=len(matches), matches=matches)
 
 
+def _has_condition(keyword: str, conditions: str) -> bool:
+    """Whole words only, so "prediabetes" (also "pre-diabetes") is not taken for diabetes."""
+    return bool(re.search(rf"(?<!pre-)(?<!pre )\b{re.escape(keyword)}\b", conditions))
+
+
+def with_age_visit(rules: list[tuple], born: date | None, today: date) -> list[tuple]:
+    """Add the visit policy requires for everyone: primary care for adults, a pediatrician for
+    children. The adult rule replaces the one for hypertension, which a child must not get."""
+    if born is None or born > today:
+        return rules
+    others = [rule for rule in rules if rule[0] != "Primary Care"]
+    if today.year - born.year - ((today.month, today.day) < (born.month, born.day)) >= 18:
+        reason = "Policy requires a primary care visit for every adult discharged home."
+        return [*others, ("Primary Care", 14, "[HVHS-DISCH-2026.1]", reason)]
+    days = 2 if (today - born).days < 28 else 3
+    reason = "Policy requires a primary pediatrician visit after every pediatric discharge."
+    return [*others, ("Pediatrics", days, "[HVHS-PEDS-2025.1 §3.3]", reason)]
+
+
 def handle_list_required_followups(
     tool_input: ListRequiredFollowupsInput, context: ToolContext
 ) -> RequiredFollowupsResult:
@@ -163,9 +185,15 @@ def handle_list_required_followups(
     existing = list(patient.appointments.all())
     followups: list[RequiredFollowup] = []
 
-    for keyword, specialty, days, citation in SYNTHETIC_FOLLOWUP_RULES:
-        if keyword not in condition_text:
-            continue
+    rules = [
+        (specialty, days, citation, f"Follow-up rule matched condition keyword '{keyword}'.")
+        for keyword, specialty, days, citation in SYNTHETIC_FOLLOWUP_RULES
+        if _has_condition(keyword, condition_text)
+    ]
+    rules = with_age_visit(rules, patient.birth_date, timezone.localdate())
+    for specialty, days, citation, reason in rules:
+        if any(item.specialty == specialty for item in followups):
+            continue  # two names for one condition need one visit
         matching = [item for item in existing if item.specialty.casefold() == specialty.casefold()]
         active = next(
             (
@@ -183,7 +211,7 @@ def handle_list_required_followups(
                 timeframe_days=days,
                 status=status,
                 source=citation,
-                reason=f"Synthetic follow-up rule matched condition keyword '{keyword}'.",
+                reason=reason,
                 appointment_id=active.id if active else None,
                 scheduled_start=active.starts_at if active else None,
                 appointment_status=active.status if active else None,
