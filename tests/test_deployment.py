@@ -1,6 +1,9 @@
 import base64
 import json
+import os
 import re
+import shutil
+import subprocess
 import urllib.request
 from pathlib import Path
 
@@ -203,14 +206,34 @@ def test_accepted_vulnerabilities_are_specific_expiring_and_shared():
     assert "--ignore-vuln" in audit and "$${expires}" in audit
 
 
-def test_releases_ship_the_published_tag_and_github_has_no_cloud_access():
-    workflow = read(".github/workflows/release.yml")
-    assert "ref: release" in workflow
-    assert 'for workflow in CI "Red Red Oak"' in workflow
-    assert "--draft" in workflow
+def test_releases_deploy_the_published_tag_without_a_stored_key():
+    workflow = yaml.safe_load(read(".github/workflows/release.yml"))
+    release, deploy = workflow["jobs"]["release"], workflow["jobs"]["deploy"]
+    # Only the release branch releases, and only a published version is deployed.
+    assert workflow[True]["push"] == {"branches": ["release"]}
+    assert release["if"] == "github.ref == 'refs/heads/release'"
+    assert deploy["needs"] == "release" and "needs.release.outputs.tag != ''" in deploy["if"]
+    # Only the deploy job may ask for a Google sign-in, and it cannot write to the repository.
+    assert workflow["permissions"] == {"contents": "read"}
+    assert "id-token" not in release["permissions"]
+    assert deploy["permissions"] == {"contents": "read", "id-token": "write"}
+    assert deploy["environment"] == "production"
     for path in (ROOT / ".github" / "workflows").glob("*.yml"):
         text = path.read_text(encoding="utf-8")
-        assert "google-github-actions" not in text and "gcloud" not in text
+        assert "credentials_json" not in text and "secrets.GCP" not in text
+        if path.name != "release.yml":
+            assert "google-github-actions" not in text and "gcloud" not in text
+    for step in deploy["steps"]:
+        if not step.get("uses", "actions/").startswith("actions/"):
+            assert re.search(r"@[0-9a-f]{40}$", step["uses"])
+    # Google checks the same limits itself.
+    setup = read("deploy/scripts/setup-github-deploy.ps1")
+    for claim in ("repository_id", "repository_owner_id", "ref", "environment", "workflow_ref"):
+        assert f"assertion.{claim} == '" in setup
+    for role in ("owner", "editor", "resourcemanager.projectIamAdmin", "iam.serviceAccountAdmin"):
+        assert f'"roles/{role}"' not in setup
+    # The Actions log is public, so the deploy output (users' emails) must not reach it.
+    assert deploy["steps"][-1]["run"].startswith(r".\deploy\scripts\deploy-from-github.ps1")
     for name in ("ci", "redredoak"):
         assert "branches: [main, release]" in read(f".github/workflows/{name}.yml")
     script = read("deploy/scripts/deploy-release.ps1")
@@ -218,6 +241,85 @@ def test_releases_ship_the_published_tag_and_github_has_no_cloud_access():
     assert 'merge-base --is-ancestor $commit "origin/release"' in script
     assert "worktree add --quiet --detach $checkout $commit" in script
     assert script.index("if ($CheckOnly)") < script.index("deploy.ps1\") -Pass")
+
+
+BASH = shutil.which("bash")
+
+
+@pytest.mark.skipif(
+    not BASH or "windows" in BASH.lower(), reason="needs bash (on Windows, run from Git Bash)"
+)
+@pytest.mark.parametrize(
+    ("title", "checks", "head", "tag", "expected"),
+    [
+        ("Ship fixes", "completed success", None, None, "v1.0.10"),
+        ("[minor] Automatic runs", "completed success", None, None, "v1.1.0"),
+        ("[major] New API", "completed success", None, None, "v2.0.0"),
+        ("Already released", "completed success", None, "v1.4.0", "v1.4.0"),
+        ("Broken", "completed failure", None, None, None),
+        ("Stuck", "in_progress ", None, None, None),
+        ("Replaced", "completed cancelled", "newer", None, ""),
+    ],
+)
+def test_release_script_publishes_only_a_checked_commit(
+    tmp_path, title, checks, head, tag, expected
+):
+    def git(*args):
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        command = ["git", *identity, *args]
+        return subprocess.run(
+            command, cwd=tmp_path, check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    git("init", "-q")
+    git("commit", "-q", "--allow-empty", "-m", "first")
+    for old in ("v1.0.2", "v1.0.9", "v9-draft"):
+        git("tag", old)
+    git("commit", "-q", "--allow-empty", "-m", "Merge pull request 5", "-m", title)
+    if tag:
+        git("tag", tag)
+    sha = git("rev-parse", "HEAD")
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "gh").write_text(
+        f"""#!/usr/bin/env bash
+case "$1 $2" in
+  api*) echo "{head or sha}" ;;
+  "run list") echo "{checks}" ;;
+  "release view") exit 1 ;;
+  "release create") echo "$3" >> created ;;
+esac
+""",
+        encoding="utf-8",
+        newline="\n",
+    )
+    (fake / "gh").chmod(0o755)
+    script = (ROOT / "deploy/scripts/create-release.sh").read_text(encoding="utf-8")
+    result = subprocess.run(
+        [BASH, "-c", 'PATH="$PWD/bin:$PATH"; ' + script],
+        cwd=tmp_path,
+        env=os.environ
+        | {
+            "GITHUB_REPOSITORY": "o/r",
+            "SHA": sha,
+            "GITHUB_OUTPUT": "output",
+            "POLLS": "2",
+            "POLL_SECONDS": "0",
+        },
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    created = tmp_path / "created"
+    if expected is None:
+        assert result.returncode == 1 and not created.exists()
+        return
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "output").read_text().strip() == f"tag={expected}"
+    if expected:
+        assert created.read_text().strip() == expected
+    else:
+        assert not created.exists()
 
 
 def test_images_are_scanned_once_per_gated_commit():

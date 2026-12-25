@@ -1,21 +1,26 @@
-# Release flow: main -> pull request -> release -> THIS workflow -> draft release -> publish
-# -> deploy/scripts/deploy-release.ps1 -Tag vX.Y.Z on a trusted PC.
+# Merge to release -> CI and Red Red Oak pass -> publish the next version -> deploy it.
 #
-# Publishing the draft creates the tag on the exact commit checked here. This workflow has no
-# Google Cloud access: publishing a release never changes the running service.
+# The deploy job signs in to Google Cloud with a short-lived GitHub identity, never a stored key.
+# Google accepts it only from this file, on the release branch of this repository, in the
+# "production" environment (deploy/scripts/setup-github-deploy.ps1). Until that setup is done,
+# the version is published and the deploy is skipped.
+#
+# This repository is public, so its Actions logs are too. Terraform prints the emails of the
+# enrolled users, so the full deploy log goes to a private bucket and never to this log.
 name: release
 
 on:
+  push:
+    branches: [release]
   workflow_dispatch:
     inputs:
-      version:
-        description: version to release, for example 1.0.0 (no leading v)
-        required: true
+      tag:
+        description: Deploy this published version again, for example v1.0.1 (blank releases the branch head)
+        required: false
         type: string
 
 permissions:
-  contents: write
-  actions: read
+  contents: read
 
 concurrency:
   group: release
@@ -23,43 +28,81 @@ concurrency:
 
 jobs:
   release:
-    name: Draft the release
+    name: Publish the version
+    if: github.ref == 'refs/heads/release'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      GH_TOKEN: ${{ github.token }}
-      VERSION: ${{ inputs.version }}
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      tag: ${{ steps.existing.outputs.tag || steps.publish.outputs.tag }}
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: release
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Check the version and that CI and Red Red Oak passed on this commit
+      - name: Use the version that was asked for
+        id: existing
+        if: inputs.tag != ''
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like 1.2.3"; exit 1; }
-          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
-            echo "::error::v$VERSION already exists"; exit 1
-          fi
-          latest=$(git tag -l 'v*.*.*' --sort=-v:refname | head -1)
-          if [ -n "$latest" ] && [ "$(printf '%s\n%s\n' "${latest#v}" "$VERSION" | sort -V | tail -1)" != "$VERSION" ]; then
-            echo "::error::v$VERSION is not newer than $latest"; exit 1
-          fi
-          sha=$(git rev-parse HEAD)
-          for workflow in CI "Red Red Oak"; do
-            result=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --commit "$sha" \
-              --json status,conclusion -q '.[0] | "\(.status) \(.conclusion)"')
-            echo "$workflow on $sha: ${result:-no run}"
-            [ "$result" = "completed success" ] || { echo "::error::$workflow has not passed on the release branch head ($sha)"; exit 1; }
-          done
-          echo "SHA=$sha" >> "$GITHUB_ENV"
-      - name: Create the draft release
-        run: |
-          url=$(gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$SHA" --draft \
-            --title "CarePath AI v$VERSION" --generate-notes)
-          {
-            echo "### Draft release v$VERSION"
-            echo ""
-            echo "1. Review the notes and publish: $url. Publishing creates the tag \`v$VERSION\` on \`$SHA\`."
-            echo "2. Deploy it from your PC: \`deploy/scripts/deploy-release.ps1 -Tag v$VERSION -ProjectId <project> -SkipBudget\`."
-          } >> "$GITHUB_STEP_SUMMARY"
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::the version must look like v1.2.3"; exit 1; }
+          git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || { echo "::error::$TAG does not exist"; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: Wait for the checks, then publish the next version
+        id: publish
+        if: inputs.tag == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: bash deploy/scripts/create-release.sh
+      - name: Say how to deploy by hand
+        if: vars.GCP_WORKLOAD_IDENTITY_PROVIDER == '' && steps.publish.outputs.tag != ''
+        run: echo "Published, not deployed. GitHub is not connected to Google Cloud yet (README, Releasing)." >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy to Google Cloud
+    needs: release
+    if: needs.release.outputs.tag != '' && vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''
+    # Windows, because the deploy scripts are the ones used on a PC.
+    runs-on: windows-latest
+    timeout-minutes: 90
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT_ID: carepathai-516523
+      TAG: ${{ needs.release.outputs.tag }}
+    steps:
+      # Keep the files as committed: Windows line endings would break the Linux containers.
+      - run: git config --global core.autocrlf false
+        shell: powershell
+      - uses: actions/checkout@v5
+        with:
+          path: carepathai
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: kingQueue/healthcare_ops_mcp
+          ref: main
+          path: healthcare_ops_mcp
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: carepath-github-deploy@carepathai-516523.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+      - name: Deploy the published version
+        shell: powershell
+        working-directory: carepathai
+        run: .\deploy\scripts\deploy-from-github.ps1 -Tag $env:TAG -ProjectId $env:PROJECT_ID

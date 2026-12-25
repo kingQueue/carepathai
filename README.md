@@ -3,36 +3,56 @@
 This is the non-AI foundation for the CarePath healthcare operations copilot. It uses only
 synthetic patients and creates deterministic discharge-plan shells that require human approval.
 
-## Project site and CI
+## Website and CI
 
-`site/` is a static GitHub Pages site: a Google Cloud architecture map with a plain-language
-summary (`index.html`) and an integration contract for agents (`agents.html`, indexed by
-`llms.txt`). `.github/workflows/pages.yml` publishes it when `site/` changes on `main`; set
-**Settings > Pages > Source** to **GitHub Actions** once. `.github/workflows/ci.yml` runs ruff,
-`manage.py check`, pytest, and `terraform validate` for the cheap stack on every pull request and
-every push to `main` or `release`. CI needs no Google Cloud credentials.
+The project website is in its own repository,
+[carepath_website](https://github.com/kingQueue/carepath_website), and is published at
+https://kingqueue.github.io/carepath_website/.
+
+`.github/workflows/ci.yml` runs ruff, `manage.py check`, pytest, and `terraform validate` for the
+cheap stack on every pull request and every push to `main` or `release`. CI needs no Google Cloud
+credentials.
 
 ## Releasing
 
-Work lands on `main`. The `release` branch holds what may ship, and each version is a tag
-(`vX.Y.Z`) with a GitHub release. GitHub has no access to Google Cloud: the deploy runs on a
-trusted PC, from the published tag.
+Work lands on `main`. The `release` branch holds what ships, and merging into it releases and
+deploys:
 
-1. Merge `main` into `release` with a pull request, and wait for **CI** and **Red Red Oak** to pass
-   on `release`.
-2. Run the **release** workflow (Actions tab) with a version such as `1.0.0`. It checks both runs
-   passed on that commit and that the version is new, then creates a **draft** release.
-3. Review the notes and publish the draft. This creates the tag.
-4. Deploy that tag:
+1. Open a pull request from `main` to `release` and merge it. Put `[minor]` or `[major]` in its
+   title for a bigger version step; otherwise the last number goes up (`v1.0.1` to `v1.0.2`).
+2. The **release** workflow waits for **CI** and **Red Red Oak** to pass on that commit, then
+   publishes the tag and GitHub release. If either fails, nothing is released.
+3. It deploys that tag with `deploy-release.ps1`: image builds, security gate, the release gate on
+   Gemini, then the app. The app keeps its old version unless the gates pass. Each deploy costs a
+   little for the builds, scans and Gemini calls.
 
-   ```powershell
-   .\deploy\scripts\deploy-release.ps1 -Tag v1.0.1 -ProjectId carepathai-516523 -SkipBudget
-   ```
+The MCP server ships from the pushed `main` of `healthcare_ops_mcp` at that moment.
 
-   It refuses a tag that is not published or not on `release`, checks the tagged commit out in a
-   temporary folder, and runs that commit's `deploy.ps1` with its security and release gates. The
-   MCP server ships from the pushed `main` of `healthcare_ops_mcp`. Add `-CheckOnly` to run the
-   checks without deploying. To go back, deploy an earlier tag the same way.
+**To go back,** run the workflow from the Actions tab on the `release` branch with an earlier tag.
+The same field retries a version whose deploy failed.
+
+**Connect GitHub to Google Cloud (once).** Until this is done, versions are published but not
+deployed. Run this on a PC signed in to gcloud as the project owner, then add the variable it
+prints to the repository:
+
+```powershell
+.\deploy\scripts\setup-github-deploy.ps1 -ProjectId carepathai-516523
+```
+
+- No key is stored. Google accepts only a short-lived identity from `release.yml` on the
+  `release` branch, in the `production` environment. Anyone who can merge to `release` can
+  deploy, so protect that branch.
+- The deploy account cannot edit project access, create service accounts or change who may sign in
+  (`iap_principals`). Deploy a change to any of those from your PC.
+- `terraform.tfvars` stays out of Git; the script copies it to the private Terraform state bucket.
+  Run it again with `-SettingsOnly` after changing the file.
+- Actions logs are public, so the full deploy log is saved in the same private bucket.
+
+**From a PC,** the same tag can still be deployed (`-CheckOnly` stops before Google Cloud):
+
+```powershell
+.\deploy\scripts\deploy-release.ps1 -Tag v1.0.1 -ProjectId carepathai-516523 -SkipBudget
+```
 
 **Accepted vulnerabilities.** The security gate blocks every known vulnerability except the few
 listed, with an expiry date, under `_ACCEPTED_VULNERABILITIES` in `cloudbuild.security.yaml` and
