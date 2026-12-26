@@ -85,6 +85,8 @@ substitutions:
   # expiry date on, an entry blocks again. None had a fixed release, and CarePath calls none of
   # them directly: orjson (4) comes with langsmith and langgraph-sdk, pillow (1) with reportlab,
   # libexpat (4) with the base image's Python; neither CarePath nor the MCP server parses XML.
+  # Added on 2026-12-25: SQLite 3.55.0 (2) in the base image. Both are in its FTS5 full-text search,
+  # which neither CarePath nor the MCP server uses.
   # Remove an entry as soon as a fixed release exists. Keep this list the same in
   # cloudbuild.security.yaml and cloudbuild.scan.yaml.
   _ACCEPTED_VULNERABILITIES: >-
@@ -97,6 +99,8 @@ substitutions:
     GHSA-3h8c-j6x8-w4cj:CVE-2026-137992:2027-01-31
     GHSA-x686-hxrw-3g44:CVE-2026-141596:2027-01-31
     GHSA-fc85-fwhq-fx96:CVE-2026-154165:2027-01-31
+    GHSA-p39x-cf59-8p6v:CVE-2026-154739:2027-01-31
+    GHSA-7hgg-ggrc-55cr:CVE-2026-154740:2027-01-31
 
 options:
   logging: CLOUD_LOGGING_ONLY
