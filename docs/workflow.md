@@ -183,8 +183,10 @@ kidney and fall rules, allergies, the pharmacy call at 8 active medications, rec
 (partner abuse, homelessness, an overdose), and what the request asks for by name. Each has a
 `rule_id`. The model adds only what else this patient needs; its action is dropped only when it
 repeats a rule and names no condition or medication that the rule leaves out. The same module writes
-the document sections that repeat approved facts: allergies, every active medication, stopped
-medications, follow-up and all approved actions. These rules copy numbers from the policy files, so
+the document sections that repeat approved facts: every recorded condition, allergies, every active
+medication, stopped medications, follow-up and all approved actions. Social and private entries, such
+as partner abuse, are listed only in the care-team section, which is removed before the patient gets
+the papers. These rules copy numbers from the policy files, so
 update them when a policy changes. When a window depends on
 something the record cannot show, such as whether an opioid is new, the plan states both windows
 and the condition. The safety reviewer lists what the plan already covers before it asks for

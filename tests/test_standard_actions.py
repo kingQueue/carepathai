@@ -193,11 +193,46 @@ def test_the_document_lists_every_medication_and_approved_action():
     actions = next(
         text for title, text in body.items() if title.startswith("For the Care Team Only")
     )
-    assert actions.count("\n") == 39
+    assert actions.count("\n") == 40
+    assert actions.endswith("- Also on the record: Victim of intimate partner abuse.")
     assert "Medication 3: recommended to stop" in body["Medications You Must STOP Taking"]
     assert "None recorded, to be confirmed" in body["Allergies"]
     # Sensitive findings stay out of the diagnoses a patient could read.
     assert "Anemia" in body["Diagnoses"] and "abuse" not in body["Diagnoses"]
+
+
+def test_the_document_lists_every_condition_when_the_request_names_none():
+    diagnoses = [
+        "Anemia (disorder)",
+        "Prediabetes (finding)",
+        "Body mass index 30+ - obesity (finding)",
+        "History of myocardial infarction (situation)",
+        "Joint pain",
+    ]
+    others = [
+        "Victim of sexual abuse (finding)",
+        "Physical abuse (disorder)",
+        "History of domestic violence (situation)",
+        "Medication review due (situation)",
+        "Refugee (person)",
+        "A finding nobody has seen before (finding)",
+    ]
+    context = {"patient_summary": {"conditions": [*diagnoses, *others, "Anemia (disorder)"]}}
+    plan = {"actions": [], "medication_safety_flags": []}
+    sections = document_sections(plan, context, "Go home", human_decision=False)
+    body = {item["heading"]: item["body"] for item in sections}
+    listed = body["Diagnoses"].split("\n")[:-1]
+    assert listed == [f"- {name.rsplit(' (', 1)[0]}" for name in diagnoses]
+    care_team = body["For the Care Team Only: Remove Before Giving Papers to the Patient"]
+    assert all(name.rsplit(" (", 1)[0] in care_team for name in others)
+    # The writer's own list is replaced, but not advice about a diagnosis.
+    own = [
+        {"heading": "Active Conditions", "body": "COPD."},
+        {"heading": "Living With Your Diagnosis", "body": "Kept."},
+    ]
+    merged = merge_document_sections(own, sections, "Go home")
+    assert merged[0] == {"heading": "Diagnoses", "body": body["Diagnoses"]}
+    assert merged[1]["body"] == "Kept."
 
 
 def test_a_discharge_summary_has_every_required_section_in_order():

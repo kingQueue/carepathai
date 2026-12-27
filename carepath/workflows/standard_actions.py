@@ -679,14 +679,41 @@ def _stop_lines(plan: dict) -> list[str]:
     return lines
 
 
-def _diagnosis_lines(summary: dict) -> list[str]:
-    return list(
-        dict.fromkeys(
-            str(name).removesuffix(" (disorder)")
-            for name in summary.get("conditions") or []
-            if str(name).endswith("(disorder)")
+# Never in papers the patient takes home, however the record labels it.
+PRIVATE = re.compile(
+    r"victim|violence|assault|partner abuse|(?:domestic|physical|sexual|emotional|child|elder) "
+    r"abuse|neglect|criminal|prison|incarcerat",
+    re.IGNORECASE,
+)
+# Records use "finding" for symptoms and for social facts. Only these are listed as diagnoses.
+CLINICAL_FINDING = re.compile(
+    r"pain|ache\b|fever|diabetes|obes|body mass|overweight|pregnan|diarrhea|dental|alcohol|drugs|"
+    r"smok|tobacco|abnormal|hypertens|anemia|bleed|cough|nausea|vomit|dizz|fatigue|swelling|edema",
+    re.IGNORECASE,
+)
+RECORD_TAG = re.compile(r" \((disorder|finding|situation|person|morphologic abnormality)\)$")
+# Only a section that is about nothing else.
+DIAGNOSES_HEADING = (
+    r"^(?:(?:active|current|recorded|discharge|principal|other) )*"
+    r"(?:diagnos[ie]s|(?:medical )?conditions|problem list)$"
+)
+
+
+def _recorded_conditions(summary: dict) -> tuple[list[str], list[str]]:
+    """Every condition on the record: the diagnoses, and the rest for the care team only.
+
+    An unknown finding goes to the care team. It may be private, and it is still in the document."""
+    diagnoses, others = [], []
+    for item in dict.fromkeys(str(name) for name in summary.get("conditions") or []):
+        tag = RECORD_TAG.search(item)
+        kind, name = (tag[1], item[: tag.start()]) if tag else ("", item)
+        clinical = (
+            kind in ("", "disorder", "morphologic abnormality")
+            or (kind == "situation" and "history" in name.casefold())
+            or bool(CLINICAL_FINDING.search(name))
         )
-    )
+        (diagnoses if clinical and not PRIVATE.search(name) else others).append(name)
+    return list(dict.fromkeys(diagnoses)), list(dict.fromkeys(others))
 
 
 def document_sections(
@@ -709,16 +736,21 @@ def document_sections(
         f"{', '.join(item['medications'])}: {item['concern']} {item['recommended_review']}"
         for item in plan.get("medication_safety_flags", [])
     ]
+    diagnoses, others = _recorded_conditions(summary)
     sections = []
+    if summary:
+        body = (
+            f"{_bullets(diagnoses)}\nFrom the record, which may include resolved conditions. "
+            "Clinician to confirm which are active and which is the principal diagnosis."
+            if diagnoses
+            else "None recorded. To be confirmed by the clinician."
+        )
+        documentation = DOCUMENTATION.search(request)
+        sections.append(
+            ("Diagnoses", body, SUMMARY_SECTIONS[1][1] if documentation else DIAGNOSES_HEADING)
+        )
     if DOCUMENTATION.search(request):
-        diagnoses = _diagnosis_lines(summary)
         sources = {key for item in plan["actions"] for key in item.get("citations") or []}
-        if diagnoses:
-            body = (
-                f"{_bullets(diagnoses)}\nFrom the record. Clinician to confirm which are active "
-                "and which is the principal diagnosis."
-            )
-            sections.append(("Diagnoses", body, SUMMARY_SECTIONS[1][1]))
         if sources:
             sections.append(
                 ("Policies Applied", _bullets(sorted(sources)), SUMMARY_SECTIONS[10][1])
@@ -758,7 +790,10 @@ def document_sections(
     sections.append(
         (
             "For the Care Team Only: Remove Before Giving Papers to the Patient",
-            _bullets([item["action"] for item in plan["actions"]]),
+            _bullets(
+                [item["action"] for item in plan["actions"]]
+                + ([f"Also on the record: {'; '.join(others)}."] if others else [])
+            ),
             r"care team only",
         )
     )
