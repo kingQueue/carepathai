@@ -19,6 +19,8 @@ deploys:
 
 1. Open a pull request from `main` to `release` and merge it. Put `[minor]` or `[major]` in its
    title for a bigger version step; otherwise the last number goes up (`v1.0.1` to `v1.0.2`).
+   Leave the description empty and GitHub writes it from the commits within a minute, and keeps it
+   up to date. It never changes a description you wrote yourself.
 2. The **release** workflow waits for **CI** and **Red Red Oak** to pass on that commit, then
    publishes the tag and GitHub release. If either fails, nothing is released.
    Red Red Oak looks only at what changed since the last commit that passed: changed files, new or
