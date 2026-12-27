@@ -61,7 +61,7 @@ jobs:
         run: bash deploy/scripts/create-release.sh
       - name: Say how to deploy by hand
         if: vars.GCP_WORKLOAD_IDENTITY_PROVIDER == '' && steps.publish.outputs.tag != ''
-        run: echo "Published, not deployed. GitHub is not connected to Google Cloud yet (README, Releasing)." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "Published, not deployed. GitHub is not connected to Google Cloud yet (docs/releasing.md)." >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     name: Deploy to Google Cloud

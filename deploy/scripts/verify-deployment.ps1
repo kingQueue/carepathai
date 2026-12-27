@@ -34,7 +34,7 @@ if ($Pass -eq "cheap") {
   if ($anonymous.Code -ne 302 -or $anonymous.Location -notmatch '^https://accounts\.google\.com/') {
     throw ("Expected IAP to redirect anonymous callers to Google sign-in, got HTTP " +
       "$($anonymous.Code). A 502 that says 'Empty Google Account OAuth client' means IAP still " +
-      "needs a custom OAuth client (see README, Cloud security controls).")
+      "needs a custom OAuth client (see docs/google-cloud.md, Cloud security controls).")
   }
   $mcpUrl = $outputs.mcp_service_url.value
   if ($mcpUrl) {
