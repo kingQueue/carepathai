@@ -166,7 +166,8 @@ def test_flash_lite_client_disables_reasoning_and_reports_estimated_cost(monkeyp
     assert "gemini-3.1-flash-lite" in captured["url"]
     assert captured["body"]["generationConfig"]["thinkingConfig"]["thinkingBudget"] == 0
     assert result.usage.reasoning_enabled is False
-    assert result.usage.estimated_cost_usd > 0
+    # The standard price: $0.25 per million input tokens and $1.50 per million output tokens.
+    assert result.usage.estimated_cost_usd == pytest.approx(0.0004)
 
 
 def test_estimated_evaluation_suite_cost_must_remain_under_configured_ceiling():

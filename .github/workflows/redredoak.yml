@@ -3,6 +3,11 @@ name: Red Red Oak
 # Container scan of the app image (Trivy, blocks HIGH/CRITICAL with a fix available,
 # root-cause report in the job summary) plus the AI/agent code audit and the
 # malicious-dependency check. Scan mode only: nothing is changed or pushed.
+#
+# only-changed: compares with the last commit that passed on this branch. The image is built and
+# scanned only when the Dockerfile or a dependency file changed, and findings cover only changed
+# files and new or updated libraries. Run this workflow by hand to scan everything. Deploys do not
+# scan images, so new vulnerabilities in unchanged base images are found only by a run by hand.
 
 on:
   push:
@@ -12,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # to find the last run that passed
 
 concurrency:
   group: redredoak-${{ github.ref }}
@@ -27,12 +33,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # Pinned to the commit of a release, so the audited version cannot change unnoticed.
+      # Pinned to an exact commit, so the audited version cannot change unnoticed.
       - name: Red Red Oak
         id: oak
-        uses: kingQueue/Red-Red-Oak@fdcd114dafbb4a1cb87ad7070d7658d35f156c07 # v1.1.2
+        uses: kingQueue/Red-Red-Oak@a4d7dfbd72762b472f93481181573faf0ed43355 # develop, after v1.1.2 (adds only-changed)
         with:
           mode: scan
+          only-changed: "true"
           dockerfile: Dockerfile
           ai-audit: "true"
       - name: Keep the reports

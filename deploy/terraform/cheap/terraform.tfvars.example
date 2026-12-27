@@ -2,7 +2,7 @@ project_id         = "carepath-demo-unique-id"
 region             = "us-central1"
 billing_account    = "billingAccounts/000000-000000-000000"
 monthly_budget_usd = 10
-# Images are passed by digest; deploy.ps1 resolves them after the build and scan.
+# Images are passed by digest; deploy.ps1 resolves them after the build and security gate.
 container_image     = "us-central1-docker.pkg.dev/carepath-demo-unique-id/carepath/app@sha256:<64 hex>"
 mcp_container_image = "us-central1-docker.pkg.dev/carepath-demo-unique-id/carepath/healthcare-ops-mcp@sha256:<64 hex>"
 policy_bucket_name = "carepath_ai_policy_bucket"

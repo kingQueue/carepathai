@@ -680,6 +680,8 @@ def _stop_lines(plan: dict) -> list[str]:
 
 
 # Never in papers the patient takes home, however the record labels it.
+CARE_TEAM_HEADING = "For the Care Team Only: Remove Before Giving Papers to the Patient"
+
 PRIVATE = re.compile(
     r"victim|violence|assault|partner abuse|(?:domestic|physical|sexual|emotional|child|elder) "
     r"abuse|neglect|criminal|prison|incarcerat",
@@ -789,7 +791,7 @@ def document_sections(
         sections.append(("Follow-Up", _bullets([*booked, *visits]), FOLLOWUP_HEADING))
     sections.append(
         (
-            "For the Care Team Only: Remove Before Giving Papers to the Patient",
+            CARE_TEAM_HEADING,
             _bullets(
                 [item["action"] for item in plan["actions"]]
                 + ([f"Also on the record: {'; '.join(others)}."] if others else [])

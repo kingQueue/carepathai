@@ -4,7 +4,7 @@
     python scripts/pin_base_images.py --check Dockerfile    # exit 1 if any FROM is unpinned
 
 Builds then reproduce exactly, and a new upstream image (with new fixes or new vulnerabilities)
-arrives only when this script is run and the result committed, scanned and released.
+arrives only when this script is run and the result committed and released.
 """
 
 from __future__ import annotations

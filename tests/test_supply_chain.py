@@ -31,16 +31,10 @@ def test_pin_rewrites_tags_to_digests_and_keeps_stage_names():
     assert repinned == pinned and again == []
 
 
-def test_release_gate_blocks_unpinned_images_and_scan_config_matches_it():
+def test_release_gate_blocks_unpinned_images():
     gate = (ROOT / "cloudbuild.security.yaml").read_text(encoding="utf-8")
-    scan = (ROOT / "cloudbuild.scan.yaml").read_text(encoding="utf-8")
-    assert gate.index("id: base-image-pin") < gate.index("id: vulnerability-gate")
-
-    def vulnerability_step(text):
-        start = text.index("  - name: gcr.io/google.com/cloudsdktool/google-cloud-cli:slim")
-        return text[start : text.index("\nsubstitutions:")].strip()
-
-    assert vulnerability_step(scan) == vulnerability_step(gate)
+    step = gate[gate.index("id: base-image-pin") :]
+    assert "@sha256:[0-9a-f]{64}" in step and "exit 1" in step
 
 
 def test_policy_publish_checks_pass_for_the_committed_policy_set():

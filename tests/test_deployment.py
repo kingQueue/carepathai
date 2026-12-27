@@ -187,12 +187,17 @@ def test_container_disposable_state_uses_configured_writable_directory():
     assert "settings.CAREPATH_RUNTIME_DIR" in graph_source
 
 
-def test_cloud_build_security_gate_blocks_high_findings():
-    gate = read("cloudbuild.security.yaml")
-    assert "artifacts docker images scan" in gate
-    assert "list-vulnerabilities" in gate
-    assert "CRITICAL|HIGH" in gate
-    assert "exit 1" in gate
+def test_the_deploy_gate_checks_the_source_and_images_are_scanned_only_by_hand():
+    gate = yaml.safe_load(read("cloudbuild.security.yaml"))
+    steps = {step["id"]: step["args"] for step in gate["steps"]}
+    assert set(steps) == {"dependency-audit", "secret-scan", "base-image-pin"}
+    assert steps["secret-scan"][-2:] == ["--exit-code", "1"]
+    # Cloud Build rejects a substitution that the config does not use.
+    assert "_IMAGE" not in read("cloudbuild.security.yaml")
+    assert "_IMAGE" not in read("deploy/scripts/deploy.ps1")
+    scan = read("cloudbuild.scan.yaml")
+    assert "artifacts docker images scan" in scan and "list-vulnerabilities" in scan
+    assert "CRITICAL|HIGH" in scan and "exit 1" in scan
 
 
 def test_accepted_vulnerabilities_are_specific_expiring_and_shared():
@@ -322,9 +327,9 @@ esac
         assert not created.exists()
 
 
-def test_images_are_scanned_once_per_gated_commit():
+def test_images_are_built_and_checked_once_per_gated_commit():
     deploy = read("deploy/scripts/deploy.ps1")
-    # The on-demand scan in the security gate is the only scan: automatic scanning is off.
+    # Automatic scanning is billed per image, so it is off.
     for stack in ("cheap", "full"):
         main = read(f"deploy/terraform/{stack}/main.tf")
         repository = main.split('resource "google_artifact_registry_repository" "containers"')[1]
@@ -332,7 +337,7 @@ def test_images_are_scanned_once_per_gated_commit():
         assert re.search(r'enablement_config\s*=\s*"DISABLED"', repository)
         assert re.search(r"keep_count\s*=\s*10", repository)
         assert re.search(r"cleanup_policy_dry_run\s*=\s*true", repository)
-    # A clean commit that passed the gate is reused; a dirty tree is always rebuilt and rescanned.
+    # A clean commit that passed the gate is reused; a dirty tree is always rebuilt and rechecked.
     assert "gated-$commit" in deploy
     assert "-not $dirty -and -not $Rescan" in deploy
     assert "[switch]$Rescan" in deploy

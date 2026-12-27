@@ -178,7 +178,7 @@ INFERENCE_LOG_SOURCE = env("INFERENCE_LOG_SOURCE", default="local")
 INFERENCE_SELF_CHECK = env.bool("INFERENCE_SELF_CHECK", default=False)
 COST_SELF_CHECK_MAX_MODEL_CALLS = env.int("COST_SELF_CHECK_MAX_MODEL_CALLS", default=14)
 COST_SELF_CHECK_MAX_TOTAL_TOKENS = env.int("COST_SELF_CHECK_MAX_TOTAL_TOKENS", default=200000)
-COST_SELF_CHECK_MAX_USD = env.float("COST_SELF_CHECK_MAX_USD", default=0.05)
+COST_SELF_CHECK_MAX_USD = env.float("COST_SELF_CHECK_MAX_USD", default=0.09)
 # Free-form administrator prompts allowed on one workflow.
 CUSTOM_PROMPTS_PER_WORKFLOW = env.int("CUSTOM_PROMPTS_PER_WORKFLOW", default=10)
 # Release gate (carepath/evaluation/release_gate.py): the Vertex AI Gen AI evaluation service
@@ -198,12 +198,14 @@ COST_MAX_PATIENT_POLICY_CHUNKS = env.int("COST_MAX_PATIENT_POLICY_CHUNKS", defau
 # Six steps, one best practice, and one revised plan with its second safety review.
 COST_WORKFLOW_MAX_MODEL_CALLS = env.int("COST_WORKFLOW_MAX_MODEL_CALLS", default=9)
 COST_WORKFLOW_MAX_TOTAL_TOKENS = env.int("COST_WORKFLOW_MAX_TOTAL_TOKENS", default=150000)
-COST_WORKFLOW_MAX_USD = env.float("COST_WORKFLOW_MAX_USD", default=0.05)
+COST_WORKFLOW_MAX_USD = env.float("COST_WORKFLOW_MAX_USD", default=0.09)
 COST_EVALUATION_SUITE_CEILING_USD = env.float("COST_EVALUATION_SUITE_CEILING_USD", default=0.25)
 COST_EVALUATION_BATCH_SIZE = env.int("COST_EVALUATION_BATCH_SIZE", default=20)
 # Estimates are deliberately configurable so price changes do not require a code release.
-COST_FLASH_INPUT_PER_MILLION = env.float("COST_FLASH_INPUT_PER_MILLION", default=0.1375)
-COST_FLASH_OUTPUT_PER_MILLION = env.float("COST_FLASH_OUTPUT_PER_MILLION", default=0.825)
+# These are the standard prices of Gemini 3.1 Flash-Lite at the global endpoint. The workflow
+# calls it directly, so the half-price batch rate does not apply.
+COST_FLASH_INPUT_PER_MILLION = env.float("COST_FLASH_INPUT_PER_MILLION", default=0.25)
+COST_FLASH_OUTPUT_PER_MILLION = env.float("COST_FLASH_OUTPUT_PER_MILLION", default=1.50)
 COST_STRONG_INPUT_PER_MILLION = env.float("COST_STRONG_INPUT_PER_MILLION", default=1.25)
 COST_BATCH_DISCOUNT = env.float("COST_BATCH_DISCOUNT", default=0.50)
 

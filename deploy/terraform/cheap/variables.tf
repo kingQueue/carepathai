@@ -7,7 +7,7 @@ variable "container_image" {
   type    = string
   default = "us-docker.pkg.dev/cloudrun/container/hello"
   validation {
-    # Deploy by immutable digest so the image that passed scanning is the one that runs.
+    # Deploy by immutable digest so the image that passed the gate is the one that runs.
     condition     = can(regex("@sha256:[0-9a-f]{64}$", var.container_image)) || var.container_image == "us-docker.pkg.dev/cloudrun/container/hello"
     error_message = "Pass the image by digest (...@sha256:<64 hex>), not by tag."
   }
@@ -17,7 +17,7 @@ variable "mcp_container_image" {
   default     = "us-docker.pkg.dev/cloudrun/container/hello"
   description = "Standalone image built from the healthcare_ops_mcp repository."
   validation {
-    # Deploy by immutable digest so the image that passed scanning is the one that runs.
+    # Deploy by immutable digest so the image that passed the gate is the one that runs.
     condition     = can(regex("@sha256:[0-9a-f]{64}$", var.mcp_container_image)) || var.mcp_container_image == "us-docker.pkg.dev/cloudrun/container/hello"
     error_message = "Pass the image by digest (...@sha256:<64 hex>), not by tag."
   }

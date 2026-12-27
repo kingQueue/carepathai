@@ -146,6 +146,7 @@
     "mcp_process_boundary_tested": true,
     "owasp_regression_suite": "tests/test_owasp_release.py",
     "security_report": "docs/owasp-red-team-final.md",
-    "container_vulnerability_gate": "cloudbuild.security.yaml"
+    "release_security_gate": "cloudbuild.security.yaml",
+    "manual_image_scan": "cloudbuild.scan.yaml"
   }
 }
