@@ -8,7 +8,7 @@ param(
   [string]$McpRepoRoot = "",
   # Skip Terraform's budget when one already exists (for example, created in the console).
   [switch]$SkipBudget,
-  # Rebuild and rescan images even when the commit already passed the security gate.
+  # Rebuild and recheck images even when the commit already passed the security gate.
   [switch]$Rescan
 )
 
@@ -108,7 +108,7 @@ Assert-Exit "Foundation apply"
 if ($Pass -eq "cheap" -and -not (Select-String -Path (Join-Path $stack "terraform.tfvars") -Pattern "^\s*iap_principals\s*=" -Quiet -ErrorAction SilentlyContinue)) {
   throw "Set iap_principals in deploy/terraform/cheap/terraform.tfvars (see terraform.tfvars.example)."
 }
-# Deploy the exact images that were built and scanned: resolve tags to immutable digests.
+# Deploy the exact images that were built and checked: resolve tags to immutable digests.
 function Find-ImageDigest([string]$Reference) {
   # Windows PowerShell 5.1 turns a native command's stderr into a terminating error under Stop.
   $ErrorActionPreference = "Continue"
@@ -123,10 +123,11 @@ function Resolve-ImageDigest([string]$Reference) {
   return $resolved
 }
 
-# Build an image, then run the security gate on it: dependency audit, secret scan and image
-# vulnerability scan. A clean commit that passed is tagged gated-<commit>, and later deploys of
-# that commit reuse the gated digest instead of building and scanning it again (-Rescan forces
-# both). A working tree with uncommitted changes is always built and scanned, and never tagged.
+# Build an image, then run the security gate on its source: dependency audit, secret scan and
+# pinned base images. The image itself is not scanned (scripts/scan-deployed-images.ps1 does that
+# by hand). A clean commit that passed is tagged gated-<commit>, and later deploys of that commit
+# reuse the gated digest instead of building and checking it again (-Rescan forces both). A working
+# tree with uncommitted changes is always built and checked, and never tagged.
 $registry = "$Region-docker.pkg.dev/$ProjectId/carepath"
 $securityConfig = Join-Path $repoRoot "cloudbuild.security.yaml"
 function Publish-GatedImage([string]$SourceRoot, [string]$Name, [string]$Label) {
@@ -144,8 +145,7 @@ function Publish-GatedImage([string]$SourceRoot, [string]$Name, [string]$Label) 
   gcloud builds submit $SourceRoot --tag $image --project $ProjectId | Out-Host
   Assert-Exit "$Label image build"
   $reference = Resolve-ImageDigest $image
-  gcloud builds submit $SourceRoot --config $securityConfig --project $ProjectId `
-    --substitutions "_IMAGE=$reference" | Out-Host
+  gcloud builds submit $SourceRoot --config $securityConfig --project $ProjectId | Out-Host
   Assert-Exit "$Label security gate"
   if ($dirty) {
     Write-Warning "$Label source has uncommitted changes, so this image is not tagged as gated."

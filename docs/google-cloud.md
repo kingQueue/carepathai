@@ -24,7 +24,7 @@ Every control below is switched on by the cheap Terraform stack only.
 | MCP trust | MCP ingress is internal-only, reached through Direct VPC egress with Private Google Access. Each call carries a 5-minute actor assertion signed by the app's service account with IAM `signJwt` (`MCP_ACTOR_ASSERTION_SIGNER`). The MCP server checks that it matches the call's actor, roles and patient scope. |
 | Audit | Application audit events are written as structured logs (`AUDIT_LOG_EXPORT`) to a log bucket kept for 365 days. Cloud Healthcare Data Access logs are on. |
 | Secrets | Generated as ephemeral values and written write-only, so no secret value is stored in Terraform state (Terraform >= 1.11). |
-| Supply chain | Logs and SQLite files are excluded from uploads. Images are deployed by digest after `cloudbuild.security.yaml` passes: pip-audit, gitleaks, a check that every base image is pinned by digest, and the image vulnerability scan, run once per commit (`gated-<commit>` tag). |
+| Supply chain | Logs and SQLite files are excluded from uploads. Images are deployed by digest after `cloudbuild.security.yaml` passes: pip-audit, gitleaks and a check that every base image is pinned by digest, run once per commit (`gated-<commit>` tag). Images are not scanned during a deploy: Red Red Oak scans the app image on GitHub when its Dockerfile or a dependency file changes, and `scripts/scan-deployed-images.ps1` scans both live images by hand. |
 
 Before the first deploy:
 
@@ -43,23 +43,25 @@ Before the first deploy:
 3. Run `deploy/scripts/deploy-cheap.ps1`. If a budget already exists, add `-SkipBudget`.
    The script stops at the first failed step.
 
-   Each image is built and scanned only once per commit. After an image passes the security
-   gate, the script tags it `gated-<commit>`. A later deploy of the same clean commit reuses that
-   digest, so a re-run after a failed apply, or a deploy where only the app changed, scans
-   nothing it has already scanned. Uncommitted changes are always built and scanned, and never
-   tagged. `-Rescan` forces a fresh build and scan, for example to pick up newly published
-   vulnerabilities. Artifact Registry's automatic scanning is off because the gate's on-demand
-   scan already covers every new image. Policy edits need no deploy at all: copy them to the
+   Each image is built and checked only once per commit. After it passes the security gate, the
+   script tags it `gated-<commit>`. A later deploy of the same clean commit reuses that digest,
+   so a re-run after a failed apply, or a deploy where only the app changed, repeats nothing.
+   Uncommitted changes are always built and checked, and never tagged. `-Rescan` forces a fresh
+   build and check. Policy edits need no deploy at all: copy them to the
    policy bucket. The repository's cleanup policy (keep the 10 newest images per package, delete
    older than 30 days) starts in dry-run mode; set `cleanup_policy_dry_run = false` once its
    logged deletions look right.
 
    **Base images** are pinned by digest in both Dockerfiles, and the security gate rejects an
-   unpinned `FROM`. To take a newer Chainguard image (for example, one that fixes a CVE the gate
+   unpinned `FROM`. To take a newer Chainguard image (for example, one that fixes a CVE a scan
    reported), run `python scripts/pin_base_images.py Dockerfile ..\healthcare_ops_mcp\Dockerfile`,
-   commit, and deploy. **Deployed images** are not rescanned automatically. Run
-   `scripts/scan-deployed-images.ps1` by hand, for example before a demo, to check them against
-   vulnerabilities published since they were built (about $0.26 per image).
+   commit, and deploy.
+
+   **Image vulnerabilities.** Deploys do not scan images, and Artifact Registry's automatic
+   scanning is off, because each scan is billed. Nothing else checks the MCP server image, or
+   finds new vulnerabilities in an unchanged base image. Run `scripts/scan-deployed-images.ps1`
+   by hand, for example once a month or before a demo, to scan both live images (about $0.26 per
+   image).
 
    **Policies** are published with `python scripts/publish_policies.py`: it dry-runs by default
    and uploads with `--apply`. It refuses to publish when any of these checks fails:
@@ -117,7 +119,7 @@ local span table and optional LangSmith mirror work as before.
   On a new project, Cloud Monitoring can reject the SLOs and the cost alert until the new
   log-based metrics have propagated (up to about 10 minutes). If that happens, the first
   deploy fails at the stack apply; run it again.
-- **Release gate.** `deploy.ps1` builds and scans the images, then runs the Cloud Run job
+- **Release gate.** `deploy.ps1` builds and checks the images, then runs the Cloud Run job
   `carepath-release-gate` before carepath-demo is promoted. The job uses the new app image,
   the app's identity and the same configuration.
   - It drives the four synthetic cases in `data/evaluations/v2-cloud/cases.json` through the

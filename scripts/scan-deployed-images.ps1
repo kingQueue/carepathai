@@ -1,6 +1,6 @@
-# Rescan the images Cloud Run is serving right now for vulnerabilities published since they
-# were built. Automatic Artifact Registry scanning is off (deploy.ps1 scans each new image once),
-# so run this by hand, for example before a demo. Each image scan is billed (about $0.26).
+# Scan the images Cloud Run is serving right now for known vulnerabilities. Neither deploys nor
+# Artifact Registry scan them, so run this by hand, for example once a month or before a demo.
+# Each image scan is billed (about $0.26).
 param(
   [string]$ProjectId = "carepathai-516523",
   [string]$Region = "us-central1",

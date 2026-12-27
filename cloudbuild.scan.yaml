@@ -1,6 +1,5 @@
-# Rescan an already-deployed image for vulnerabilities published since it was built.
-# Run through scripts/scan-deployed-images.ps1. The step matches the release gate's
-# vulnerability-gate step (tests/test_deployment.py keeps the two identical).
+# Scan an already-deployed image for vulnerabilities. Run through scripts/scan-deployed-images.ps1.
+# Deploys do not scan images, so this runs only by hand.
 steps:
   - name: gcr.io/google.com/cloudsdktool/google-cloud-cli:slim
     id: vulnerability-gate

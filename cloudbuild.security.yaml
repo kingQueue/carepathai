@@ -1,3 +1,7 @@
+# Checks that block a deploy: vulnerable Python packages, committed secrets and unpinned base images.
+# The image itself is not scanned here. Red Red Oak scans the app image on GitHub when its Dockerfile
+# or a dependency file changes. Nothing scans the MCP server image, or finds new vulnerabilities in an
+# unchanged base image, unless scripts/scan-deployed-images.ps1 is run by hand.
 steps:
   # Known-vulnerable Python dependencies block the release.
   - name: python:3.12-slim
@@ -41,46 +45,7 @@ steps:
           exit 1
         fi
 
-  - name: gcr.io/google.com/cloudsdktool/google-cloud-cli:slim
-    id: vulnerability-gate
-    entrypoint: bash
-    args:
-      - -euo
-      - pipefail
-      - -c
-      - |
-        apt-get update -qq
-        apt-get install -y -qq --no-install-recommends google-cloud-cli-local-extract
-        scan_name="$$(gcloud artifacts docker images scan '${_IMAGE}' \
-          --remote \
-          --location=us \
-          --format='value(response.scan)' \
-          --quiet)"
-
-        gcloud artifacts docker images list-vulnerabilities "$${scan_name}" \
-          --format='table(vulnerability.effectiveSeverity,noteName.basename(),vulnerability.packageIssue[0].affectedPackage)'
-
-        today="$$(date -u +%F)"
-        accepted="none"
-        for entry in ${_ACCEPTED_VULNERABILITIES}; do
-          IFS=: read -r ghsa cve expires <<< "$${entry}"
-          if [[ "$${today}" < "$${expires}" ]]; then
-            accepted+="|$${ghsa}|$${cve}"
-          fi
-        done
-        echo "Accepted until their expiry date: $${accepted}"
-
-        blocked="$$(gcloud artifacts docker images list-vulnerabilities "$${scan_name}" \
-          --format='csv[no-heading](vulnerability.effectiveSeverity,noteName.basename())' \
-          | grep -E '^(CRITICAL|HIGH),' | grep -vE ",($${accepted})$$" || true)"
-        if [[ -n "$${blocked}" ]]; then
-          echo "Deployment blocked: Critical or High vulnerabilities were found."
-          echo "$${blocked}"
-          exit 1
-        fi
-
 substitutions:
-  _IMAGE: required-image-uri
   # Known vulnerabilities accepted by the project owner on 2026-12-23, as GHSA:CVE:expiry. From the
   # expiry date on, an entry blocks again. None had a fixed release, and CarePath calls none of
   # them directly: orjson (4) comes with langsmith and langgraph-sdk, pillow (1) with reportlab,

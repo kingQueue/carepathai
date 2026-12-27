@@ -10,6 +10,24 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
 from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from carepath.workflows.standard_actions import CARE_TEAM_HEADING
+
+
+def _section(section: dict, styles) -> list:
+    """A heading and its text, one paragraph per line, so a heading always stays with the first
+    three lines of its text and a long list can still continue on the next page."""
+    story = [Paragraph(escape(section["heading"]), styles["CarePathHeading"])]
+    style = styles["CarePathFirstLine"]
+    for line in section["body"].split("\n"):
+        if line.strip():
+            story.append(Paragraph(escape(line), style))
+            style = styles["CarePathLine"]
+        else:  # a blank line starts a new block, with space above it
+            style = styles["CarePathFirstLine"]
+    for line in story[1:3]:
+        line.keepWithNext = line is not story[-1]
+    return story
+
 
 def render_discharge_pdf(payload: dict) -> bytes:
     buffer = BytesIO()
@@ -44,7 +62,12 @@ def render_discharge_pdf(payload: dict) -> bytes:
             leading=15,
             spaceBefore=12,
             spaceAfter=5,
+            keepWithNext=1,
         )
+    )
+    styles.add(ParagraphStyle(name="CarePathFirstLine", parent=styles["BodyText"], spaceAfter=0))
+    styles.add(
+        ParagraphStyle(name="CarePathLine", parent=styles["CarePathFirstLine"], spaceBefore=0)
     )
     story = [
         Paragraph(escape(payload["document"]["title"]), styles["CarePathTitle"]),
@@ -77,13 +100,11 @@ def render_discharge_pdf(payload: dict) -> bytes:
         Paragraph("Summary", styles["CarePathHeading"]),
         Paragraph(escape(payload["document"]["summary"]), styles["BodyText"]),
     ]
-    for section in payload["document"]["sections"]:
-        story.extend(
-            [
-                Paragraph(escape(section["heading"]), styles["CarePathHeading"]),
-                Paragraph(escape(section["body"]).replace("\n", "<br/>"), styles["BodyText"]),
-            ]
-        )
+    sections = payload["document"]["sections"]
+    care_team = [item for item in sections if item["heading"] == CARE_TEAM_HEADING]
+    for section in sections:
+        if section not in care_team:
+            story.extend(_section(section, styles))
     if payload["answered_items"]:
         story.append(Paragraph("Human-provided clarifications", styles["CarePathHeading"]))
         for item in payload["answered_items"]:
@@ -93,10 +114,14 @@ def render_discharge_pdf(payload: dict) -> bytes:
                     styles["BodyText"],
                 )
             )
+    # The care team's pages start on a new sheet, so they can be taken out before the patient
+    # gets the papers. Everything after this point is for staff too.
+    if care_team or payload["omitted_items"]:
+        story.append(PageBreak())
+    for section in care_team:
+        story.extend(_section(section, styles))
     if payload["omitted_items"]:
-        story.extend(
-            [PageBreak(), Paragraph("Items omitted from discharge", styles["CarePathHeading"])]
-        )
+        story.append(Paragraph("Items omitted from discharge", styles["CarePathHeading"]))
         for item in payload["omitted_items"]:
             story.append(
                 Paragraph(
@@ -110,7 +135,7 @@ def render_discharge_pdf(payload: dict) -> bytes:
         item["conflict_id"]: item for item in policy_review.get("resolutions", [])
     }
     if conflicts:
-        story.extend([PageBreak(), Paragraph("Policy conflict review", styles["CarePathHeading"])])
+        story.append(Paragraph("Policy conflict review", styles["CarePathHeading"]))
         for conflict in conflicts:
             story.append(Paragraph(escape(conflict["label"]), styles["Heading3"]))
             story.append(Paragraph(escape(conflict["explanation"]), styles["BodyText"]))

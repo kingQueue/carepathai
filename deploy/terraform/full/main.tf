@@ -55,8 +55,7 @@ resource "google_artifact_registry_repository" "containers" {
   repository_id = "carepath"
   format        = "DOCKER"
 
-  # deploy.ps1 scans each new image on demand and blocks on Critical/High findings, so
-  # automatic scanning would bill a second scan of the same image.
+  # Every automatic scan is billed. Run scripts/scan-deployed-images.ps1 to scan by hand.
   vulnerability_scanning_config {
     enablement_config = "DISABLED"
   }

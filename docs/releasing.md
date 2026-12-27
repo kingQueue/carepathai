@@ -21,9 +21,13 @@ deploys:
    title for a bigger version step; otherwise the last number goes up (`v1.0.1` to `v1.0.2`).
 2. The **release** workflow waits for **CI** and **Red Red Oak** to pass on that commit, then
    publishes the tag and GitHub release. If either fails, nothing is released.
+   Red Red Oak looks only at what changed since the last commit that passed: changed files, new or
+   updated libraries, and the image when the Dockerfile or a dependency file changed. To scan
+   everything, run the **Red Red Oak** workflow by hand from the Actions tab.
 3. It deploys that tag with `deploy-release.ps1`: image builds, security gate, the release gate on
    Gemini, then the app. The app keeps its old version unless the gates pass. Each deploy costs a
-   little for the builds, scans and Gemini calls.
+   little for the builds and Gemini calls. It does not scan the images; see **Image
+   vulnerabilities** in [Google Cloud](google-cloud.md).
 
 The MCP server ships from the pushed `main` of `healthcare_ops_mcp` at that moment.
 
@@ -53,6 +57,7 @@ prints to the repository:
 .\deploy\scripts\deploy-release.ps1 -Tag v1.0.1 -ProjectId carepathai-516523 -SkipBudget
 ```
 
-**Accepted vulnerabilities.** The security gate blocks every known vulnerability except the few
-listed, with an expiry date, under `_ACCEPTED_VULNERABILITIES` in `cloudbuild.security.yaml` and
+**Accepted vulnerabilities.** The security gate blocks known vulnerabilities in Python packages,
+and the image scan run by hand reports those in the whole image, except the few listed, with an
+expiry date, under `_ACCEPTED_VULNERABILITIES` in `cloudbuild.security.yaml` and
 `cloudbuild.scan.yaml`.
