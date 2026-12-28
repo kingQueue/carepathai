@@ -30,7 +30,6 @@ from carepath.workflows.graph import (
     assert_best_practice_deidentified,
     build_workflow,
     default_policy_resolution,
-    final_grounding_errors,
     initial_workflow_state,
 )
 from carepath.workflows.model import OllamaRoleClient, WorkflowModelError
@@ -758,26 +757,6 @@ def test_clarification_role_receives_verified_appointment_context(patient):
     )
     assert '"specialty": "Cardiology"' in call["user_prompt"]
     assert '"status": "scheduled"' in call["user_prompt"]
-
-
-def test_final_grounding_validator_rejects_missing_claims_for_known_tool_data():
-    confirmed = {
-        "patient_summary": {"medications": [{"name": "Lisinopril"}]},
-        "medication_allergy_check": {"documented_allergies": [], "has_conflicts": False},
-        "scheduled_followups": [{"specialty": "Primary Care", "status": "scheduled"}],
-    }
-    bad_plan = {
-        "summary": "The current appointment schedule is unknown.",
-        "recommended_actions": [
-            {
-                "action": "Retrieve patient allergy records and current medication list.",
-                "reason": "Recorded allergies are missing and medication list is missing.",
-            }
-        ],
-        "uncertainties": ["Scheduled appointments are missing."],
-    }
-    errors = final_grounding_errors(bad_plan, confirmed)
-    assert len(errors) == 4
 
 
 class CorrectingRoleClient(FakeRoleClient):

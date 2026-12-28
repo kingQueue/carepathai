@@ -41,6 +41,7 @@ and provider when exercising the remote Flash-Lite path; never commit the key.
 - Evaluation cases are grouped by `COST_EVALUATION_BATCH_SIZE` and priced with the configured
   batch discount before execution.
 - Every workflow is bounded by model-call, token, and estimated-dollar ceilings.
+- Every single prompt is bounded too (`MAX_PROMPT_TOKENS`, with tighter limits for some roles).
 
 ## Evaluation cost gate
 

@@ -198,6 +198,15 @@ COST_MAX_PATIENT_POLICY_CHUNKS = env.int("COST_MAX_PATIENT_POLICY_CHUNKS", defau
 # Six steps, one best practice, and one revised plan with its second safety review.
 COST_WORKFLOW_MAX_MODEL_CALLS = env.int("COST_WORKFLOW_MAX_MODEL_CALLS", default=9)
 COST_WORKFLOW_MAX_TOTAL_TOKENS = env.int("COST_WORKFLOW_MAX_TOTAL_TOKENS", default=150000)
+# Largest single prompt (instructions and input together), checked before every model call. The
+# longest real ones were about 13,500 tokens for the self-check, 11,400 for the document writer and
+# 450 for the coordinator. The tighter limits cover steps whose input is mostly typed or fixed text.
+MAX_PROMPT_TOKENS = env.int("MAX_PROMPT_TOKENS", default=24000)
+MAX_PROMPT_TOKENS_BY_ROLE = {
+    "coordinator": min(2000, MAX_PROMPT_TOKENS),
+    "evidence_researcher": min(12000, MAX_PROMPT_TOKENS),
+    "best_practice_writer": min(8000, MAX_PROMPT_TOKENS),
+}
 COST_WORKFLOW_MAX_USD = env.float("COST_WORKFLOW_MAX_USD", default=0.09)
 COST_EVALUATION_SUITE_CEILING_USD = env.float("COST_EVALUATION_SUITE_CEILING_USD", default=0.25)
 COST_EVALUATION_BATCH_SIZE = env.int("COST_EVALUATION_BATCH_SIZE", default=20)

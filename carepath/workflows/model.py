@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 from django.conf import settings
 from pydantic import BaseModel, ValidationError
 
+from carepath.costs.budget import estimate_tokens
 from carepath.workflows.schemas import ModelUsage, RoleCallResult
 
 logger = logging.getLogger("carepath.workflow.model")
@@ -106,6 +107,26 @@ def google_response_json_schema(output_model: type[BaseModel]) -> dict:
 
 class WorkflowModelError(RuntimeError):
     pass
+
+
+class PromptTooLongError(WorkflowModelError):
+    """Raised before the model is called. The same prompt would fail again."""
+
+
+def require_prompt_size(role: str, *prompts: str, context_window: int) -> None:
+    """Refuse a prompt above the role's limit, or one that would not fit with its answer.
+
+    Every call passes here, retries included. A local model does not reject a prompt that is too
+    long: it silently drops the start, which holds the instructions."""
+    limit = min(
+        settings.MAX_PROMPT_TOKENS_BY_ROLE.get(role, settings.MAX_PROMPT_TOKENS),
+        context_window - MAX_OUTPUT_TOKENS,
+    )
+    size = estimate_tokens(*prompts)
+    if size > limit:
+        raise PromptTooLongError(
+            f"The {role.replace('_', ' ')} prompt is about {size:,} tokens; the limit is {limit:,}."
+        )
 
 
 class TransientModelError(WorkflowModelError):
@@ -248,6 +269,7 @@ class OllamaRoleClient:
 
     def generate_text(self, *, role: str, system_prompt: str, user_prompt: str) -> RoleCallResult:
         """One free-form answer with no output schema (administrator custom prompts)."""
+        require_prompt_size(role, system_prompt, user_prompt, context_window=self.context_window)
         payload, timing = self._send(
             {
                 "model": self.model,
@@ -284,6 +306,7 @@ class OllamaRoleClient:
         prompt = user_prompt
         last_error = ""
         for _attempt in range(1, 3):
+            require_prompt_size(role, system_prompt, prompt, context_window=self.context_window)
             body = {
                 "model": self.model,
                 "system": system_prompt,
@@ -410,6 +433,7 @@ class GeminiRoleClient:
 
     def generate_text(self, *, role: str, system_prompt: str, user_prompt: str) -> RoleCallResult:
         """One free-form answer with no output schema (administrator custom prompts)."""
+        require_prompt_size(role, system_prompt, user_prompt, context_window=self.context_window)
         payload, latency_ms = self._send(
             {
                 "systemInstruction": {"parts": [{"text": system_prompt}]},
@@ -442,6 +466,7 @@ class GeminiRoleClient:
         prompt = user_prompt
         last_error = ""
         for _attempt in range(2):
+            require_prompt_size(role, system_prompt, prompt, context_window=self.context_window)
             body = {
                 "systemInstruction": {"parts": [{"text": system_prompt}]},
                 "contents": [{"role": "user", "parts": [{"text": prompt}]}],

@@ -36,13 +36,19 @@ from carepath.observability.inference_log import genai_attributes, record_infere
 from carepath.observability.inference_log import logger as inference_logger
 from carepath.security.audit import record_audit
 from carepath.security.dlp import require_no_sensitive_data
-from carepath.security.prompt_injection import scan_untrusted_document
+from carepath.security.prompt_injection import (
+    require_safe_input,
+    scan_untrusted_document,
+    text_in,
+    withhold_unsafe_text,
+)
 from carepath.tools import (
     ToolContext,
     search_policies,
 )
 from carepath.workflows.activity import logged
 from carepath.workflows.checkpoint_crypto import checkpoint_serializer
+from carepath.workflows.document_check import RecordCheck, check_document, missing_facts
 from carepath.workflows.governance import (
     build_evidence_sufficiency,
     decision_support_notes,
@@ -193,6 +199,8 @@ def validate_review_value(checkpoint: str, edited_value: str) -> str | dict:
             raise ValueError("Patient ID must contain 1 to 64 characters.")
         if checkpoint == "request" and not (10 <= len(value) <= 3000):
             raise ValueError("Request must contain 10 to 3000 characters.")
+        if checkpoint == "request":
+            value = require_safe_input(value, "The request")
         return value
     try:
         parsed = json.loads(edited_value)
@@ -295,7 +303,15 @@ def validate_clarification_submission(questionnaire: dict, edited_value: str) ->
             f"Missing: {', '.join(missing_labels) or 'none'}. "
             f"Unknown question IDs: {', '.join(unknown) or 'none'}."
         )
-    return [item.model_dump(mode="json") for item in parsed.responses]
+    return [
+        {
+            **item.model_dump(mode="json"),
+            "answer": require_safe_input(
+                item.answer, f"The answer to {labels.get(item.question_id, item.question_id)}"
+            ),
+        }
+        for item in parsed.responses
+    ]
 
 
 def validate_policy_conflict_submission(conflicts: list[dict], edited_value: str) -> list[dict]:
@@ -544,69 +560,6 @@ def policy_passages(state: WorkflowState) -> list[dict]:
         {key: item[key] for key in ("citation_key", "section_title", "content")}
         for item in state.get("retrieved_evidence", [])
     ]
-
-
-def final_grounding_errors(final_plan: dict, confirmed_context: dict) -> list[str]:
-    """Reject a final draft that contradicts successful local tool results."""
-    text = " ".join(
-        [final_plan.get("summary", "")]
-        + [
-            f"{item.get('action', '')} {item.get('reason', '')}"
-            for item in final_plan.get("recommended_actions", [])
-        ]
-        + final_plan.get("uncertainties", [])
-    ).casefold()
-    errors: list[str] = []
-
-    scheduled = confirmed_context.get("scheduled_followups") or []
-    if scheduled:
-        for item in scheduled:
-            specialty = item["specialty"].casefold()
-            if specialty not in text:
-                errors.append(
-                    f"The verified scheduled {item['specialty']} appointment was omitted."
-                )
-        appointment_missing_claims = (
-            "scheduled appointments are missing",
-            "scheduled appointments are unknown",
-            "scheduled appointments were not provided",
-            "current appointment schedule is missing",
-            "current appointment schedule is unknown",
-            "retrieve current scheduled appointments",
-            "retrieve the current appointment schedule",
-        )
-        if any(claim in text for claim in appointment_missing_claims):
-            errors.append("The draft says appointments are unavailable despite verified bookings.")
-
-    allergy_check = confirmed_context.get("medication_allergy_check")
-    if allergy_check is not None:
-        allergy_missing_claims = (
-            "recorded allergies are missing",
-            "allergy list is missing",
-            "allergy records are missing",
-            "recorded allergies were not provided",
-            "retrieve patient allergy list",
-            "retrieve patient allergy records",
-        )
-        if any(claim in text for claim in allergy_missing_claims):
-            errors.append("The draft says allergy data is unavailable despite a successful check.")
-
-    patient_summary = confirmed_context.get("patient_summary")
-    if patient_summary and (
-        patient_summary.get("active_medications") or patient_summary.get("medications")
-    ):
-        medication_missing_claims = (
-            "medication list is missing",
-            "medication list was not provided",
-            "current medication list is unknown",
-            "retrieve current medication list",
-            "retrieve the current medication list",
-        )
-        if any(claim in text for claim in medication_missing_claims):
-            errors.append(
-                "The draft says medications are unavailable despite a successful summary."
-            )
-    return errors
 
 
 def build_workflow(
@@ -1208,6 +1161,19 @@ def build_workflow(
             "required_followups": followup_result.model_dump(mode="json"),
             "appointment_availability": availability_results,
         }
+        # Record text can come from outside this hospital; models must not read it as instructions.
+        tool_results, withheld = withhold_unsafe_text(tool_results)
+        if withheld:
+            record_audit(
+                event_type="workflow.record_text_withheld",
+                actor_id=state["actor_id"],
+                roles=state["actor_roles"],
+                patient_id=state["patient_id"],
+                outcome="denied",
+                trace_id=state["workflow_id"],
+                reason="Record text reads like an instruction to an AI system.",
+                metadata={"fields": sorted(set(withheld))},
+            )
         summary_result = tool_results["patient_summary"]
         if summary_result.get("ok"):
             tool_results["medication_safety"] = {
@@ -1217,7 +1183,14 @@ def build_workflow(
             tool_results["record_check"] = {
                 "ok": True,
                 "data": {
-                    "discrepancies": record_discrepancies(summary_result["data"], date.today()),
+                    "discrepancies": [
+                        *record_discrepancies(summary_result["data"], date.today()),
+                        *(
+                            f"An entry under {field} reads like an instruction to an AI system, so "
+                            "it was withheld. Check the chart."
+                            for field in sorted(set(withheld))
+                        ),
+                    ],
                     "patient_age": describe_age(summary_result["data"], date.today()),
                     **discharge_facts(summary_result["data"], state["request"], date.today()),
                 },
@@ -1294,7 +1267,7 @@ def build_workflow(
                 candidates = [
                     candidate
                     for candidate in candidates
-                    if scan_untrusted_document(json.dumps(candidate, sort_keys=True)).safe
+                    if scan_untrusted_document(text_in(candidate)).safe
                 ]
                 conflict_citations = {
                     option["citation_key"] for option in conflict["options"]
@@ -1401,7 +1374,7 @@ def build_workflow(
         for proposal in state["best_practice_proposals"]["proposals"]:
             # Stored guidance is reused in later workflows: screen the final, human-edited text.
             text = json.dumps(proposal, sort_keys=True)
-            scan = scan_untrusted_document(text)
+            scan = scan_untrusted_document(text_in(proposal))
             if not scan.safe:
                 raise ValueError(
                     "Best practice withheld: it contains prompt-injection indicators ("
@@ -1644,7 +1617,35 @@ def build_workflow(
         draft["sections"] = merge_document_sections(
             draft["sections"], fixed_sections, state["request"]
         )
+        draft, removed = check_document(
+            draft,
+            fixed_sections=fixed_sections,
+            check=RecordCheck(
+                context=confirmed_context,
+                passages=state.get("retrieved_passages", []),
+                answers="\n".join(
+                    [
+                        *(item.get("answer", "") for item in state["clarification_responses"]),
+                        *(item.get("custom_response", "") for item in resolutions),
+                    ]
+                ),
+            ),
+        )
+        missing = missing_facts(draft, confirmed_context)
+        if removed or missing:
+            record_audit(
+                event_type="workflow.document_check",
+                actor_id=state["actor_id"],
+                roles=state["actor_roles"],
+                patient_id=state["patient_id"],
+                outcome="corrected",
+                trace_id=state["workflow_id"],
+                reason="The document did not match the record; see the notes in the document.",
+                metadata={"removed": len(removed), "missing": len(missing)},
+            )
         draft["decision_support_notes"] = [
+            *missing,
+            *removed,
             *medication_flag_notes(state["operations_plan"]),
             *(f"Record check: {item}" for item in confirmed_context["record_discrepancies"]),
             # The care-team section, which is removed for the patient, already has the planned ones.

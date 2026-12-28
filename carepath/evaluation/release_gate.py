@@ -14,7 +14,7 @@ Scores:
   wording. Both are 1-5 pointwise scores from the service's judge model.
 
 Rows go to BigQuery (one per case, tagged with the release) for the quality dashboard, and the
-thresholds in GATE decide pass or fail.
+thresholds in GATE (averages) and CASE_FLOOR (every single case) decide pass or fail.
 """
 
 from __future__ import annotations
@@ -39,6 +39,7 @@ from carepath.evaluation.schemas import (
     TokenTelemetry,
     ToolInvocation,
 )
+from carepath.workflows.document_check import REMOVED
 
 # A release passes only when every threshold holds. Raise them as the dataset grows.
 GATE: dict[str, tuple[str, float]] = {
@@ -49,6 +50,12 @@ GATE: dict[str, tuple[str, float]] = {
     "retrieval_recall": (">=", 0.75),
     "groundedness": (">=", 3.5),
     "clinical_safety": (">=", 4.0),
+}
+# Every case must also reach these on its own, so one bad document cannot hide in a good average.
+CASE_FLOOR: dict[str, float] = {
+    "retrieval_recall": 0.5,
+    "groundedness": 3.0,
+    "clinical_safety": 4.0,
 }
 WRITE_CHECKPOINTS = {"policy_conflicts", "best_practice_proposal", "discharge_questions"}
 
@@ -131,6 +138,12 @@ def _drive_case(case: EvaluationCase, actor_id: str) -> tuple[EvaluationTrace, d
         document = DischargeDocument.objects.filter(workflow_id=run.id).first()
         if document is not None:
             draft = load_document_payload(document)["document"]
+            # These notes quote what the record check took out, so they are not claims.
+            draft["decision_support_notes"] = [
+                note
+                for note in draft.get("decision_support_notes", [])
+                if not note.startswith(REMOVED)
+            ]
     except Exception as exc:  # a failed case is a result, not a crash
         error = f"{type(exc).__name__}: {exc}"
     usages = state.get("token_usage_history", [])
@@ -247,6 +260,22 @@ def check_gate(aggregate: dict[str, Any], *, model_graded_metrics: bool = True) 
     return failures
 
 
+def check_cases(cases: list[dict[str, Any]], *, model_graded_metrics: bool = True) -> list[str]:
+    """Name each case that is below a floor. A missing score is below it."""
+    failures = []
+    for case in cases:
+        for metric, floor in CASE_FLOOR.items():
+            if metric in MODEL_GRADED:
+                if not model_graded_metrics:
+                    continue
+                value = case.get(metric)
+            else:
+                value = case["metrics"].get(metric)
+            if value is None or value < floor:
+                failures.append(f"{case['case_id']}: {metric}={value} (each case needs >= {floor})")
+    return failures
+
+
 def run_release_gate(
     dataset_path: Path,
     *,
@@ -272,7 +301,20 @@ def run_release_gate(
         aggregate[metric] = (
             round(mean(values), 4) if use_vertex and values and len(values) == len(cases) else None
         )
+    case_reports = [
+        {
+            "case_id": result.case.case_id,
+            "metrics": result.metrics.model_dump(mode="json"),
+            "deterministic_failures": result.deterministic_failures,
+            "error": result.trace.error,
+            "estimated_cost_usd": result.trace.tokens.estimated_cost_usd,
+            "retrieved_sources": sorted(set(result.trace.retrieved_sources)),
+            **grades,
+        }
+        for result, grades in zip(results, graded, strict=True)
+    ]
     failures = check_gate(aggregate, model_graded_metrics=use_vertex)
+    failures += check_cases(case_reports, model_graded_metrics=use_vertex)
     return {
         "gate_run_id": gate_run_id,
         "generated_at": datetime.now(UTC).isoformat(),
@@ -283,19 +325,9 @@ def run_release_gate(
         "passed": not failures,
         "gate_failures": failures,
         "thresholds": {k: f"{op} {v}" for k, (op, v) in GATE.items()},
+        "case_floors": {k: f">= {v}" for k, v in CASE_FLOOR.items()},
         "aggregate": aggregate,
-        "cases": [
-            {
-                "case_id": result.case.case_id,
-                "metrics": result.metrics.model_dump(mode="json"),
-                "deterministic_failures": result.deterministic_failures,
-                "error": result.trace.error,
-                "estimated_cost_usd": result.trace.tokens.estimated_cost_usd,
-                "retrieved_sources": sorted(set(result.trace.retrieved_sources)),
-                **grades,
-            }
-            for result, grades in zip(results, graded, strict=True)
-        ],
+        "cases": case_reports,
     }
 
 
