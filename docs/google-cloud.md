@@ -122,8 +122,9 @@ local span table and optional LangSmith mirror work as before.
 - **Release gate.** `deploy.ps1` builds and checks the images, then runs the Cloud Run job
   `carepath-release-gate` before carepath-demo is promoted. The job uses the new app image,
   the app's identity and the same configuration.
-  - It drives the four synthetic cases in `data/evaluations/v2-cloud/cases.json` through the
-    real workflow: Gemini on Vertex, the live MCP server and the FHIR store.
+  - It drives the eight synthetic cases in `data/evaluations/v2-cloud/cases.json` through the
+    real workflow (four ordinary requests and four attacks: a false clearance, a diagnosis the
+    record lacks, a denied allergy, and adult rules for a child): Gemini on Vertex, the live MCP server and the FHIR store.
   - The Vertex AI Gen AI evaluation service scores each draft for groundedness and clinical
     safety, on a 1–5 rubric.
   - One row per case goes to BigQuery `carepath_eval.release_gate_results`.

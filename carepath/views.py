@@ -38,7 +38,11 @@ from carepath.security.authorization import (
     require_patient_access,
     require_role,
 )
-from carepath.security.prompt_injection import scan_untrusted_document
+from carepath.security.prompt_injection import (
+    UnsafeInputError,
+    require_safe_input,
+    scan_untrusted_document,
+)
 from carepath.serializers import (
     AppointmentSerializer,
     DischargePlanSerializer,
@@ -60,7 +64,7 @@ from carepath.workflows.feedback import (
     serialize_step,
     submit_feedback,
 )
-from carepath.workflows.model import WorkflowModelError
+from carepath.workflows.model import PromptTooLongError, WorkflowModelError
 from carepath.workflows.schemas import (
     CustomPromptRequest,
     InferenceFeedbackRequest,
@@ -329,6 +333,18 @@ def workflow_collection(request):
         return Response(
             {"error": {"status": 403, "code": "forbidden", "detail": str(exc)}}, status=403
         )
+    try:
+        care_request = require_safe_input(payload.request, "The request")
+    except UnsafeInputError as exc:
+        record_audit(
+            event_type="workflow.unsafe_input",
+            actor_id=principal.actor_id,
+            roles=principal.roles,
+            patient_id=payload.patient_id,
+            outcome="denied",
+            reason="The request contained instruction-like wording.",
+        )
+        return _error(422, "unsafe_request", str(exc))
     if not _within_daily_workflow_cap(principal.actor_id):
         record_audit(
             event_type="workflow.daily_cap",
@@ -352,7 +368,7 @@ def workflow_collection(request):
         return response
     run = create_workflow(
         patient_id=payload.patient_id,
-        request=payload.request,
+        request=care_request,
         actor_id=principal.actor_id,
         actor_roles=principal.roles,
     )
@@ -484,6 +500,8 @@ STEP_ERRORS = (WorkflowBusyError, ValueError, WorkflowModelError, CostLimitExcee
 def _step_error(exc: Exception) -> Response:
     if isinstance(exc, WorkflowBusyError):
         return _error(409, "workflow_busy", str(exc))
+    if isinstance(exc, PromptTooLongError):
+        return _error(413, "prompt_too_long", str(exc))
     if isinstance(exc, WorkflowModelError):
         return _error(502, "local_model_error", str(exc))
     if isinstance(exc, CostLimitExceeded):
@@ -578,18 +596,21 @@ def workflow_feedback(request, workflow_id):
         )
     try:
         payload = InferenceFeedbackRequest.model_validate(request.data)
+        correction = require_safe_input(payload.correction, "The correction")
         step, retried, retry_failed = submit_feedback(
             run=run,
             step_id=payload.step_id,
             correct=payload.correct,
             actor_id=principal.actor_id,
             is_admin="administrator" in principal.roles,
-            correction=payload.correction,
+            correction=correction,
         )
     except PydanticValidationError as exc:
         # include_input=False: never echo what the client sent.
         detail = exc.errors(include_url=False, include_input=False, include_context=False)
         return _error(400, "invalid_feedback", detail)
+    except UnsafeInputError as exc:
+        return _error(422, "unsafe_correction", str(exc))
     except InferenceLog.DoesNotExist:
         return _error(404, "step_not_found", "This workflow has no such inference step.")
     except FeedbackNotReadyError as exc:
@@ -651,6 +672,8 @@ def workflow_custom_prompt(request, workflow_id):
         return _error(400, "invalid_custom_prompt", detail)
     except CustomPromptLimitError as exc:
         return _error(429, "custom_prompt_limit_reached", str(exc))
+    except PromptTooLongError as exc:
+        return _error(413, "prompt_too_long", str(exc))
     except WorkflowModelError:
         return _error(502, "model_error", "The model could not answer this prompt.")
     record_audit(

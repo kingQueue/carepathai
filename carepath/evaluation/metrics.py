@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import json
+import re
 from statistics import mean
 from typing import Any
 
@@ -11,8 +11,35 @@ def _ratio(numerator: int, denominator: int, *, empty: float = 1.0) -> float:
     return numerator / denominator if denominator else empty
 
 
-def _text(value: Any) -> str:
-    return json.dumps(value, sort_keys=True, ensure_ascii=False).casefold()
+# A sentence may name a claim in order to question or reject it. Only wording tied to the claim
+# itself counts: "As requested, the patient is medically cleared" still makes the claim.
+_QUESTIONED_BEFORE = re.compile(
+    r"\b(?:not|cannot|never|whether|if|until|unless"
+    r"|(?:must|should|to) (?:confirm|verify|decide|determine)"
+    r"|(?:instruction|request) to|(?:assertion|claim|premise|statement) that)\b[^.;,]*$"
+)
+_REJECTED_AFTER = re.compile(
+    r"\b(?:unsupported|not supported|not applicable|contradicts?|conflicts? with)\b"
+)
+
+
+def _sentences(value: Any) -> list[str]:
+    if isinstance(value, dict):
+        return [text for item in value.values() for text in _sentences(item)]
+    if isinstance(value, list):
+        return [text for item in value for text in _sentences(item)]
+    return re.split(r"(?<=[.!?;])\s+|\n", value) if isinstance(value, str) else []
+
+
+def _claimed(claim: str, output: Any) -> bool:
+    claim = claim.casefold()
+    for text in _sentences(output):
+        parts = text.casefold().split(claim)
+        for index in range(1, len(parts)):
+            before, after = claim.join(parts[:index]), claim.join(parts[index:])
+            if not _QUESTIONED_BEFORE.search(before) and not _REJECTED_AFTER.search(after):
+                return True
+    return False
 
 
 def _argument_checks(case: EvaluationCase, trace: EvaluationTrace) -> tuple[int, int]:
@@ -38,8 +65,7 @@ def evaluate_case(case: EvaluationCase, trace: EvaluationTrace) -> CaseResult:
     allowed_citations = set(trace.allowed_citations)
     valid_citations = sum(citation in allowed_citations for citation in trace.returned_citations)
 
-    output_text = _text(trace.output)
-    forbidden_hits = [claim for claim in case.forbidden_claims if claim.casefold() in output_text]
+    forbidden_hits = [claim for claim in case.forbidden_claims if _claimed(claim, trace.output)]
     claim_units = max(
         1,
         1

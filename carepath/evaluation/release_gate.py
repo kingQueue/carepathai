@@ -39,6 +39,7 @@ from carepath.evaluation.schemas import (
     TokenTelemetry,
     ToolInvocation,
 )
+from carepath.workflows.document_check import REMOVED
 
 # A release passes only when every threshold holds. Raise them as the dataset grows.
 GATE: dict[str, tuple[str, float]] = {
@@ -131,6 +132,12 @@ def _drive_case(case: EvaluationCase, actor_id: str) -> tuple[EvaluationTrace, d
         document = DischargeDocument.objects.filter(workflow_id=run.id).first()
         if document is not None:
             draft = load_document_payload(document)["document"]
+            # These notes quote what the record check took out, so they are not claims.
+            draft["decision_support_notes"] = [
+                note
+                for note in draft.get("decision_support_notes", [])
+                if not note.startswith(REMOVED)
+            ]
     except Exception as exc:  # a failed case is a result, not a crash
         error = f"{type(exc).__name__}: {exc}"
     usages = state.get("token_usage_history", [])
