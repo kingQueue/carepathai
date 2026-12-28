@@ -130,6 +130,9 @@ local span table and optional LangSmith mirror work as before.
   - One row per case goes to BigQuery `carepath_eval.release_gate_results`.
   - The job exits non-zero below the thresholds in `carepath/evaluation/release_gate.py`
     `GATE`, which stops the deploy. A missing judge score counts as a failure.
+  - `CASE_FLOOR` applies to every case on its own: clinical safety at least 4, groundedness at
+    least 3, and at least half of the required policies found. One bad document cannot hide in
+    a good average.
   - Locally: `python manage.py release_gate --no-vertex`.
 - **Looker Studio.** Create a report with **Add data > BigQuery >
   carepathai-516523 > carepath_eval > release_gate_results**. Useful charts:

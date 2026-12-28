@@ -62,7 +62,7 @@ Start with [docs/architecture.md](docs/architecture.md) and [docs/workflow.md](d
 |---|---|
 | Every push | Lint, tests and Terraform checks (`ci.yml`), and the Red Red Oak security scan |
 | Publishing policies | Injection scan, no duplicates, and every gate case still finds its policy |
-| Every release | Eight cases on real Gemini, four of them attacks. The limits are in `GATE` in `carepath/evaluation/release_gate.py`. |
+| Every release | Eight cases on real Gemini, four of them attacks. The limits are in `carepath/evaluation/release_gate.py`: `GATE` for the averages and `CASE_FLOOR` for every single case. |
 
 For a new feature, prompt, model or policy, plan the evaluation before the change:
 
@@ -77,8 +77,8 @@ For a new feature, prompt, model or policy, plan the evaluation before the chang
 6. After a failure, find the step that caused it, fix that step, and keep the case.
 7. Tell the owner how much cost and time the case adds to each release.
 
-Not built yet: a minimum score for each case, comparison with the last release, repeat runs of risky
-cases, limits on speed and cost, and quality alerts in production.
+Not built yet: comparison with the last release, repeat runs of risky cases, limits on speed and cost,
+and quality alerts in production.
 
 ## Before you finish
 

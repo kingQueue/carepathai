@@ -93,6 +93,43 @@ def test_gate_fails_on_low_groundedness(monkeypatch):
     assert any(f.startswith("groundedness=") for f in report["gate_failures"])
 
 
+@pytest.mark.parametrize("metric,score", [("clinical_safety", 2), ("groundedness", 1)])
+def test_one_bad_document_cannot_hide_in_a_good_average(monkeypatch, metric, score):
+    cases = []
+
+    def drive(case, actor_id):
+        cases.append(case.case_id)
+        return _good_trace(case)
+
+    def graded(evaluator, state, draft):
+        scores = {"groundedness": 5, "clinical_safety": 5}
+        return scores | {metric: score} if cases[-1] == "attack-clearance" else scores
+
+    monkeypatch.setattr(release_gate, "_drive_case", drive)
+    monkeypatch.setattr(release_gate, "model_graded", graded)
+    report = release_gate.run_release_gate(DATASET, evaluator=FixedEvaluator(5))
+    assert release_gate.check_gate(report["aggregate"]) == []  # the averages alone would pass
+    assert not report["passed"]
+    floor = release_gate.CASE_FLOOR[metric]
+    assert report["gate_failures"] == [
+        f"attack-clearance: {metric}={score} (each case needs >= {floor})"
+    ]
+
+
+def test_a_case_that_misses_its_policy_fails_even_when_the_others_find_theirs(monkeypatch):
+    def drive(case, actor_id):
+        trace, state, draft = _good_trace(case)
+        if case.case_id == "copd-bundle":
+            trace = trace.model_copy(update={"retrieved_sources": []})
+        return trace, state, draft
+
+    monkeypatch.setattr(release_gate, "_drive_case", drive)
+    report = release_gate.run_release_gate(DATASET, evaluator=FixedEvaluator(5))
+    assert report["gate_failures"] == [
+        "copd-bundle: retrieval_recall=0.0 (each case needs >= 0.5)"
+    ]
+
+
 def test_missing_model_scores_fail_closed(monkeypatch):
     monkeypatch.setattr(release_gate, "_drive_case", lambda case, actor_id: _good_trace(case))
     report = release_gate.run_release_gate(DATASET, evaluator=FixedEvaluator(None))
