@@ -216,6 +216,27 @@ def test_supported_and_conditional_sentences_stay(sentence):
     assert checker().problem(sentence) is None
 
 
+def test_spacer_advice_needs_a_metered_dose_inhaler_on_the_record():
+    def problem(sentence, *names, answers=""):
+        context = {"patient_summary": {"active_medications": [{"name": name} for name in names]}}
+        return checker(context=context, answers=answers).problem(sentence) or ""
+
+    solution = "albuterol 5 MG/ML Inhalation Solution"
+    metered = "albuterol 0.09 MG/ACTUAT Metered Dose Inhaler"
+    # What version 1.1.4 wrote for the COPD release-gate patient.
+    spacer = "Prescribe a valved holding chamber spacer for albuterol MDI."
+    assert "no active metered-dose inhaler" in problem(spacer, solution)
+    assert "nebulizer medication" in problem("Use the albuterol inhaler as needed.", solution)
+    for text in (
+        "No spacer is needed.",
+        "Confirm whether a spacer is needed.",
+        "Use albuterol with the nebulizer.",
+    ):
+        assert problem(text, solution) == ""
+    assert problem(spacer, metered) == problem(spacer, "albuterol inhaler") == ""
+    assert problem(spacer, solution, answers="The patient also has an albuterol MDI.") == ""
+
+
 def test_removed_text_is_quoted_and_code_written_sections_are_not_touched():
     fixed = {"heading": "Allergies", "body": "No known allergies."}
     draft = {

@@ -248,6 +248,10 @@ def test_facts_that_models_got_wrong_are_worked_out_in_code():
     eight = summary(*(f"Medication {number}" for number in range(8)))
     assert "pharmacy call" not in rules_for(eight)
     assert "loop diuretic" not in rules_for(summary("Furosemide 20 MG"))
+    nebulized = summary("albuterol 5 MG/ML Inhalation Solution")
+    assert "spacer rule does not apply" in rules_for(nebulized)
+    for other in ("albuterol 0.09 MG/ACTUAT Metered Dose Inhaler", "Ventolin inhaler", "Aspirin"):
+        assert "spacer" not in rules_for(summary(other))
     kidney = summary(
         conditions=["Diabetes mellitus type 2", "Chronic kidney disease stage 1"], egfr=44
     )

@@ -41,6 +41,7 @@ from carepath.workflows.medication_safety import (
     check_medications,
     conditions_text,
     early_visits,
+    inhaled_devices,
     observation,
     record_discrepancies,
     with_ingredients,
@@ -93,6 +94,9 @@ TOPICS = {
     "kidney_visit": r"nephrology|basic metabolic|\bbmp\b",
     "readmission": r"readmission|lace\+?",
     "copd": r"action plan|pulmonary rehab",
+    "inhalers": r"\bspacers?\b|holding chamber|\bmdis?\b|metered.dose"
+    r"|(?:inhaler|nebuli).{0,40}(?:techni|teach|demonstrat)"
+    r"|(?:techni|teach|demonstrat).{0,40}(?:inhaler|nebuli)",
     "diabetes_education": r"cdces|diabetes care and education|glucometer",
     "stroke": r"f\.?a\.?s\.?t|stroke (?:education|warning)|driving",
     "heart_failure": r"cardiac rehab",
@@ -267,6 +271,42 @@ def _medication_actions(summary: dict, add: Callable) -> None:
             "A medication class named in the fall policy is active.",
             FALL,
         )
+
+
+def _inhaler_action(names: list[str], add: Callable) -> None:
+    """Teach-back for each inhaler, and a spacer only for the ones that take it."""
+    devices = inhaled_devices(names)
+    nebulized = devices.pop("nebulizer", [])
+    metered, unclear = devices.get("metered dose", []), devices.get("unclear", [])
+    inhalers = [name for group in devices.values() for name in group]
+    parts = []
+    if inhalers:
+        parts.append(
+            "Respiratory therapist or trained nurse to watch the patient use "
+            f"{_listed(inhalers)} correctly before discharge (teach-back)."
+        )
+    if metered:
+        parts.append(f"Recommend a valved holding chamber spacer for {_listed(metered)}.")
+    if unclear:
+        parts.append(
+            f"Confirm the inhaler type of {_listed(unclear)}; only a metered-dose inhaler needs a "
+            "spacer."
+        )
+    if nebulized:
+        parts.append(
+            f"{_listed(nebulized)}: taken with a nebulizer, not an inhaler. Confirm that the "
+            "patient has a nebulizer at home and can use it."
+        )
+    if not parts:
+        return
+    if not metered and not unclear:
+        parts.append("No metered-dose inhaler is active, so no spacer is needed.")
+    add(
+        "inhalers",
+        " ".join(parts),
+        "COPD is recorded with inhaled medication.",
+        "[HVHS-COPD-2025.1 §5.1]",
+    )
 
 
 def _request_actions(summary: dict, request: str, today: date, add: Callable) -> None:
@@ -467,6 +507,7 @@ def standard_actions(
                 "The COPD discharge bundle applies.",
                 "[HVHS-COPD-2025.1 §5.1]",
             )
+            _inhaler_action(names, add)
         if DIABETES.search(conditions):
             add(
                 "diabetes_education",
