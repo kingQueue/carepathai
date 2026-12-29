@@ -18,8 +18,9 @@ model call ─> self-check ─> (wrong? answer once more) ─> human checkpoint 
 
 **What reaches the bucket.** Only answers the training run would use: marked **yes** by an
 administrator, either as first written or after a correction. Unreviewed answers, answers marked no,
-other people's approvals, custom prompts and the release gate's own cases never leave the app. If an
-administrator changes a yes to a no, the copy is deleted.
+other people's approvals, custom prompts, answers to an older version of a role's prompt and the
+release gate's own cases never leave the app. If an administrator changes a yes to a no, the copy is
+deleted.
 
 | Place | Content |
 |---|---|
@@ -91,6 +92,9 @@ python manage.py train_from_logs --submit           # starts a Gemini tuning job
 
 - Learns only from answers an administrator marked **yes**. The model's self-check is never used as a label.
 - Leaves out custom prompts, duplicates and the release gate's own cases, so the gate stays fair.
+- Leaves out answers whose role prompt has changed since, counted as `outdated prompt` in the
+  manifest. Changing a prompt in `carepath/workflows/prompts.py` retires every example approved for
+  that role, so settle the prompts before collecting answers.
 - Splits training and validation by workflow.
 - `--submit` refuses fewer than 100 examples (Google recommends 100 to 500) or an estimated cost above
   `--max-cost-usd` (default $5). Tuning costs $3 per million training tokens, counted once per epoch.

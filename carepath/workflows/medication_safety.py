@@ -122,6 +122,15 @@ WARNING_SIGNS = re.compile(r"warning sign|red.flag", re.IGNORECASE)
 READMISSION = re.compile(r"readmission|outreach", re.IGNORECASE)
 EQUIPMENT = re.compile(r"equipment|home health", re.IGNORECASE)
 MEDICATION_REVIEW = re.compile(r"pharmacist|medication|reconcil", re.IGNORECASE)
+INHALED = re.compile(r"\binhal|nebuli[sz]", re.IGNORECASE)
+# How an inhaled product is taken, from its recorded name. The first match counts. A spacer only
+# fits a metered-dose inhaler.
+INHALED_DEVICES = (
+    ("nebulizer", re.compile(r"nebuli[sz]|inhal\w* (?:solution|suspension)", re.I)),
+    ("dry powder", re.compile(r"dry powder|inhal\w* powder", re.I)),
+    ("soft mist", re.compile(r"soft mist|respimat|inhal\w* spray", re.I)),
+    ("metered dose", re.compile(r"metered|\bmdi\b|\bhfa\b|inhal\w* aerosol", re.I)),
+)
 MORSE_SCORE = re.compile(r"fall risk total", re.IGNORECASE)
 
 PAIN = "POL-PAIN-014"
@@ -165,6 +174,16 @@ def active_medications(summary: dict) -> list[str]:
 def with_ingredients(names: list[str], ingredients: tuple[str, ...]) -> list[str]:
     pattern = re.compile(rf"\b(?:{'|'.join(ingredients)})\b", re.IGNORECASE)
     return [name for name in names if pattern.search(name)]
+
+
+def inhaled_devices(names: list[str]) -> dict[str, list[str]]:
+    """The inhaled medications by device. "unclear" when the name does not say which."""
+    devices: dict[str, list[str]] = {}
+    for name in names:
+        kind = next((kind for kind, found in INHALED_DEVICES if found.search(name)), None)
+        if kind or INHALED.search(name):
+            devices.setdefault(kind or "unclear", []).append(name)
+    return devices
 
 
 def _ingredients(names: list[str], ingredients: tuple[str, ...]) -> set[str]:
@@ -465,6 +484,12 @@ def discharge_facts(summary: dict, request: str, today: date) -> dict:
         rules.append(
             "No loop diuretic is active, so the fall policy's morning-dose rule does not apply."
         )
+    devices = inhaled_devices(names)
+    if devices and not devices.keys() & {"metered dose", "unclear"}:
+        rules.append(
+            "No metered-dose inhaler (MDI) is active, so the COPD policy's spacer rule does not "
+            "apply. A nebulizer solution and a dry powder inhaler are not MDIs."
+        )
     return {
         "patient_circumstances": [
             text for pattern, text, _ in CIRCUMSTANCES if pattern.search(conditions)
@@ -644,6 +669,12 @@ def policy_topics(summary: dict, request: str, today: date) -> list[PolicyTopic]
             bool(MEDICATION_REVIEW.search(request)),
             RECONCILIATION,
             "Step 3: Discontinued Medications",
+        ),
+        # Last, because the action itself is written by code.
+        (
+            adult and bool(COPD.search(conditions) and inhaled_devices(names)),
+            "CLIN-COPD-010",
+            "2. Inhaler Delivery",
         ),
     )
     return [PolicyTopic(document_id, section) for applies, document_id, section in rules if applies]

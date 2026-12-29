@@ -76,6 +76,38 @@ def test_medications_bring_their_fixed_rules():
     assert not {"falls", "opioid_dose", "teach_back"} & set(rules(many))
 
 
+SOLUTION = "albuterol 5 MG/ML Inhalation Solution"
+POWDER = "60 ACTUAT Fluticasone propionate 0.25 MG/ACTUAT Dry Powder Inhaler"
+METERED = "200 ACTUAT albuterol 0.09 MG/ACTUAT Metered Dose Inhaler"
+
+
+def test_only_a_metered_dose_inhaler_gets_a_spacer():
+    def action(*names, **changes):
+        record = summary(*names, conditions=["Pulmonary emphysema (disorder)"], **changes)
+        return rules(record).get("inhalers", {}).get("action", "")
+
+    found = action(SOLUTION, POWDER)
+    assert f"use {POWDER} correctly" in found
+    assert f"{SOLUTION}: taken with a nebulizer" in found
+    assert "no spacer is needed" in found and "Recommend" not in found
+    found = action(METERED, POWDER)
+    assert f"spacer for {METERED}." in found and "nebulizer" not in found
+    assert "Confirm the inhaler type of Ventolin inhaler" in action("Ventolin inhaler")
+    # A mouth spray and a finished course are not inhaled medication.
+    assert action("Nitroglycerin 0.4 MG/ACTUAT Mucosal Spray", completed=[METERED]) == ""
+    assert "inhalers" not in rules(summary(SOLUTION, conditions=["Asthma (disorder)"]))
+
+
+def test_wrong_spacer_advice_by_a_model_is_replaced():
+    record = summary(SOLUTION, POWDER, conditions=["Pulmonary emphysema (disorder)"])
+    fixed = list(rules(record).values())
+    wrong = "Recommend prescribing an approved valved holding chamber spacer for albuterol MDI."
+    keep = "Refill the Dry Powder Inhaler before the patient leaves."
+    plan = {"actions": [model_action(wrong), model_action(keep)]}
+    texts = [a["action"] for a in merge_standard_actions(plan, fixed, record, "Go")["actions"]]
+    assert wrong not in texts and keep in texts
+
+
 def test_insulin_and_kidney_rules_follow_the_egfr():
     def with_egfr(egfr, *conditions):
         record = summary(

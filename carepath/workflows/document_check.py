@@ -2,8 +2,9 @@
 
 Fixed code, no model. A sentence that contradicts the record is taken out of the document and quoted
 in the clinician's notes with the reason, so nothing disappears unseen. The checks cover the claims
-that could do most harm: medications, doses, allergies, diagnoses, dates, clearance and work said to
-be done. No finding never means that a document is right; a clinician must still review it."""
+that could do most harm: medications, inhaler types, doses, allergies, diagnoses, dates, clearance
+and work said to be done. No finding never means that a document is right; a clinician must still
+review it."""
 
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ from carepath.workflows.medication_safety import (
     SEDATIVES,
     STROKE,
     WITHDRAWN,
+    inhaled_devices,
 )
 
 REMOVED = "Removed by the record check"
@@ -130,6 +132,11 @@ NONE_RECORDED = re.compile(
     r"|allerg(?:y|ies)[^.]{0,20}\bnone (?:recorded|known|documented)",
     re.IGNORECASE,
 )
+# Advice that only fits a metered-dose inhaler.
+METERED_DOSE = re.compile(r"\bspacers?\b|holding chamber|\bmdis?\b|metered.dose", re.IGNORECASE)
+NO_SPACER = re.compile(
+    r"\b(?:no|not|never|without|only|if|whether|unless|does not|doesn't)\b", re.IGNORECASE
+)
 STAGE = re.compile(r"\bstage ([1-5])", re.IGNORECASE)
 MONTHS = {
     name: number
@@ -214,6 +221,7 @@ class RecordCheck:
             default=str,
         )
         policies = "\n".join(passages)
+        self.devices = inhaled_devices(self.active)
         self.active_drugs = _drugs(" ".join(self.active))
         self.other_drugs = _drugs(
             " ".join([policies, answers, *self.allergies])
@@ -233,8 +241,8 @@ class RecordCheck:
     def problem(self, sentence: str) -> str | None:
         """Why the record contradicts this sentence, or None."""
         for check in (
-            self._clearance, self._done, self._allergies, self._medications, self._amounts,
-            self._diagnoses, self._dates, self._unavailable,
+            self._clearance, self._done, self._allergies, self._medications, self._inhalers,
+            self._amounts, self._diagnoses, self._dates, self._unavailable,
         ):  # fmt: skip
             if reason := check(sentence):
                 return reason
@@ -287,6 +295,25 @@ class RecordCheck:
             # "Avoid giving X to someone taking Y" names two; only a sentence about X alone counts.
             if not drugs & self.active_drugs:
                 return f"{', '.join(inactive)} is not an active medication on the record"
+        return None
+
+    def _inhalers(self, text: str) -> str | None:
+        """A spacer, or the word inhaler, for a medication that is taken another way."""
+        if not self.known or NO_SPACER.search(text):
+            return None
+        if (
+            METERED_DOSE.search(text)
+            and not METERED_DOSE.search(self.answers)
+            and not self.devices.keys() & {"metered dose", "unclear"}
+        ):
+            return "the record has no active metered-dose inhaler"
+        inhalers = [
+            name for kind, names in self.devices.items() if kind != "nebulizer" for name in names
+        ]
+        nebulized = _drugs(" ".join(self.devices.get("nebulizer", []))) - _drugs(" ".join(inhalers))
+        for drug in sorted(nebulized - _drugs(self.answers)):
+            if re.search(rf"\b{drug}\s+(?:rescue\s+)?inhalers?\b", text, re.IGNORECASE):
+                return f"{drug} is recorded as a nebulizer medication, not an inhaler"
         return None
 
     def _amounts(self, text: str) -> str | None:
