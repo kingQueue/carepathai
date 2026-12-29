@@ -155,6 +155,7 @@ const TRAINING_NOTES = {
   upload_pending: "Approved, but it could not be added to the training data yet.",
   local_only: "Approved. Kept on this computer, because no training bucket is set.",
   custom_prompt: "Saved. Custom prompts are not used for training.",
+  outdated_prompt: "Saved. Not used for training: the instructions for this step have changed since.",
   release_gate_case: "Saved. Not used for training: this request is one of the release tests.",
   needs_administrator: "Saved. An administrator must approve it before it is used for training.",
   incorrect: "Saved as incorrect. Not used for training.",

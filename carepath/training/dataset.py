@@ -15,6 +15,8 @@ from pathlib import Path
 
 from django.conf import settings
 
+from carepath.workflows.prompts import ROLE_PROMPTS
+
 # Gemini 3.1 Flash-Lite supervised tuning, https://cloud.google.com/vertex-ai/generative-ai/pricing
 TRAINING_USD_PER_MILLION_TOKENS = 3.0
 # Google recommends at least 100 to 500 examples.
@@ -94,6 +96,9 @@ def exclusion_reason(record: dict, held_out_requests) -> str:
         return "not approved by an administrator"
     if record["role"] in EXCLUDED_ROLES:
         return "custom prompt"
+    # The app no longer sends these instructions, so the answer teaches the model an old task.
+    if record["system_prompt"] != ROLE_PROMPTS.get(record["role"]):
+        return "outdated prompt"
     # The request appears in the prompt as JSON, so also look for its escaped form.
     if any(
         text in record["user_prompt"] or json.dumps(text)[1:-1] in record["user_prompt"]

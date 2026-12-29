@@ -16,6 +16,7 @@ from carepath.training.dataset import build_training_set
 from carepath.workflows import feedback
 from carepath.workflows.graph import build_workflow
 from carepath.workflows.model import VertexRoleClient, WorkflowModelError
+from carepath.workflows.prompts import ROLE_PROMPTS
 from carepath.workflows.schemas import ModelUsage, RoleCallResult
 from tests.test_cloud_observability import memory_trace  # noqa: F401
 from tests.test_workflow import FakeMCPClient, FakeRoleClient, patient  # noqa: F401
@@ -307,6 +308,18 @@ def test_release_gate_requests_stay_out_of_the_bucket(run_workflow, bucket):
     assert body["step"]["training_status"] == "release_gate_case" and bucket.objects == {}
 
 
+def test_answers_to_an_older_prompt_stay_out_of_the_bucket(run_workflow, bucket, monkeypatch):
+    run, _ = run_workflow()
+    first, second = steps(run)[:2]
+    monkeypatch.setitem(ROLE_PROMPTS, first["role"], "New instructions.")
+    body = answer(run, first["step_id"], True, ADMIN).json()
+    assert body["step"]["training_status"] == "outdated_prompt" and bucket.objects == {}
+    # Only the changed role is retired.
+    assert answer(run, second["step_id"], True, ADMIN).json()["step"]["training_status"] == (
+        "in_bucket"
+    )
+
+
 def test_an_administrators_review_cannot_be_changed_by_others(run_workflow, bucket):
     run, _ = run_workflow()
     step_id = steps(run)[0]["step_id"]
@@ -477,7 +490,7 @@ def test_feedback_access_and_validation(run_workflow, patient):  # noqa: F811
 def record(**changes):
     return {
         "workflow_id": "w1", "created_at": "2026-12-01", "role": "coordinator",
-        "system_prompt": "system", "user_prompt": "input", "output": "{}",
+        "system_prompt": ROLE_PROMPTS["coordinator"], "user_prompt": "input", "output": "{}",
         "human_correct": True, **changes,
     }  # fmt: skip
 
@@ -490,6 +503,8 @@ def test_training_set_uses_only_human_approved_workflow_answers():
         record(user_prompt="c", human_correct=None),
         record(user_prompt="e", approved_by_admin=False),
         record(user_prompt="d", role="admin_custom_prompt"),
+        record(user_prompt="f", system_prompt="last month's instructions"),
+        record(user_prompt="g", role="retired_role"),
         record(user_prompt=json.dumps({"approved_request": 'gate "case"'})),
     ]
     result = build_training_set(rows, held_out_requests={'gate "case"'}, validation_fraction=0)
@@ -497,7 +512,7 @@ def test_training_set_uses_only_human_approved_workflow_answers():
     assert example["contents"][1] == {"role": "model", "parts": [{"text": "new"}]}
     assert result.skipped == {
         "duplicate prompt": 1, "marked incorrect": 1, "not reviewed": 1, "custom prompt": 1,
-        "release-gate case": 1, "not approved by an administrator": 1,
+        "release-gate case": 1, "outdated prompt": 2, "not approved by an administrator": 1,
     }  # fmt: skip
 
 

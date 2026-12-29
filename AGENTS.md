@@ -35,7 +35,7 @@ Start with [docs/architecture.md](docs/architecture.md) and [docs/workflow.md](d
 | Finished document | `check_document` and `missing_facts` run after the last model call. | `carepath/workflows/document_check.py` |
 | Access | The server sets role and patient scope, never the request. | [docs/access-control.md](docs/access-control.md) |
 | Stored data | Checkpoints and documents are encrypted. Logs are redacted. Shared guidance passes a personal-data check. | [docs/google-cloud.md](docs/google-cloud.md) |
-| Training data | Only answers approved by an administrator are used. | [docs/training.md](docs/training.md) |
+| Training data | Only answers approved by an administrator, to the current role prompts, are used. | [docs/training.md](docs/training.md) |
 | Audit | Record refusals, removals and approvals. | `carepath/security/audit.py` |
 | Supply chain | Pin GitHub Actions from other authors to a commit and base images to a digest. Each accepted vulnerability needs the owner's approval and an expiry date. | [docs/google-cloud.md](docs/google-cloud.md) |
 
