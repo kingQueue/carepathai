@@ -134,6 +134,7 @@ local span table and optional LangSmith mirror work as before.
     least 3, and at least half of the required policies found. One bad document cannot hide in
     a good average.
   - Locally: `python manage.py release_gate --no-vertex`.
+  - A low score also triggers a training snapshot; see [training.md](training.md).
 - **Looker Studio.** Create a report with **Add data > BigQuery >
   carepathai-516523 > carepath_eval > release_gate_results**. Useful charts:
   - groundedness and clinical safety by `release` (time series on `generated_at`);

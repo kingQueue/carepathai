@@ -188,6 +188,9 @@ EVAL_VERTEX_LOCATION = env("EVAL_VERTEX_LOCATION", default="global")
 EVAL_JUDGE_MODEL = env("EVAL_JUDGE_MODEL", default="")
 EVAL_BQ_TABLE = env("EVAL_BQ_TABLE", default="")
 RELEASE_ID = env("RELEASE_ID", default="local")
+# When fewer than this percentage of the gate's documents pass, the run snapshots the approved
+# training data (carepath/training/retrain.py). 0 = off. It never starts a billed job by itself.
+RETRAIN_BELOW_PERCENT = env.float("RETRAIN_BELOW_PERCENT", default=80.0)
 
 # Stage 13: model selection and pricing are configuration, while the policy and ceilings are code.
 COST_FLASH_LITE_MODEL = env("COST_FLASH_LITE_MODEL", default="gemini-3.1-flash-lite")
