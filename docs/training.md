@@ -102,5 +102,24 @@ python manage.py train_from_logs --submit           # starts a Gemini tuning job
   (`projects/…/locations/us/endpoints/…`), run the release gate, and keep it only if it passes. Outside
   the global location a tuned model costs 1.5 times the base price per call.
 
+**Retraining trigger.** Every full `release_gate` run gets a quality score: the percentage of cases
+whose document has valid citations, no unsafe or unsupported wording, and judge scores at or above
+`CASE_FLOOR`. Below `RETRAIN_BELOW_PERCENT` (default 80, so two of the eight cases; 0 = off) the run
+takes a snapshot: it builds the dated training files in `reports/training/` from the approved answers.
+
+```powershell
+python manage.py release_gate                       # below 80%: snapshot only, no tuning job
+python manage.py release_gate --submit-retraining   # below 80%: snapshot and start the billed job
+python manage.py release_gate --retrain-below 90    # another threshold for this run
+```
+
+- The limits of `train_from_logs` still apply: 100 training examples and $5 per job.
+- A missed policy does not lower the score, because tuning cannot fix search. A run with an unfinished
+  case or a missing judge score has no score and triggers nothing. Runs with `--case-id` never do.
+- The gate still fails as before, and a tuned model is still never used automatically.
+- With `--no-vertex` the score has no judge scores, so it finds fewer problems.
+- The Cloud Run gate job only logs that the score is low. It has no access to the training bucket and a
+  read-only disk, so take the snapshot from your PC with `train_from_logs`.
+
 Relevant code: `carepath/observability/inference_log.py`, `carepath/workflows/self_check.py`,
 `carepath/workflows/feedback.py`, `carepath/training/`, `deploy/terraform/cheap/inference_logs.tf`.

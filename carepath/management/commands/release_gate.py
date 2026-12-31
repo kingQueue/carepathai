@@ -4,9 +4,11 @@ import json
 from pathlib import Path
 
 from django.conf import settings
+from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 
 from carepath.evaluation.release_gate import run_release_gate, write_bigquery
+from carepath.training.retrain import quality_score
 
 
 class Command(BaseCommand):
@@ -30,6 +32,49 @@ class Command(BaseCommand):
             help="Skip the model-graded metrics (deterministic metrics only)",
         )
         parser.add_argument("--case-id", action="append", dest="case_ids")
+        parser.add_argument(
+            "--retrain-below",
+            type=float,
+            default=None,
+            help="Snapshot the training data below this score in percent; 0 turns it off "
+            "(default: RETRAIN_BELOW_PERCENT)",
+        )
+        parser.add_argument(
+            "--submit-retraining",
+            action="store_true",
+            help="Also start a billed tuning job when the score is below the threshold",
+        )
+
+    def _retrain_if_needed(self, report, options):
+        """Never raises: whatever happens here, the gate's own result must stand."""
+        threshold = options["retrain_below"]
+        if threshold is None:
+            threshold = settings.RETRAIN_BELOW_PERCENT
+        # A few chosen cases are a smoke test, not a score.
+        if threshold <= 0 or options["case_ids"]:
+            return
+        # Progress goes to stderr, so stdout stays one JSON line.
+        log = self.stderr.write
+        try:
+            score, reason = quality_score(report)
+            if score is None:
+                log(f"Retraining not considered: {reason}.")
+                return
+            if score >= threshold:
+                log(f"Quality score {score}% (retrains below {threshold:g}%).")
+                return
+            log(f"Quality score {score}% is below {threshold:g}%: taking a training snapshot.")
+            call_command(
+                "train_from_logs",
+                source="bucket" if settings.INFERENCE_LOG_BUCKET else "local",
+                submit=options["submit_retraining"],
+                stdout=self.stderr,
+                stderr=self.stderr,
+            )
+            if not options["submit_retraining"]:
+                log("To retrain, run: python manage.py train_from_logs --submit")
+        except Exception as exc:
+            log(f"Retraining stopped: {type(exc).__name__}: {exc}")
 
     def handle(self, *args, **options):
         dataset = Path(options["dataset"])
@@ -73,5 +118,6 @@ class Command(BaseCommand):
                 }
             )
         )
+        self._retrain_if_needed(report, options)
         if not report["passed"]:
             raise CommandError("Release gate failed: " + "; ".join(report["gate_failures"]))
